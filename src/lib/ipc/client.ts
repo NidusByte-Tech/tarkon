@@ -3,12 +3,16 @@ import { invoke } from "@tauri-apps/api/core";
 import type {
   AppError,
   AppInfo,
+  CatalogArtifactFile,
   CatalogModelDetails,
   CatalogSearchRequest,
   CatalogSearchResponse,
+  CompatibilityReport,
   HardwareSnapshot,
   HfTokenStatus,
+  InstallationPlan,
   InstalledModelSummary,
+  RuntimeProfile,
   Settings,
   SettingsPatch,
 } from "./types";
@@ -74,7 +78,7 @@ export const ipcClient = {
       return {
         name: "NidusByte",
         version: "0.1.0",
-        stage: "stage-2-catalog",
+        stage: "stage-3-compatibility",
         platform: "browser-preview",
         arch: "unknown",
       };
@@ -132,6 +136,42 @@ export const ipcClient = {
       repoId,
       revision,
       forceRefresh,
+    });
+  },
+
+  async compatibilityEvaluate(
+    repoId: string,
+    files: CatalogArtifactFile[],
+    profile: RuntimeProfile = "balanced",
+    task = "general-chat",
+  ): Promise<CompatibilityReport> {
+    if (!isTauriRuntime()) {
+      throw desktopRuntimeRequiredError("Hardware compatibility evaluation");
+    }
+    return invokeTyped<CompatibilityReport>("compatibility_evaluate", {
+      repoId,
+      files,
+      profile,
+      task,
+    });
+  },
+
+  async installationPlan(
+    repoId: string,
+    groupId: string,
+    files: CatalogArtifactFile[],
+    commitSha?: string | null,
+    profile: RuntimeProfile = "balanced",
+  ): Promise<InstallationPlan> {
+    if (!isTauriRuntime()) {
+      throw desktopRuntimeRequiredError("Installation planning");
+    }
+    return invokeTyped<InstallationPlan>("installation_plan", {
+      repoId,
+      commitSha: commitSha ?? null,
+      groupId,
+      files,
+      profile,
     });
   },
 

@@ -177,3 +177,95 @@ export interface CatalogModelDetails {
 export interface HfTokenStatus {
   configured: boolean;
 }
+
+export type RuntimeProfile = "eco" | "balanced" | "performance";
+
+export type CompatibilityStatus =
+  | "optimal"
+  | "compatible"
+  | "limited"
+  | "unverified"
+  | "incompatible";
+
+export type ExecutionMode =
+  | "gpuOffload"
+  | "hybrid"
+  | "cpuOnly"
+  | "insufficient";
+
+export interface ArtifactGroup {
+  groupId: string;
+  displayName: string;
+  format: ArtifactFormat;
+  quantization: string | null;
+  files: CatalogArtifactFile[];
+  totalBytes: number | null;
+  expectedShards: number | null;
+  isComplete: boolean;
+  installableInMvp: boolean;
+}
+
+export interface MemoryEstimate {
+  weightBytes: number | null;
+  kvCacheBytes: number;
+  computeBufferBytes: number;
+  runtimeOverheadBytes: number;
+  estimatedWorkingSetBytes: number | null;
+  availableRamBudgetBytes: number | null;
+  availableVramBudgetBytes: number | null;
+  unifiedMemory: boolean;
+  contextTokens: number;
+}
+
+export interface ScoreBreakdown {
+  resourceFit: number;
+  taskFit: number;
+  estimatedQuality: number;
+  performance: number;
+  metadataConfidence: number;
+  total: number;
+}
+
+export interface ArtifactCompatibility {
+  group: ArtifactGroup;
+  status: CompatibilityStatus;
+  executionMode: ExecutionMode;
+  recommendedBackend: AccelerationBackend;
+  recommendedProfile: RuntimeProfile;
+  recommendedContext: number;
+  score: ScoreBreakdown | null;
+  memoryEstimate: MemoryEstimate;
+  requiredDiskBytes: number | null;
+  diskSufficient: boolean | null;
+  reasons: string[];
+  limitations: string[];
+  confidence: Confidence;
+}
+
+export interface CompatibilityReport {
+  repoId: string;
+  snapshotId: string;
+  profile: RuntimeProfile;
+  task: string;
+  artifacts: ArtifactCompatibility[];
+  bestGroupId: string | null;
+}
+
+export interface InstallationPlan {
+  planId: string;
+  repoId: string;
+  commitSha: string | null;
+  groupId: string;
+  files: CatalogArtifactFile[];
+  downloadBytes: number | null;
+  requiredDiskBytes: number | null;
+  availableDiskBytes: number | null;
+  targetPath: string;
+  runtimeName: string;
+  recommendedBackend: AccelerationBackend;
+  recommendedProfile: RuntimeProfile;
+  recommendedContext: number;
+  compatibilityStatus: CompatibilityStatus;
+  canProceed: boolean;
+  blockingReasons: string[];
+}

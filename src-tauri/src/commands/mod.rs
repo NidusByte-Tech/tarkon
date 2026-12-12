@@ -5,9 +5,11 @@ use tauri::{AppHandle, Emitter, State};
 
 use crate::adapters::credentials;
 use crate::domain::{
-    AppError, AppInfo, CatalogModelDetails, CatalogSearchRequest, CatalogSearchResponse,
-    HardwareSnapshot, HfTokenStatus, InstalledModelSummary, Settings, SettingsPatch,
+    AppError, AppInfo, CatalogArtifactFile, CatalogModelDetails, CatalogSearchRequest,
+    CatalogSearchResponse, CompatibilityReport, HardwareSnapshot, HfTokenStatus, InstallationPlan,
+    InstalledModelSummary, RuntimeProfile, Settings, SettingsPatch,
 };
+use crate::services::compatibility::{create_installation_plan, evaluate_repo_compatibility};
 use crate::services::hardware::perform_hardware_scan;
 use crate::AppState;
 
@@ -24,7 +26,7 @@ pub fn app_info() -> Result<AppInfo, AppError> {
     Ok(AppInfo {
         name: "NidusByte".to_string(),
         version: env!("CARGO_PKG_VERSION").to_string(),
-        stage: "stage-2-catalog".to_string(),
+        stage: "stage-3-compatibility".to_string(),
         platform: std::env::consts::OS.to_string(),
         arch: std::env::consts::ARCH.to_string(),
     })
@@ -151,6 +153,77 @@ pub async fn catalog_details(
         .await
 }
 
+fn get_or_scan_hardware(state: &State<'_, AppState>) -> Result<HardwareSnapshot, AppError> {
+    {
+        let cached = state
+            .last_hardware_snapshot
+            .lock()
+            .map_err(|_| AppError::state_lock_failed())?;
+        if let Some(snapshot) = cached.clone() {
+            return Ok(snapshot);
+        }
+    }
+
+    let models_dir = {
+        let settings = state
+            .settings
+            .lock()
+            .map_err(|_| AppError::state_lock_failed())?;
+        settings.models_dir.clone()
+    };
+    let snapshot = perform_hardware_scan(models_dir.as_deref());
+    {
+        let mut cached = state
+            .last_hardware_snapshot
+            .lock()
+            .map_err(|_| AppError::state_lock_failed())?;
+        *cached = Some(snapshot.clone());
+    }
+    Ok(snapshot)
+}
+
+/// Evaluates all executable artifact groups in a repository against local hardware.
+#[tauri::command]
+pub fn compatibility_evaluate(
+    state: State<'_, AppState>,
+    repo_id: String,
+    files: Vec<CatalogArtifactFile>,
+    profile: Option<RuntimeProfile>,
+    task: Option<String>,
+) -> Result<CompatibilityReport, AppError> {
+    let snapshot = get_or_scan_hardware(&state)?;
+    let chosen_profile = profile.unwrap_or_default();
+    let chosen_task = task.unwrap_or_else(|| "general-chat".to_string());
+    Ok(evaluate_repo_compatibility(
+        &repo_id,
+        &files,
+        &snapshot,
+        chosen_profile,
+        &chosen_task,
+    ))
+}
+
+/// Generates a transparent installation plan (files, disk budget, backend, context) for an artifact group.
+#[tauri::command]
+pub fn installation_plan(
+    state: State<'_, AppState>,
+    repo_id: String,
+    commit_sha: Option<String>,
+    group_id: String,
+    files: Vec<CatalogArtifactFile>,
+    profile: Option<RuntimeProfile>,
+) -> Result<InstallationPlan, AppError> {
+    let snapshot = get_or_scan_hardware(&state)?;
+    create_installation_plan(
+        &repo_id,
+        commit_sha,
+        &group_id,
+        &files,
+        &snapshot,
+        profile.unwrap_or_default(),
+    )
+}
+
 /// Returns whether a Hugging Face token is stored in the OS keychain (never returns the token itself).
 #[tauri::command]
 pub fn hf_token_status() -> Result<HfTokenStatus, AppError> {
@@ -185,11 +258,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn app_info_returns_package_version_and_stage_2() {
+    fn app_info_returns_package_version_and_stage_3() {
         let info = app_info().expect("app_info should succeed");
         assert_eq!(info.name, "NidusByte");
         assert_eq!(info.version, env!("CARGO_PKG_VERSION"));
-        assert_eq!(info.stage, "stage-2-catalog");
+        assert_eq!(info.stage, "stage-3-compatibility");
     }
 
     #[test]

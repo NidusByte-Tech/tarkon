@@ -2,7 +2,7 @@
   "brand": {
     "name": "NidusByte",
     "motto": "Native by Nature. Intelligent by Design.",
-    "stageBadge": "Stage 2 — Catalog"
+    "stageBadge": "Stage 3 — Compatibility"
   },
   "common": {
     "unknown": "Unknown"
@@ -56,7 +56,7 @@
       "downloadsCardTitle": "Download Queue",
       "downloadsCardEmpty": "No active or queued downloads.",
       "nextStepTitle": "Next Development Milestone",
-      "nextStepBody": "Stage 2 official Hugging Face search, model details, TTL caching, and OS keychain token storage are active. Next milestone: Stage 3 — Compatibility & Recommendation Engine."
+      "nextStepBody": "Stage 3 hardware compatibility evaluation, memory/KV estimation, explainable scoring, and installation planning are active. Next milestone: Stage 4 — Download Manager & Model Store."
     },
     "discover": {
       "title": "Discover Models",
@@ -91,7 +91,29 @@
       "licenseLabel": "License",
       "modelCardLabel": "Model Card Summary (Sanitized)",
       "filesLabel": "Files",
-      "notInstallableMvp": "Not installable in MVP"
+      "notInstallableMvp": "Not installable in MVP",
+      "compatibilityTitle": "Hardware Compatibility",
+      "profileLabel": "Profile",
+      "profiles": {
+        "eco": "Eco",
+        "balanced": "Balanced",
+        "performance": "Performance"
+      },
+      "compatStatus": {
+        "optimal": "Optimal",
+        "compatible": "Compatible",
+        "limited": "Limited",
+        "unverified": "Unverified",
+        "incompatible": "Incompatible"
+      },
+      "workingSetLabel": "Est. Working Set",
+      "viewPlan": "View Install Plan",
+      "installPlanTitle": "Installation Plan",
+      "planDownloadSize": "Download Size",
+      "planRequiredDisk": "Required Disk (incl. .part)",
+      "planFreeDisk": "Available Free Disk",
+      "planBackendContext": "Backend & Context",
+      "planStage4Note": "Resumable downloading and atomic installation will be activated in Stage 4."
     },
     "models": {
       "title": "My Models",

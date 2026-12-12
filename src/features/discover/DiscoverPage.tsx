@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import {
+  CheckCircle2,
   Clock,
   Compass,
   Download,
@@ -8,6 +9,7 @@ import {
   Lock,
   RefreshCw,
   Search,
+  Sparkles,
   WifiOff,
   X,
 } from "lucide-react";
@@ -18,11 +20,16 @@ import { formatBytes } from "@/lib/format/bytes";
 import { ipcClient, normalizeIpcError } from "@/lib/ipc/client";
 import type {
   AppError,
+  CatalogArtifactFile,
   CatalogModelDetails,
   CatalogModelSummary,
   CatalogSearchRequest,
   CatalogSearchResponse,
   CatalogSort,
+  CompatibilityReport,
+  CompatibilityStatus,
+  InstallationPlan,
+  RuntimeProfile,
 } from "@/lib/ipc/types";
 
 interface DiscoverPageProps {
@@ -34,6 +41,19 @@ interface DiscoverPageProps {
     revision?: string,
     forceRefresh?: boolean,
   ) => Promise<CatalogModelDetails>;
+  evaluateFn?: (
+    repoId: string,
+    files: CatalogArtifactFile[],
+    profile?: RuntimeProfile,
+    task?: string,
+  ) => Promise<CompatibilityReport>;
+  planFn?: (
+    repoId: string,
+    groupId: string,
+    files: CatalogArtifactFile[],
+    commitSha?: string | null,
+    profile?: RuntimeProfile,
+  ) => Promise<InstallationPlan>;
 }
 
 const SORT_OPTIONS: readonly CatalogSort[] = [
@@ -41,6 +61,26 @@ const SORT_OPTIONS: readonly CatalogSort[] = [
   "likes",
   "lastmodified",
 ];
+const PROFILE_OPTIONS: readonly RuntimeProfile[] = [
+  "eco",
+  "balanced",
+  "performance",
+];
+
+function compatibilityBadgeClass(status: CompatibilityStatus): string {
+  switch (status) {
+    case "optimal":
+      return "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]";
+    case "compatible":
+      return "border-[var(--border-subtle)] bg-[var(--accent-secondary-soft)] text-[var(--accent-secondary)]";
+    case "limited":
+      return "border-[var(--status-warn-fg)] bg-[var(--status-warn-bg)] text-[var(--status-warn-fg)]";
+    case "incompatible":
+      return "border-[var(--status-error-fg)] bg-[var(--status-error-bg)] text-[var(--status-error-fg)]";
+    case "unverified":
+      return "border-[var(--border-subtle)] bg-[var(--status-muted-bg)] text-[var(--text-muted)]";
+  }
+}
 
 function formatCompactNumber(
   value: number | null,
@@ -63,6 +103,8 @@ export function DiscoverPage({
   onOpenSettings,
   searchFn = ipcClient.catalogSearch,
   detailsFn = ipcClient.catalogDetails,
+  evaluateFn = ipcClient.compatibilityEvaluate,
+  planFn = ipcClient.installationPlan,
 }: DiscoverPageProps) {
   const { t } = useTranslation();
   const unknown = t("common.unknown");
@@ -70,12 +112,16 @@ export function DiscoverPage({
   const [query, setQuery] = useState("");
   const [ggufOnly, setGgufOnly] = useState(true);
   const [sort, setSort] = useState<CatalogSort>("downloads");
+  const [profile, setProfile] = useState<RuntimeProfile>("balanced");
   const [result, setResult] = useState<CatalogSearchResponse | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<AppError | null>(null);
 
   const [selectedRepoId, setSelectedRepoId] = useState<string | null>(null);
   const [details, setDetails] = useState<CatalogModelDetails | null>(null);
+  const [compatibility, setCompatibility] =
+    useState<CompatibilityReport | null>(null);
+  const [installPlan, setInstallPlan] = useState<InstallationPlan | null>(null);
   const [isLoadingDetails, setIsLoadingDetails] = useState(false);
   const [detailsError, setDetailsError] = useState<AppError | null>(null);
 
@@ -109,9 +155,22 @@ export function DiscoverPage({
       setSelectedRepoId(model.repoId);
       setIsLoadingDetails(true);
       setDetailsError(null);
+      setCompatibility(null);
+      setInstallPlan(null);
       try {
         const resp = await detailsFn(model.repoId, undefined, forceRefresh);
         setDetails(resp);
+        try {
+          const report = await evaluateFn(
+            resp.summary.repoId,
+            resp.files,
+            profile,
+            "general-chat",
+          );
+          setCompatibility(report);
+        } catch {
+          setCompatibility(null);
+        }
       } catch (err) {
         setDetails(null);
         setDetailsError(normalizeIpcError(err));
@@ -119,7 +178,46 @@ export function DiscoverPage({
         setIsLoadingDetails(false);
       }
     },
-    [detailsFn],
+    [detailsFn, evaluateFn, profile],
+  );
+
+  const handleProfileChange = useCallback(
+    async (nextProfile: RuntimeProfile) => {
+      setProfile(nextProfile);
+      setInstallPlan(null);
+      if (!details) return;
+      try {
+        const report = await evaluateFn(
+          details.summary.repoId,
+          details.files,
+          nextProfile,
+          "general-chat",
+        );
+        setCompatibility(report);
+      } catch {
+        setCompatibility(null);
+      }
+    },
+    [details, evaluateFn],
+  );
+
+  const handleBuildPlan = useCallback(
+    async (groupId: string) => {
+      if (!details) return;
+      try {
+        const plan = await planFn(
+          details.summary.repoId,
+          groupId,
+          details.files,
+          details.commitSha,
+          profile,
+        );
+        setInstallPlan(plan);
+      } catch (err) {
+        setDetailsError(normalizeIpcError(err));
+      }
+    },
+    [details, planFn, profile],
   );
 
   useEffect(() => {
@@ -480,48 +578,214 @@ export function DiscoverPage({
                   ) : null}
 
                   <div>
-                    <h4 className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-muted)]">
-                      <FileCode2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>
-                        {t("pages.discover.filesLabel")} ({details.files.length})
-                      </span>
-                    </h4>
-                    <ul className="mt-2 max-h-64 space-y-1.5 overflow-y-auto">
-                      {details.files.map((file) => (
-                        <li
-                          key={file.path}
-                          className="flex items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-xs"
-                        >
-                          <div className="min-w-0">
-                            <p className="truncate font-mono text-[var(--text-primary)]">
-                              {file.path}
-                            </p>
-                            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-[var(--text-muted)]">
-                              <span className="uppercase">{file.format}</span>
-                              {file.quantization ? (
-                                <span className="text-[var(--accent-primary)]">
-                                  {file.quantization}
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-muted)]">
+                        <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{t("pages.discover.compatibilityTitle")}</span>
+                      </h4>
+                      <div
+                        role="group"
+                        aria-label={t("pages.discover.profileLabel")}
+                        className="inline-flex rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-0.5"
+                      >
+                        {PROFILE_OPTIONS.map((p) => (
+                          <button
+                            key={p}
+                            type="button"
+                            aria-pressed={profile === p}
+                            onClick={() => void handleProfileChange(p)}
+                            className={`rounded px-2 py-0.5 text-[10px] font-medium transition-colors ${
+                              profile === p
+                                ? "bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
+                                : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                            }`}
+                          >
+                            {t(`pages.discover.profiles.${p}`)}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {compatibility && compatibility.artifacts.length > 0 ? (
+                      <ul className="mt-2 max-h-72 space-y-2 overflow-y-auto">
+                        {compatibility.artifacts.map((artifact) => (
+                          <li
+                            key={artifact.group.groupId}
+                            className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 text-xs"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="font-mono font-semibold text-[var(--text-primary)]">
+                                {artifact.group.displayName}
+                              </span>
+                              <div className="flex items-center gap-1.5">
+                                <span
+                                  className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-medium ${compatibilityBadgeClass(artifact.status)}`}
+                                >
+                                  {t(
+                                    `pages.discover.compatStatus.${artifact.status}`,
+                                  )}
                                 </span>
-                              ) : null}
-                              {file.shardIndex && file.shardTotal ? (
-                                <span>
-                                  {file.shardIndex}/{file.shardTotal}
-                                </span>
-                              ) : null}
-                              {!file.installableInMvp ? (
-                                <span>
-                                  • {t("pages.discover.notInstallableMvp")}
-                                </span>
-                              ) : null}
+                                {artifact.score ? (
+                                  <span className="font-mono text-[11px] font-semibold text-[var(--text-primary)]">
+                                    {artifact.score.total}/100
+                                  </span>
+                                ) : null}
+                              </div>
                             </div>
-                          </div>
-                          <span className="shrink-0 font-mono text-[11px] text-[var(--text-secondary)]">
-                            {formatBytes(file.sizeBytes, unknown)}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
+
+                            <div className="mt-1.5 flex flex-wrap items-center gap-3 font-mono text-[10px] text-[var(--text-muted)]">
+                              <span>
+                                {formatBytes(
+                                  artifact.group.totalBytes,
+                                  unknown,
+                                )}
+                              </span>
+                              <span>
+                                {t("pages.discover.workingSetLabel")}:{" "}
+                                {formatBytes(
+                                  artifact.memoryEstimate
+                                    .estimatedWorkingSetBytes,
+                                  unknown,
+                                )}
+                              </span>
+                              <span className="uppercase">
+                                {artifact.recommendedBackend} •{" "}
+                                {artifact.recommendedContext} ctx
+                              </span>
+                            </div>
+
+                            {artifact.reasons.length > 0 ? (
+                              <ul className="mt-2 space-y-0.5 text-[11px] text-[var(--text-secondary)]">
+                                {artifact.reasons.slice(0, 3).map((r, i) => (
+                                  <li key={i}>• {r}</li>
+                                ))}
+                              </ul>
+                            ) : null}
+
+                            {artifact.limitations.length > 0 ? (
+                              <ul className="mt-1 space-y-0.5 text-[11px] text-[var(--status-warn-fg)]">
+                                {artifact.limitations
+                                  .slice(0, 2)
+                                  .map((l, i) => (
+                                    <li key={i}>! {l}</li>
+                                  ))}
+                              </ul>
+                            ) : null}
+
+                            {artifact.status !== "incompatible" ? (
+                              <div className="mt-2.5">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void handleBuildPlan(artifact.group.groupId)
+                                  }
+                                  className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] px-2.5 py-1 text-[11px] font-medium text-[var(--accent-primary)] transition-colors hover:bg-[var(--accent-primary)] hover:text-[var(--accent-primary-fg)]"
+                                >
+                                  <CheckCircle2
+                                    className="h-3 w-3"
+                                    aria-hidden="true"
+                                  />
+                                  <span>{t("pages.discover.viewPlan")}</span>
+                                </button>
+                              </div>
+                            ) : null}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <ul className="mt-2 max-h-64 space-y-1.5 overflow-y-auto">
+                        {details.files.map((file) => (
+                          <li
+                            key={file.path}
+                            className="flex items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-xs"
+                          >
+                            <div className="min-w-0">
+                              <p className="truncate font-mono text-[var(--text-primary)]">
+                                {file.path}
+                              </p>
+                              <div className="mt-0.5 flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-[var(--text-muted)]">
+                                <span className="uppercase">{file.format}</span>
+                                {file.quantization ? (
+                                  <span className="text-[var(--accent-primary)]">
+                                    {file.quantization}
+                                  </span>
+                                ) : null}
+                                {!file.installableInMvp ? (
+                                  <span>
+                                    • {t("pages.discover.notInstallableMvp")}
+                                  </span>
+                                ) : null}
+                              </div>
+                            </div>
+                            <span className="shrink-0 font-mono text-[11px] text-[var(--text-secondary)]">
+                              {formatBytes(file.sizeBytes, unknown)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </div>
+
+                  {installPlan ? (
+                    <section
+                      aria-label={t("pages.discover.installPlanTitle")}
+                      className="rounded-[var(--radius-md)] border border-[var(--accent-primary)] bg-[var(--bg-canvas)] p-3.5 text-xs"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <h4 className="flex items-center gap-1.5 font-display text-xs font-semibold text-[var(--accent-primary)]">
+                          <FileCode2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>{t("pages.discover.installPlanTitle")}</span>
+                        </h4>
+                        <span className="font-mono text-[10px] text-[var(--text-muted)]">
+                          {installPlan.runtimeName}
+                        </span>
+                      </div>
+                      <dl className="mt-2.5 space-y-1 font-mono text-[11px]">
+                        <div className="flex justify-between gap-2">
+                          <dt className="text-[var(--text-muted)]">
+                            {t("pages.discover.planDownloadSize")}
+                          </dt>
+                          <dd className="text-[var(--text-primary)]">
+                            {formatBytes(installPlan.downloadBytes, unknown)}
+                          </dd>
+                        </div>
+                        <div className="flex justify-between gap-2">
+                          <dt className="text-[var(--text-muted)]">
+                            {t("pages.discover.planRequiredDisk")}
+                          </dt>
+                          <dd className="text-[var(--text-primary)]">
+                            {formatBytes(
+                              installPlan.requiredDiskBytes,
+                              unknown,
+                            )}
+                          </dd>
+                        </div>
+                        <div className="flex justify-between gap-2">
+                          <dt className="text-[var(--text-muted)]">
+                            {t("pages.discover.planFreeDisk")}
+                          </dt>
+                          <dd className="text-[var(--text-primary)]">
+                            {formatBytes(
+                              installPlan.availableDiskBytes,
+                              unknown,
+                            )}
+                          </dd>
+                        </div>
+                        <div className="flex justify-between gap-2">
+                          <dt className="text-[var(--text-muted)]">
+                            {t("pages.discover.planBackendContext")}
+                          </dt>
+                          <dd className="uppercase text-[var(--text-primary)]">
+                            {installPlan.recommendedBackend} •{" "}
+                            {installPlan.recommendedContext} ctx
+                          </dd>
+                        </div>
+                      </dl>
+                      <p className="mt-2.5 text-[11px] text-[var(--text-muted)]">
+                        {t("pages.discover.planStage4Note")}
+                      </p>
+                    </section>
+                  ) : null}
                 </div>
               ) : null}
             </aside>

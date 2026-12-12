@@ -2,7 +2,7 @@
   "brand": {
     "name": "NidusByte",
     "motto": "Native by Nature. Intelligent by Design.",
-    "stageBadge": "Aşama 2 — Katalog"
+    "stageBadge": "Aşama 3 — Uyumluluk"
   },
   "common": {
     "unknown": "Bilinmiyor"
@@ -56,7 +56,7 @@
       "downloadsCardTitle": "İndirme Kuyruğu",
       "downloadsCardEmpty": "Etkin veya bekleyen indirme yok.",
       "nextStepTitle": "Sıradaki Geliştirme Adımı",
-      "nextStepBody": "Aşama 2 ile resmî Hugging Face katalog araması, detay görünümü, önbellek ve keychain token yönetimi eklendi. Sıradaki adım: Aşama 3 — Uyumluluk ve Öneri Motoru."
+      "nextStepBody": "Aşama 3 ile donanım tabanlı uyumluluk değerlendirmesi, bellek/KV tahmini, açıklanabilir skorlama ve kurulum planı eklendi. Sıradaki adım: Aşama 4 — İndirme ve Model Deposu."
     },
     "discover": {
       "title": "Model Keşfet",
@@ -91,7 +91,29 @@
       "licenseLabel": "Lisans",
       "modelCardLabel": "Model Kartı Özeti (Temizlenmiş)",
       "filesLabel": "Dosyalar",
-      "notInstallableMvp": "MVP'de kurulabilir değil"
+      "notInstallableMvp": "MVP'de kurulabilir değil",
+      "compatibilityTitle": "Donanım Uyumluluğu",
+      "profileLabel": "Profil",
+      "profiles": {
+        "eco": "Eco",
+        "balanced": "Balanced",
+        "performance": "Performance"
+      },
+      "compatStatus": {
+        "optimal": "Optimal",
+        "compatible": "Uyumlu",
+        "limited": "Sınırlı",
+        "unverified": "Doğrulanmamış",
+        "incompatible": "Uyumsuz"
+      },
+      "workingSetLabel": "Tahmini Bellek",
+      "viewPlan": "Kurulum Planını Gör",
+      "installPlanTitle": "Kurulum Planı",
+      "planDownloadSize": "İndirme Boyutu",
+      "planRequiredDisk": "Gerekli Disk (.part dahil)",
+      "planFreeDisk": "Mevcut Boş Disk",
+      "planBackendContext": "Backend & Context",
+      "planStage4Note": "İndirme ve atomik kurulum yürütücüsü Aşama 4'te etkinleştirilecektir."
     },
     "models": {
       "title": "Modellerim",

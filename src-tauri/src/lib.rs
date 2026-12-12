@@ -40,6 +40,8 @@ pub fn run() {
             commands::hardware_scan,
             commands::catalog_search,
             commands::catalog_details,
+            commands::compatibility_evaluate,
+            commands::installation_plan,
             commands::hf_token_status,
             commands::hf_token_set,
             commands::hf_token_remove,
