@@ -322,3 +322,61 @@ export interface InstalledModelManifest {
   installedAt: string;
   status: string;
 }
+
+export type RuntimeState =
+  | "not_installed"
+  | "ready"
+  | "starting"
+  | "loading"
+  | "running"
+  | "stopping"
+  | "stopped"
+  | "error";
+
+export interface RuntimeConfig {
+  profile: RuntimeProfile;
+  contextSize: number;
+  threads: number;
+  gpuLayers: number;
+  batchSize: number;
+}
+
+export interface RuntimeStatusSnapshot {
+  state: RuntimeState;
+  activeModelId: string | null;
+  port: number | null;
+  backend: AccelerationBackend;
+  binaryPath: string | null;
+  config: RuntimeConfig | null;
+  lastError: string | null;
+  oomDetected: boolean;
+  suggestedFallback: string | null;
+}
+
+export interface ChatMessage {
+  role: "system" | "user" | "assistant";
+  content: string;
+}
+
+export interface InferenceOptions {
+  temperature?: number;
+  topP?: number;
+  maxTokens?: number;
+}
+
+export interface InferenceStartResult {
+  requestId: string;
+}
+
+export interface InferenceDeltaEvent {
+  seq: number;
+  requestId: string;
+  delta: string;
+}
+
+export interface InferenceDoneEvent {
+  seq: number;
+  requestId: string;
+  cancelled: boolean;
+  error: string | null;
+}

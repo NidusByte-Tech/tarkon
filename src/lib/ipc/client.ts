@@ -7,13 +7,17 @@ import type {
   CatalogModelDetails,
   CatalogSearchRequest,
   CatalogSearchResponse,
+  ChatMessage,
   CompatibilityReport,
   DownloadJob,
   HardwareSnapshot,
   HfTokenStatus,
+  InferenceOptions,
+  InferenceStartResult,
   InstallationPlan,
   InstalledModelManifest,
   RuntimeProfile,
+  RuntimeStatusSnapshot,
   Settings,
   SettingsPatch,
 } from "./types";
@@ -79,7 +83,7 @@ export const ipcClient = {
       return {
         name: "NidusByte",
         version: "0.1.0",
-        stage: "stage-4-install",
+        stage: "stage-5-execute",
         platform: "browser-preview",
         arch: "unknown",
       };
@@ -263,5 +267,64 @@ export const ipcClient = {
       throw desktopRuntimeRequiredError("Model deletion");
     }
     return invokeTyped<boolean>("models_delete", { modelId, confirm });
+  },
+
+  async runtimeStatus(): Promise<RuntimeStatusSnapshot> {
+    if (!isTauriRuntime()) {
+      return {
+        state: "not_installed",
+        activeModelId: null,
+        port: null,
+        backend: "cpu",
+        binaryPath: null,
+        config: null,
+        lastError: null,
+        oomDetected: false,
+        suggestedFallback: null,
+      };
+    }
+    return invokeTyped<RuntimeStatusSnapshot>("runtime_status");
+  },
+
+  async runtimeStart(
+    modelId: string,
+    profile: RuntimeProfile = "balanced",
+    forceCpu = false,
+  ): Promise<RuntimeStatusSnapshot> {
+    if (!isTauriRuntime()) {
+      throw desktopRuntimeRequiredError("Local llama.cpp runtime execution");
+    }
+    return invokeTyped<RuntimeStatusSnapshot>("runtime_start", {
+      modelId,
+      profile,
+      forceCpu,
+    });
+  },
+
+  async runtimeStop(): Promise<RuntimeStatusSnapshot> {
+    if (!isTauriRuntime()) {
+      throw desktopRuntimeRequiredError("Local llama.cpp runtime control");
+    }
+    return invokeTyped<RuntimeStatusSnapshot>("runtime_stop");
+  },
+
+  async inferenceGenerate(
+    messages: ChatMessage[],
+    options?: InferenceOptions,
+  ): Promise<InferenceStartResult> {
+    if (!isTauriRuntime()) {
+      throw desktopRuntimeRequiredError("Local streaming inference");
+    }
+    return invokeTyped<InferenceStartResult>("inference_generate", {
+      messages,
+      options,
+    });
+  },
+
+  async inferenceCancel(requestId: string): Promise<boolean> {
+    if (!isTauriRuntime()) {
+      return false;
+    }
+    return invokeTyped<boolean>("inference_cancel", { requestId });
   },
 };

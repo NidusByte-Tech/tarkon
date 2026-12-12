@@ -5,9 +5,9 @@
 //! - `catalog` (Stage 2)
 //! - `compatibility` (Stage 3)
 //! - `downloads` & `models` (Stage 4)
+//! - `runtime` (Stage 5)
 //!
 //! Planned modules:
-//! - `runtime` (Stage 5)
 //! - `benchmark` (Stage 7)
 //! - `offline` (Stage 8)
 
@@ -16,3 +16,4 @@ pub mod compatibility;
 pub mod downloads;
 pub mod hardware;
 pub mod models;
+pub mod runtime;

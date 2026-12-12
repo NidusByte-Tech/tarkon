@@ -4,6 +4,7 @@ pub mod downloads;
 pub mod error;
 pub mod hardware;
 pub mod models;
+pub mod runtime;
 
 pub use catalog::{
     ArtifactFormat, CatalogArtifactFile, CatalogModelDetails, CatalogModelSummary,
@@ -22,3 +23,7 @@ pub use hardware::{
     HardwareSnapshot, MemoryInfo, OsInfo,
 };
 pub use models::{AppInfo, InstalledModelSummary, Language, Settings, SettingsPatch, ThemeMode};
+pub use runtime::{
+    ChatMessage, InferenceDeltaEvent, InferenceDoneEvent, InferenceOptions, InferenceStartResult,
+    RuntimeConfig, RuntimeState, RuntimeStatusSnapshot,
+};

@@ -6,7 +6,6 @@ import {
   Moon,
   Server,
   Sun,
-  Terminal,
   WifiOff,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -18,16 +17,23 @@ import { DownloadsPage } from "@/features/downloads/DownloadsPage";
 import { HardwarePage } from "@/features/hardware/HardwarePage";
 import { MyModelsPage } from "@/features/models/MyModelsPage";
 import { OverviewPage } from "@/features/overview/OverviewPage";
+import { PlaygroundPage } from "@/features/playground/PlaygroundPage";
 import { SettingsPage } from "@/features/settings/SettingsPage";
 import { detectDefaultLanguage } from "@/lib/i18n";
 import { ipcClient, isTauriRuntime, normalizeIpcError } from "@/lib/ipc/client";
 import type {
   AppError,
   AppInfo,
+  ChatMessage,
   DownloadJob,
   HardwareSnapshot,
+  InferenceDeltaEvent,
+  InferenceDoneEvent,
+  InferenceOptions,
   InstallationPlan,
   InstalledModelManifest,
+  RuntimeProfile,
+  RuntimeStatusSnapshot,
   Settings,
   SettingsPatch,
   ThemeMode,
@@ -56,6 +62,20 @@ export function App() {
     InstalledModelManifest[]
   >([]);
   const [downloadJobs, setDownloadJobs] = useState<DownloadJob[]>([]);
+  const [runtimeStatus, setRuntimeStatus] = useState<RuntimeStatusSnapshot>({
+    state: "not_installed",
+    activeModelId: null,
+    port: null,
+    backend: "cpu",
+    binaryPath: null,
+    config: null,
+    lastError: null,
+    oomDetected: false,
+    suggestedFallback: null,
+  });
+  const [isStartingRuntime, setIsStartingRuntime] = useState(false);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [activeRequestId, setActiveRequestId] = useState<string | null>(null);
   const [hardwareSnapshot, setHardwareSnapshot] =
     useState<HardwareSnapshot | null>(null);
   const [isScanningHardware, setIsScanningHardware] = useState<boolean>(false);
@@ -76,12 +96,13 @@ export function App() {
 
     async function bootstrap() {
       try {
-        const [info, loadedSettings, models, jobs, tokenStatus] =
+        const [info, loadedSettings, models, jobs, rtStatus, tokenStatus] =
           await Promise.all([
             ipcClient.appInfo(),
             ipcClient.settingsGet(),
             ipcClient.modelsList(),
             ipcClient.downloadsList(),
+            ipcClient.runtimeStatus(),
             ipcClient.hfTokenStatus(),
           ]);
 
@@ -90,6 +111,7 @@ export function App() {
         setAppInfo(info);
         setInstalledModels(models);
         setDownloadJobs(jobs);
+        setRuntimeStatus(rtStatus);
         setHfTokenConfigured(tokenStatus.configured);
 
         if (!userModifiedSettingsRef.current) {
@@ -191,7 +213,7 @@ export function App() {
 
   useEffect(() => {
     if (!isTauriRuntime()) return;
-    let unlisten: (() => void) | undefined;
+    const unlisteners: Array<() => void> = [];
 
     void listen<{ seq: number; job: DownloadJob }>(
       "download.progress",
@@ -207,12 +229,42 @@ export function App() {
           void ipcClient.modelsList().then(setInstalledModels);
         }
       },
-    ).then((fn) => {
-      unlisten = fn;
-    });
+    ).then((fn) => unlisteners.push(fn));
+
+    void listen<RuntimeStatusSnapshot>("runtime.state", (event) => {
+      setRuntimeStatus(event.payload);
+    }).then((fn) => unlisteners.push(fn));
+
+    void listen<InferenceDeltaEvent>("inference.delta", (event) => {
+      const { delta } = event.payload;
+      setChatMessages((prev) => {
+        if (prev.length === 0) return prev;
+        const last = prev[prev.length - 1];
+        if (last && last.role === "assistant") {
+          return [
+            ...prev.slice(0, -1),
+            { ...last, content: last.content + delta },
+          ];
+        }
+        return [...prev, { role: "assistant", content: delta }];
+      });
+    }).then((fn) => unlisteners.push(fn));
+
+    void listen<InferenceDoneEvent>("inference.done", (event) => {
+      setActiveRequestId(null);
+      if (event.payload.error) {
+        setIpcError({
+          code: "INTERNAL_ERROR",
+          message: event.payload.error,
+          retryable: false,
+        });
+      }
+    }).then((fn) => unlisteners.push(fn));
 
     return () => {
-      if (unlisten) unlisten();
+      for (const fn of unlisteners) {
+        fn();
+      }
     };
   }, []);
 
@@ -297,6 +349,66 @@ export function App() {
     }
   }, []);
 
+  const handleStartModel = useCallback(
+    async (modelId: string, profile: RuntimeProfile, forceCpu: boolean) => {
+      setIsStartingRuntime(true);
+      setIpcError(null);
+      try {
+        const status = await ipcClient.runtimeStart(modelId, profile, forceCpu);
+        setRuntimeStatus(status);
+      } catch (err) {
+        setIpcError(normalizeIpcError(err));
+        const status = await ipcClient.runtimeStatus().catch(() => null);
+        if (status) setRuntimeStatus(status);
+      } finally {
+        setIsStartingRuntime(false);
+      }
+    },
+    [],
+  );
+
+  const handleStopModel = useCallback(async () => {
+    setIpcError(null);
+    try {
+      const status = await ipcClient.runtimeStop();
+      setRuntimeStatus(status);
+      setActiveRequestId(null);
+    } catch (err) {
+      setIpcError(normalizeIpcError(err));
+    }
+  }, []);
+
+  const handleSendMessage = useCallback(
+    async (content: string, options: InferenceOptions) => {
+      setIpcError(null);
+      const nextHistory: ChatMessage[] = [
+        ...chatMessages,
+        { role: "user", content },
+      ];
+      setChatMessages([...nextHistory, { role: "assistant", content: "" }]);
+      try {
+        const { requestId } = await ipcClient.inferenceGenerate(
+          nextHistory,
+          options,
+        );
+        setActiveRequestId(requestId);
+      } catch (err) {
+        setIpcError(normalizeIpcError(err));
+        setActiveRequestId(null);
+      }
+    },
+    [chatMessages],
+  );
+
+  const handleCancelGeneration = useCallback(async () => {
+    if (!activeRequestId) return;
+    try {
+      await ipcClient.inferenceCancel(activeRequestId);
+    } finally {
+      setActiveRequestId(null);
+    }
+  }, [activeRequestId]);
+
   const resolvedTheme = resolveTheme(settings.theme);
   const coreItems = NAV_ITEMS.filter((item) => item.section === "core");
   const systemItems = NAV_ITEMS.filter((item) => item.section === "system");
@@ -339,11 +451,18 @@ export function App() {
         );
       case "playground":
         return (
-          <EmptyState
-            icon={Terminal}
-            title={t("pages.playground.emptyTitle")}
-            description={t("pages.playground.emptyBody")}
-            stageTag={t("pages.playground.stageTag")}
+          <PlaygroundPage
+            models={installedModels}
+            runtimeStatus={runtimeStatus}
+            messages={chatMessages}
+            isStarting={isStartingRuntime}
+            isGenerating={activeRequestId !== null}
+            onStartModel={handleStartModel}
+            onStopModel={handleStopModel}
+            onSendMessage={handleSendMessage}
+            onCancelGeneration={handleCancelGeneration}
+            onClearChat={() => setChatMessages([])}
+            onGoToModels={() => setActiveRoute("models")}
           />
         );
       case "hardware":

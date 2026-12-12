@@ -2,7 +2,7 @@
   "brand": {
     "name": "NidusByte",
     "motto": "Native by Nature. Intelligent by Design.",
-    "stageBadge": "Stage 4 — Install"
+    "stageBadge": "Stage 5 — Execute"
   },
   "common": {
     "unknown": "Unknown"
@@ -56,7 +56,7 @@
       "downloadsCardTitle": "Download Queue",
       "downloadsCardEmpty": "No active or queued downloads.",
       "nextStepTitle": "Next Development Milestone",
-      "nextStepBody": "Stage 4 resumable download manager, SHA-256 verification, local GGUF import, and model store are active. Next milestone: Stage 5 — Local llama.cpp Runtime & Playground."
+      "nextStepBody": "Stage 5 local llama.cpp supervisor, auto configuration, and streaming Playground are active. Next milestone: Stage 6 — MVP Polish & Final QA."
     },
     "discover": {
       "title": "Discover Models",
@@ -162,8 +162,37 @@
       "title": "Playground",
       "subtitle": "Test your installed models locally and offline.",
       "emptyTitle": "No Local Model Running",
-      "emptyBody": "The local llama.cpp runtime supervisor and streaming chat verification view will be built in Stage 5.",
-      "stageTag": "Stage 5 — Local Execution"
+      "emptyBody": "Start an installed model using the local llama.cpp runtime supervisor.",
+      "stageTag": "Stage 5 — Local Execution",
+      "noModelsTitle": "Install or Import a Model First",
+      "noModelsBody": "Import a local .gguf file in My Models or download one from Discover to start local chat testing.",
+      "goToModels": "Open My Models",
+      "selectModel": "Select Model",
+      "profileLabel": "Execution Profile",
+      "startModel": "Start Model",
+      "startingModel": "Starting...",
+      "stopModel": "Stop Model",
+      "clearChat": "Clear Chat",
+      "oomTitle": "Out of Memory (OOM) Detected",
+      "runtimeNoticeTitle": "Local Runtime Status",
+      "notInstalledHint": "llama-server binary was not found in app-data/runtimes/llama_cpp or PATH. Place a verified llama.cpp release binary and retry.",
+      "retryCpuFallback": "Retry with CPU Fallback (Eco)",
+      "transcriptLabel": "Chat transcript",
+      "readyPromptHint": "Model is running locally. Send a prompt to test offline inference.",
+      "startFirstHint": "Select a model above and start it to begin chatting.",
+      "promptPlaceholder": "Type your prompt (Enter to send, Shift+Enter for newline)...",
+      "send": "Send",
+      "cancelGeneration": "Stop",
+      "states": {
+        "not_installed": "Runtime Not Installed",
+        "ready": "Ready",
+        "starting": "Starting",
+        "loading": "Loading Model",
+        "running": "Running",
+        "stopping": "Stopping",
+        "stopped": "Stopped",
+        "error": "Error"
+      }
     },
     "hardware": {
       "title": "Hardware",

@@ -2,7 +2,7 @@
   "brand": {
     "name": "NidusByte",
     "motto": "Native by Nature. Intelligent by Design.",
-    "stageBadge": "Aşama 4 — Kurulum"
+    "stageBadge": "Aşama 5 — Çalıştırma"
   },
   "common": {
     "unknown": "Bilinmiyor"
@@ -56,7 +56,7 @@
       "downloadsCardTitle": "İndirme Kuyruğu",
       "downloadsCardEmpty": "Etkin veya bekleyen indirme yok.",
       "nextStepTitle": "Sıradaki Geliştirme Adımı",
-      "nextStepBody": "Aşama 4 ile devam ettirilebilir indirme yöneticisi, SHA-256 doğrulama, yerel GGUF içe aktarma ve model deposu eklendi. Sıradaki adım: Aşama 5 — Yerel llama.cpp Runtime ve Playground."
+      "nextStepBody": "Aşama 5 ile yerel llama.cpp süreç yöneticisi, otomatik yapılandırma ve akışlı Playground sohbet ekranı eklendi. Sıradaki adım: Aşama 6 — MVP Cilalama ve Son Doğrulamalar."
     },
     "discover": {
       "title": "Model Keşfet",
@@ -162,8 +162,37 @@
       "title": "Playground",
       "subtitle": "Kurulu modellerinizi yerel ve çevrimdışı olarak test edin.",
       "emptyTitle": "Çalışan Yerel Model Yok",
-      "emptyBody": "Yerel llama.cpp runtime denetleyicisi ve akışlı (streaming) sohbet doğrulama ekranı Aşama 5'te eklenecektir.",
-      "stageTag": "Aşama 5 — Yerel Çalıştırma"
+      "emptyBody": "Yerel llama.cpp runtime denetleyicisi ile modelinizi başlatın.",
+      "stageTag": "Aşama 5 — Yerel Çalıştırma",
+      "noModelsTitle": "Önce Bir Model Kurun veya İçe Aktarın",
+      "noModelsBody": "Playground'da yerel sohbet başlatmak için Modellerim ekranından yerel bir .gguf dosyası içe aktarın veya Keşfet ekranından indirin.",
+      "goToModels": "Modellerime Git",
+      "selectModel": "Model Seç",
+      "profileLabel": "Çalıştırma Profili",
+      "startModel": "Modeli Başlat",
+      "startingModel": "Başlatılıyor...",
+      "stopModel": "Modeli Durdur",
+      "clearChat": "Sohbeti Temizle",
+      "oomTitle": "Bellek Yetersizliği (OOM) Algılandı",
+      "runtimeNoticeTitle": "Yerel Runtime Durumu",
+      "notInstalledHint": "llama-server ikilisi app-data/runtimes/llama_cpp dizininde veya PATH içinde bulunamadı. Doğrulanmış llama.cpp sürümünü yerleştirip tekrar deneyin.",
+      "retryCpuFallback": "CPU Fallback ile Başlat (Eco)",
+      "transcriptLabel": "Sohbet geçmişi",
+      "readyPromptHint": "Model çalışıyor. Yerel ve çevrimdışı test etmek için bir mesaj yazın.",
+      "startFirstHint": "Sohbete başlamak için yukarıdan bir model seçip başlatın.",
+      "promptPlaceholder": "Mesajınızı yazın (Gönder: Enter, Yeni satır: Shift+Enter)...",
+      "send": "Gönder",
+      "cancelGeneration": "Durdur",
+      "states": {
+        "not_installed": "Runtime Kurulu Değil",
+        "ready": "Hazır",
+        "starting": "Başlatılıyor",
+        "loading": "Model Yükleniyor",
+        "running": "Çalışıyor",
+        "stopping": "Durduruluyor",
+        "stopped": "Durduruldu",
+        "error": "Hata"
+      }
     },
     "hardware": {
       "title": "Donanım",

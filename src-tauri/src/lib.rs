@@ -11,6 +11,7 @@ use std::sync::{Arc, Mutex};
 use domain::{HardwareSnapshot, Settings};
 use services::catalog::CatalogService;
 use services::downloads::DownloadManager;
+use services::runtime::RuntimeSupervisor;
 use storage::AppStoragePaths;
 
 /// Shared application state managed by Tauri.
@@ -21,12 +22,14 @@ pub struct AppState {
     pub catalog: CatalogService,
     pub storage: AppStoragePaths,
     pub downloads: Arc<DownloadManager>,
+    pub runtime: Arc<RuntimeSupervisor>,
 }
 
 impl Default for AppState {
     fn default() -> Self {
         let storage = AppStoragePaths::platform_default();
         let downloads = Arc::new(DownloadManager::default_hub(storage.clone()));
+        let runtime = Arc::new(RuntimeSupervisor::new(storage.root.join("runtimes")));
         Self {
             settings: Mutex::new(Settings::default()),
             last_hardware_snapshot: Mutex::new(None),
@@ -34,6 +37,7 @@ impl Default for AppState {
             catalog: CatalogService::default_hub(),
             storage,
             downloads,
+            runtime,
         }
     }
 }
@@ -61,6 +65,11 @@ pub fn run() {
             commands::models_list,
             commands::models_import_local,
             commands::models_delete,
+            commands::runtime_status,
+            commands::runtime_start,
+            commands::runtime_stop,
+            commands::inference_generate,
+            commands::inference_cancel,
         ])
         .run(tauri::generate_context!())
         .expect("error while running NidusByte application");

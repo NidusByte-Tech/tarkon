@@ -5,10 +5,13 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
 
 use crate::adapters::credentials;
+use crate::domain::runtime::build_auto_config;
 use crate::domain::{
-    AppError, AppInfo, CatalogArtifactFile, CatalogModelDetails, CatalogSearchRequest,
-    CatalogSearchResponse, CompatibilityReport, DownloadJob, HardwareSnapshot, HfTokenStatus,
-    InstallationPlan, InstalledModelManifest, RuntimeProfile, Settings, SettingsPatch,
+    AccelerationBackend, AppError, AppInfo, CatalogArtifactFile, CatalogModelDetails,
+    CatalogSearchRequest, CatalogSearchResponse, ChatMessage, CompatibilityReport, DownloadJob,
+    ErrorCode, HardwareSnapshot, HfTokenStatus, InferenceDeltaEvent, InferenceDoneEvent,
+    InferenceOptions, InferenceStartResult, InstallationPlan, InstalledModelManifest,
+    RuntimeProfile, RuntimeStatusSnapshot, Settings, SettingsPatch,
 };
 use crate::services::compatibility::{create_installation_plan, evaluate_repo_compatibility};
 use crate::services::downloads::StartDownloadParams;
@@ -29,7 +32,7 @@ pub fn app_info() -> Result<AppInfo, AppError> {
     Ok(AppInfo {
         name: "NidusByte".to_string(),
         version: env!("CARGO_PKG_VERSION").to_string(),
-        stage: "stage-4-install".to_string(),
+        stage: "stage-5-execute".to_string(),
         platform: std::env::consts::OS.to_string(),
         arch: std::env::consts::ARCH.to_string(),
     })
@@ -404,16 +407,164 @@ pub fn models_delete(
     delete_installed_model(&models_dir, &model_id, confirm)
 }
 
+/// Returns current local runtime supervisor status.
+#[tauri::command]
+pub fn runtime_status(state: State<'_, AppState>) -> Result<RuntimeStatusSnapshot, AppError> {
+    Ok(state.runtime.status())
+}
+
+/// Starts the local loopback `llama-server` for an installed model with auto-configured profile settings.
+#[tauri::command]
+pub async fn runtime_start(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    model_id: String,
+    profile: Option<RuntimeProfile>,
+    force_cpu: Option<bool>,
+) -> Result<RuntimeStatusSnapshot, AppError> {
+    let models_dir = {
+        let settings = state
+            .settings
+            .lock()
+            .map_err(|_| AppError::state_lock_failed())?;
+        state
+            .storage
+            .models_dir_or_override(settings.models_dir.as_deref())
+    };
+    let manifests = list_installed_models(&models_dir)?;
+    let manifest = manifests
+        .into_iter()
+        .find(|m| m.id == model_id)
+        .ok_or_else(|| AppError {
+            code: ErrorCode::NotFound,
+            message: "Selected model is not installed.".to_string(),
+            retryable: false,
+            details: None,
+        })?;
+
+    let snapshot = state
+        .last_hardware_snapshot
+        .lock()
+        .ok()
+        .and_then(|g| g.clone());
+    let chosen_profile = profile.unwrap_or_default();
+    let cpu_only = force_cpu.unwrap_or(false);
+    let config = build_auto_config(snapshot.as_ref(), chosen_profile, cpu_only);
+    let backend = if cpu_only {
+        AccelerationBackend::Cpu
+    } else {
+        snapshot
+            .as_ref()
+            .map(|s| s.capabilities.recommended_backend)
+            .unwrap_or(AccelerationBackend::Cpu)
+    };
+
+    let result = state.runtime.start_model(&manifest, config, backend).await;
+    let status = state.runtime.status();
+    let _ = app.emit("runtime.state", &status);
+    result
+}
+
+/// Stops the currently running local `llama-server` subprocess.
+#[tauri::command]
+pub fn runtime_stop(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<RuntimeStatusSnapshot, AppError> {
+    let status = state.runtime.stop_model()?;
+    let _ = app.emit("runtime.state", &status);
+    Ok(status)
+}
+
+/// Starts streaming local inference on the active `llama-server` instance.
+/// Emits `inference.delta` and `inference.done` events with monotonic sequence numbers.
+#[tauri::command]
+pub fn inference_generate(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    messages: Vec<ChatMessage>,
+    options: Option<InferenceOptions>,
+) -> Result<InferenceStartResult, AppError> {
+    if messages.is_empty() {
+        return Err(AppError::invalid_input(
+            "At least one chat message is required.",
+        ));
+    }
+
+    let (request_id, cancel_flag, port) = state.runtime.register_inference_request();
+    if port == 0 {
+        state.runtime.finish_inference_request(&request_id);
+        return Err(AppError::invalid_input(
+            "No local model is currently running. Start a model in Playground first.",
+        ));
+    }
+
+    let supervisor = Arc::clone(&state.runtime);
+    let req_id_clone = request_id.clone();
+    let opts = options.unwrap_or_default();
+
+    tauri::async_runtime::spawn(async move {
+        let res = supervisor
+            .run_streaming_inference(port, &messages, &opts, &cancel_flag, |delta| {
+                let seq = supervisor.next_seq();
+                let _ = app.emit(
+                    "inference.delta",
+                    InferenceDeltaEvent {
+                        seq,
+                        request_id: req_id_clone.clone(),
+                        delta,
+                    },
+                );
+            })
+            .await;
+
+        let seq = supervisor.next_seq();
+        match res {
+            Ok(cancelled) => {
+                let _ = app.emit(
+                    "inference.done",
+                    InferenceDoneEvent {
+                        seq,
+                        request_id: req_id_clone.clone(),
+                        cancelled,
+                        error: None,
+                    },
+                );
+            }
+            Err(err) => {
+                let _ = app.emit(
+                    "inference.done",
+                    InferenceDoneEvent {
+                        seq,
+                        request_id: req_id_clone.clone(),
+                        cancelled: false,
+                        error: Some(err.message),
+                    },
+                );
+            }
+        }
+        supervisor.finish_inference_request(&req_id_clone);
+    });
+
+    Ok(InferenceStartResult { request_id })
+}
+
+/// Cancels an active streaming inference request.
+#[tauri::command]
+pub fn inference_cancel(state: State<'_, AppState>, request_id: String) -> Result<bool, AppError> {
+    Ok(state.runtime.cancel_inference(&request_id))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn app_info_returns_package_version_and_stage_4() {
+    fn app_info_returns_package_version_and_stage_5() {
         let info = app_info().expect("app_info should succeed");
         assert_eq!(info.name, "NidusByte");
         assert_eq!(info.version, env!("CARGO_PKG_VERSION"));
-        assert_eq!(info.stage, "stage-4-install");
+        assert_eq!(info.stage, "stage-5-execute");
     }
 
     #[test]
