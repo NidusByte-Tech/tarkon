@@ -2,7 +2,10 @@
   "brand": {
     "name": "NidusByte",
     "motto": "Native by Nature. Intelligent by Design.",
-    "stageBadge": "Aşama 0 — Temel"
+    "stageBadge": "Aşama 1 — Donanım"
+  },
+  "common": {
+    "unknown": "Bilinmiyor"
   },
   "nav": {
     "ariaLabel": "Ana gezinme",
@@ -47,13 +50,13 @@
       "title": "Genel Bakış",
       "subtitle": "Yerel yapay zekâ çalışma alanınız için merkezi durum ekranı.",
       "hardwareCardTitle": "Donanım Profili",
-      "hardwareCardEmpty": "Henüz donanım taraması yapılmadı. Gerçek CPU, GPU, RAM/VRAM ve disk ölçümü Aşama 1 ile eklenecektir.",
+      "hardwareCardEmpty": "Henüz donanım taraması yapılmadı. Gerçek CPU, GPU, RAM/VRAM ve disk ölçümü için Donanım ekranını açın.",
       "modelsCardTitle": "Kurulu Modeller",
       "modelsCardEmpty": "Kurulu yerel model bulunmuyor. Hugging Face keşfi ve indirme yöneticisi sonraki aşamalarda etkinleştirilecektir.",
       "downloadsCardTitle": "İndirme Kuyruğu",
       "downloadsCardEmpty": "Etkin veya bekleyen indirme yok.",
       "nextStepTitle": "Sıradaki Geliştirme Adımı",
-      "nextStepBody": "Aşama 0 çekirdek iskeleti, tipli IPC sözleşmesi, marka tokenları ve TR/EN arayüz hazır. Sıradaki adım: Aşama 1 — Gerçek Donanım Tarayıcı."
+      "nextStepBody": "Aşama 1 ile gerçek donanım taraması etkinleştirildi. Sıradaki adım: Aşama 2 — Resmî Hugging Face Katalog entegrasyonu."
     },
     "discover": {
       "title": "Model Keşfet",
@@ -86,9 +89,43 @@
     "hardware": {
       "title": "Donanım",
       "subtitle": "CPU, GPU, RAM, VRAM/birleşik bellek ve model diski kapasitesi.",
-      "emptyTitle": "Donanım Tarayıcı Henüz Etkin Değil",
-      "emptyBody": "NidusByte sahte donanım verisi üretmez. Platforma özgü gerçek donanım taraması ve hızlandırıcı yoklaması Aşama 1'de eklenecektir.",
-      "stageTag": "Aşama 1 — Donanım Tarama"
+      "emptyTitle": "Donanım Taraması Bekleniyor",
+      "emptyBody": "NidusByte sahte donanım verisi üretmez. Cihazınızın gerçek CPU, GPU, RAM/VRAM ve disk kapasitesini ölçmek için taramayı başlatın (yerel Tauri masaüstü uygulamasında çalışır).",
+      "stageTag": "Aşama 1 — Donanım Tarama",
+      "scanNow": "Donanımı Tara",
+      "rescan": "Yeniden Tara",
+      "scanning": "Taranıyor...",
+      "confidenceLabel": "Güven",
+      "confidence": {
+        "high": "Yüksek",
+        "medium": "Orta",
+        "low": "Düşük"
+      },
+      "backendLabel": "Önerilen Backend",
+      "capturedAtLabel": "Ölçüm",
+      "cpuSection": "İşlemci ve Sistem",
+      "cpuModel": "İşlemci",
+      "cores": "Fiziksel / Mantıksal Çekirdek",
+      "osLabel": "İşletim Sistemi",
+      "instructionSets": "Komut Setleri",
+      "memorySection": "Sistem Belleği (RAM)",
+      "totalRam": "Toplam Bellek",
+      "availableRam": "Kullanılabilir Bellek",
+      "memoryArchitecture": "Bellek Mimarisi",
+      "unifiedMemory": "Birleşik Bellek (Unified)",
+      "discreteMemory": "Ayrık Sistem Belleği",
+      "memoryUsage": "Mevcut Kullanım",
+      "gpuSection": "GPU ve Hızlandırıcılar",
+      "noGpuDetected": "Ayrık GPU algılanmadı. Modeller CPU fallback ile çalıştırılabilir.",
+      "totalVram": "Toplam VRAM",
+      "availableVram": "Kullanılabilir VRAM",
+      "sharedWithRam": "Sistem RAM ile ortak (Birleşik)",
+      "driverVersion": "Sürücü Sürümü",
+      "diskSection": "Hedef Depolama",
+      "targetPath": "Hedef Dizin",
+      "freeSpace": "Boş Alan",
+      "totalSpace": "Toplam Kapasite",
+      "notesSection": "Yetenek ve Ölçüm Notları"
     },
     "benchmark": {
       "title": "Benchmark",

@@ -1,0 +1,612 @@
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use serde::Deserialize;
+use sysinfo::{Disks, System};
+
+use crate::domain::hardware::{classify_gpu_vendor, derive_capabilities};
+use crate::domain::{
+    AccelerationBackend, Confidence, CpuInfo, DiskInfo, GpuInfo, GpuVendor, HardwareSnapshot,
+    MemoryInfo, OsInfo,
+};
+
+const MIB_TO_BYTES: u64 = 1024 * 1024;
+/// Win32_VideoController.AdapterRAM is a 32-bit uint capped at ~4 GiB (4293918720).
+const WIN32_ADAPTER_RAM_CAP: u64 = 4_293_918_720;
+
+/// Formats a UTC timestamp in ISO-8601 format (YYYY-MM-DDTHH:MM:SSZ) without extra crates.
+pub fn utc_now_iso8601() -> String {
+    let secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    format_unix_secs_iso8601(secs)
+}
+
+fn format_unix_secs_iso8601(total_secs: u64) -> String {
+    let secs_of_day = total_secs % 86_400;
+    let hour = secs_of_day / 3_600;
+    let minute = (secs_of_day % 3_600) / 60;
+    let second = secs_of_day % 60;
+
+    // Howard Hinnant's civil_from_days algorithm (days since 1970-01-01)
+    let z = (total_secs / 86_400) as i64 + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = (z - era * 146_097) as u64;
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe as i64 + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = y + i64::from(month <= 2);
+
+    format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}Z")
+}
+
+/// Detects runtime CPU instruction sets relevant to local LLM inference.
+pub fn detect_cpu_instruction_sets() -> Vec<String> {
+    let mut sets = Vec::new();
+
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+    {
+        if std::arch::is_x86_feature_detected!("sse4.2") {
+            sets.push("SSE4.2".to_string());
+        }
+        if std::arch::is_x86_feature_detected!("avx") {
+            sets.push("AVX".to_string());
+        }
+        if std::arch::is_x86_feature_detected!("avx2") {
+            sets.push("AVX2".to_string());
+        }
+        if std::arch::is_x86_feature_detected!("fma") {
+            sets.push("FMA".to_string());
+        }
+        if std::arch::is_x86_feature_detected!("f16c") {
+            sets.push("F16C".to_string());
+        }
+        if std::arch::is_x86_feature_detected!("avx512f") {
+            sets.push("AVX-512F".to_string());
+        }
+    }
+
+    #[cfg(target_arch = "aarch64")]
+    {
+        if std::arch::is_aarch64_feature_detected!("neon") {
+            sets.push("NEON".to_string());
+        }
+        if std::arch::is_aarch64_feature_detected!("fp16") {
+            sets.push("FP16".to_string());
+        }
+        if std::arch::is_aarch64_feature_detected!("dotprod") {
+            sets.push("DOTPROD".to_string());
+        }
+    }
+
+    sets
+}
+
+fn parse_optional_mib_to_bytes(raw: &str) -> Option<u64> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("[n/a]") || trimmed == "N/A" {
+        return None;
+    }
+    trimmed
+        .parse::<u64>()
+        .ok()
+        .filter(|&v| v > 0)
+        .map(|mib| mib.saturating_mul(MIB_TO_BYTES))
+}
+
+/// Parses `nvidia-smi --query-gpu=name,driver_version,memory.total,memory.free --format=csv,noheader,nounits`.
+pub fn parse_nvidia_smi_csv(stdout: &str) -> Vec<GpuInfo> {
+    let mut gpus = Vec::new();
+    for line in stdout.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let parts: Vec<&str> = trimmed.split(',').map(str::trim).collect();
+        if parts.len() < 4 {
+            continue;
+        }
+
+        let name = if parts[0].is_empty() {
+            None
+        } else {
+            Some(parts[0].to_string())
+        };
+        let driver_version = if parts[1].is_empty() || parts[1].eq_ignore_ascii_case("[n/a]") {
+            None
+        } else {
+            Some(parts[1].to_string())
+        };
+        let total_vram_bytes = parse_optional_mib_to_bytes(parts[2]);
+        let available_vram_bytes = parse_optional_mib_to_bytes(parts[3]);
+
+        gpus.push(GpuInfo {
+            name,
+            vendor: GpuVendor::Nvidia,
+            driver_version,
+            backend: AccelerationBackend::Cuda,
+            total_vram_bytes,
+            available_vram_bytes,
+            unified_memory: false,
+            source: "nvidia-smi".to_string(),
+            confidence: if total_vram_bytes.is_some() {
+                Confidence::High
+            } else {
+                Confidence::Medium
+            },
+        });
+    }
+    gpus
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "PascalCase")]
+struct Win32VideoController {
+    name: Option<String>,
+    driver_version: Option<String>,
+    #[serde(rename = "AdapterRAM")]
+    adapter_ram: Option<u64>,
+}
+
+/// Parses JSON output from `Get-CimInstance Win32_VideoController | Select-Object Name,DriverVersion,AdapterRAM | ConvertTo-Json -Compress`.
+pub fn parse_windows_cim_gpus(stdout: &str) -> Vec<GpuInfo> {
+    let trimmed = stdout.trim();
+    if trimmed.is_empty() {
+        return Vec::new();
+    }
+
+    let controllers: Vec<Win32VideoController> = if trimmed.starts_with('[') {
+        serde_json::from_str(trimmed).unwrap_or_default()
+    } else {
+        serde_json::from_str::<Win32VideoController>(trimmed)
+            .map(|one| vec![one])
+            .unwrap_or_default()
+    };
+
+    controllers
+        .into_iter()
+        .filter_map(|ctrl| {
+            let name = ctrl
+                .name
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())?;
+            let vendor = classify_gpu_vendor(&name);
+            let backend = match vendor {
+                GpuVendor::Nvidia => AccelerationBackend::Cuda,
+                GpuVendor::Amd | GpuVendor::Intel => AccelerationBackend::Vulkan,
+                GpuVendor::Apple => AccelerationBackend::Metal,
+                GpuVendor::Unknown => AccelerationBackend::Cpu,
+            };
+
+            // Win32_VideoController.AdapterRAM is 32-bit; values at the ~4 GiB ceiling are unreliable.
+            let (total_vram_bytes, confidence) = match ctrl.adapter_ram {
+                Some(0) | None => (None, Confidence::Low),
+                Some(v) if v >= WIN32_ADAPTER_RAM_CAP => (None, Confidence::Low),
+                Some(v) => (Some(v), Confidence::Medium),
+            };
+
+            Some(GpuInfo {
+                name: Some(name),
+                vendor,
+                driver_version: ctrl
+                    .driver_version
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty()),
+                backend,
+                total_vram_bytes,
+                available_vram_bytes: None,
+                unified_memory: false,
+                source: "win32-cim".to_string(),
+                confidence,
+            })
+        })
+        .collect()
+}
+
+/// Parses JSON output from `system_profiler SPDisplaysDataType -json` on macOS.
+pub fn parse_macos_displays_json(stdout: &str, is_apple_silicon: bool) -> Vec<GpuInfo> {
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(stdout) else {
+        return Vec::new();
+    };
+    let Some(items) = value.get("SPDisplaysDataType").and_then(|v| v.as_array()) else {
+        return Vec::new();
+    };
+
+    let mut gpus = Vec::new();
+    for item in items {
+        let name = item
+            .get("sppci_model")
+            .or_else(|| item.get("_name"))
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(ToOwned::to_owned);
+
+        let Some(gpu_name) = name else {
+            continue;
+        };
+
+        let vendor = classify_gpu_vendor(&gpu_name);
+        let unified = is_apple_silicon || vendor == GpuVendor::Apple;
+        let backend = if unified || vendor == GpuVendor::Apple {
+            AccelerationBackend::Metal
+        } else {
+            AccelerationBackend::Cpu
+        };
+
+        gpus.push(GpuInfo {
+            name: Some(gpu_name),
+            vendor: if unified { GpuVendor::Apple } else { vendor },
+            driver_version: None,
+            backend,
+            // Apple Silicon unified memory shares system RAM and must never be double-counted.
+            total_vram_bytes: None,
+            available_vram_bytes: None,
+            unified_memory: unified,
+            source: "system_profiler".to_string(),
+            confidence: if unified {
+                Confidence::High
+            } else {
+                Confidence::Medium
+            },
+        });
+    }
+    gpus
+}
+
+/// Parses `lspci` output on Linux to detect GPU devices without fabricating VRAM sizes.
+pub fn parse_linux_lspci_gpus(stdout: &str) -> Vec<GpuInfo> {
+    let mut gpus = Vec::new();
+    for line in stdout.lines() {
+        let lower = line.to_ascii_lowercase();
+        if !(lower.contains("vga compatible controller")
+            || lower.contains("3d controller")
+            || lower.contains("display controller"))
+        {
+            continue;
+        }
+        let name = line
+            .split_once(':')
+            .and_then(|(_, rest)| rest.split_once(':'))
+            .map(|(_, desc)| desc.trim().to_string())
+            .filter(|s| !s.is_empty());
+
+        let Some(gpu_name) = name else {
+            continue;
+        };
+        let vendor = classify_gpu_vendor(&gpu_name);
+        let backend = match vendor {
+            GpuVendor::Nvidia => AccelerationBackend::Cuda,
+            GpuVendor::Amd | GpuVendor::Intel => AccelerationBackend::Vulkan,
+            GpuVendor::Apple => AccelerationBackend::Metal,
+            GpuVendor::Unknown => AccelerationBackend::Cpu,
+        };
+
+        gpus.push(GpuInfo {
+            name: Some(gpu_name),
+            vendor,
+            driver_version: None,
+            backend,
+            total_vram_bytes: None,
+            available_vram_bytes: None,
+            unified_memory: false,
+            source: "lspci".to_string(),
+            confidence: Confidence::Low,
+        });
+    }
+    gpus
+}
+
+fn run_optional_command(program: &str, args: &[&str]) -> Option<String> {
+    let output = Command::new(program).args(args).output().ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    String::from_utf8(output.stdout).ok()
+}
+
+fn probe_nvidia_smi() -> Vec<GpuInfo> {
+    let Some(stdout) = run_optional_command(
+        "nvidia-smi",
+        &[
+            "--query-gpu=name,driver_version,memory.total,memory.free",
+            "--format=csv,noheader,nounits",
+        ],
+    ) else {
+        return Vec::new();
+    };
+    parse_nvidia_smi_csv(&stdout)
+}
+
+fn probe_gpus() -> Vec<GpuInfo> {
+    let mut gpus = probe_nvidia_smi();
+
+    #[cfg(target_os = "windows")]
+    {
+        if let Some(stdout) = run_optional_command(
+            "powershell",
+            &[
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                "Get-CimInstance Win32_VideoController | Select-Object Name,DriverVersion,AdapterRAM | ConvertTo-Json -Compress",
+            ],
+        ) {
+            for gpu in parse_windows_cim_gpus(&stdout) {
+                let duplicate_nvidia = gpu.vendor == GpuVendor::Nvidia
+                    && gpus.iter().any(|existing| existing.vendor == GpuVendor::Nvidia);
+                if !duplicate_nvidia {
+                    gpus.push(gpu);
+                }
+            }
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        let is_apple_silicon = std::env::consts::ARCH == "aarch64";
+        if let Some(stdout) =
+            run_optional_command("system_profiler", &["SPDisplaysDataType", "-json"])
+        {
+            gpus.extend(parse_macos_displays_json(&stdout, is_apple_silicon));
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    {
+        if let Some(stdout) = run_optional_command("lspci", &[]) {
+            for gpu in parse_linux_lspci_gpus(&stdout) {
+                let duplicate_nvidia = gpu.vendor == GpuVendor::Nvidia
+                    && gpus
+                        .iter()
+                        .any(|existing| existing.vendor == GpuVendor::Nvidia);
+                if !duplicate_nvidia {
+                    gpus.push(gpu);
+                }
+            }
+        }
+    }
+
+    gpus
+}
+
+fn resolve_target_path(explicit_path: Option<&Path>) -> PathBuf {
+    if let Some(path) = explicit_path {
+        return path.to_path_buf();
+    }
+    std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
+}
+
+fn probe_target_disk(target_path: &Path) -> DiskInfo {
+    let canonical = target_path
+        .canonicalize()
+        .unwrap_or_else(|_| target_path.to_path_buf());
+    let target_str = canonical.to_string_lossy().to_string();
+    let normalized_target = target_str.trim_start_matches(r"\\?\").to_lowercase();
+
+    let disks = Disks::new_with_refreshed_list();
+    let mut best_match: Option<(usize, String, u64, u64)> = None;
+
+    for disk in disks.list() {
+        let mount = disk.mount_point().to_string_lossy().to_string();
+        let normalized_mount = mount.to_lowercase();
+        if normalized_target.starts_with(&normalized_mount) {
+            let match_len = normalized_mount.len();
+            if best_match
+                .as_ref()
+                .map(|(len, _, _, _)| match_len > *len)
+                .unwrap_or(true)
+            {
+                best_match = Some((match_len, mount, disk.total_space(), disk.available_space()));
+            }
+        }
+    }
+
+    match best_match {
+        Some((_, mount, total, avail)) => DiskInfo {
+            target_path: target_str.trim_start_matches(r"\\?\").to_string(),
+            mount_point: Some(mount),
+            total_bytes: if total > 0 { Some(total) } else { None },
+            available_bytes: Some(avail),
+            source: "sysinfo".to_string(),
+        },
+        None => DiskInfo {
+            target_path: target_str.trim_start_matches(r"\\?\").to_string(),
+            mount_point: None,
+            total_bytes: None,
+            available_bytes: None,
+            source: "sysinfo".to_string(),
+        },
+    }
+}
+
+/// Captures a real, live HardwareSnapshot on the current machine without requiring elevation.
+pub fn scan_system_hardware(target_path: Option<&Path>) -> HardwareSnapshot {
+    let mut sys = System::new();
+    sys.refresh_cpu_all();
+    sys.refresh_memory();
+
+    let os_name = System::name().unwrap_or_else(|| std::env::consts::OS.to_string());
+    let os_version = System::os_version().or_else(System::long_os_version);
+    let arch = std::env::consts::ARCH.to_string();
+
+    let cpu_name = sys
+        .cpus()
+        .first()
+        .map(|c| c.brand().trim().to_string())
+        .filter(|s| !s.is_empty());
+    let physical_cores = sys.physical_core_count().map(|c| c as u32);
+    let logical_cores = {
+        let count = sys.cpus().len();
+        if count > 0 {
+            Some(count as u32)
+        } else {
+            None
+        }
+    };
+
+    let total_mem = sys.total_memory();
+    let available_mem = sys.available_memory();
+
+    let gpus = probe_gpus();
+    let is_unified_memory = (std::env::consts::OS == "macos"
+        && std::env::consts::ARCH == "aarch64")
+        || gpus.iter().any(|g| g.unified_memory);
+
+    let resolved_path = resolve_target_path(target_path);
+    let target_disk = probe_target_disk(&resolved_path);
+    let capabilities = derive_capabilities(&os_name, &gpus);
+
+    let confidence = if cpu_name.is_some()
+        && total_mem > 0
+        && target_disk.available_bytes.is_some()
+        && (gpus.is_empty() || gpus.iter().any(|g| g.confidence == Confidence::High))
+    {
+        Confidence::High
+    } else if total_mem > 0 {
+        Confidence::Medium
+    } else {
+        Confidence::Low
+    };
+
+    let captured_at = utc_now_iso8601();
+    let epoch_ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+
+    HardwareSnapshot {
+        id: format!("hw-{epoch_ms}"),
+        captured_at,
+        os: OsInfo {
+            name: os_name,
+            version: os_version,
+            arch,
+        },
+        cpu: CpuInfo {
+            name: cpu_name,
+            physical_cores,
+            logical_cores,
+            instruction_sets: detect_cpu_instruction_sets(),
+        },
+        memory: MemoryInfo {
+            total_bytes: if total_mem > 0 { Some(total_mem) } else { None },
+            available_bytes: if available_mem > 0 {
+                Some(available_mem)
+            } else {
+                None
+            },
+            is_unified_memory,
+            source: "sysinfo".to_string(),
+        },
+        gpus,
+        target_disk,
+        capabilities,
+        confidence,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn formats_unix_epoch_as_iso8601() {
+        assert_eq!(format_unix_secs_iso8601(0), "1970-01-01T00:00:00Z");
+        assert_eq!(
+            format_unix_secs_iso8601(1_700_000_000),
+            "2023-11-14T22:13:20Z"
+        );
+    }
+
+    #[test]
+    fn parses_nvidia_smi_csv_with_valid_and_unknown_vram() {
+        let fixture = "\
+NVIDIA GeForce RTX 4070, 566.36, 12282, 10840
+NVIDIA RTX A2000, 566.36, [N/A], [N/A]
+";
+        let gpus = parse_nvidia_smi_csv(fixture);
+        assert_eq!(gpus.len(), 2);
+
+        assert_eq!(gpus[0].name.as_deref(), Some("NVIDIA GeForce RTX 4070"));
+        assert_eq!(gpus[0].vendor, GpuVendor::Nvidia);
+        assert_eq!(gpus[0].backend, AccelerationBackend::Cuda);
+        assert_eq!(gpus[0].driver_version.as_deref(), Some("566.36"));
+        assert_eq!(gpus[0].total_vram_bytes, Some(12_282 * MIB_TO_BYTES));
+        assert_eq!(gpus[0].available_vram_bytes, Some(10_840 * MIB_TO_BYTES));
+        assert_eq!(gpus[0].confidence, Confidence::High);
+
+        assert_eq!(gpus[1].total_vram_bytes, None);
+        assert_eq!(gpus[1].available_vram_bytes, None);
+        assert_eq!(gpus[1].confidence, Confidence::Medium);
+    }
+
+    #[test]
+    fn parses_windows_cim_gpus_and_flags_4gib_cap_as_unknown() {
+        let fixture = r#"[
+            {"Name":"AMD Radeon RX 7800 XT","DriverVersion":"32.0.12011.1036","AdapterRAM":4293918720},
+            {"Name":"Intel(R) UHD Graphics","DriverVersion":"31.0.101.5186","AdapterRAM":1073741824}
+        ]"#;
+        let gpus = parse_windows_cim_gpus(fixture);
+        assert_eq!(gpus.len(), 2);
+
+        assert_eq!(gpus[0].vendor, GpuVendor::Amd);
+        assert_eq!(gpus[0].backend, AccelerationBackend::Vulkan);
+        assert_eq!(gpus[0].total_vram_bytes, None);
+        assert_eq!(gpus[0].confidence, Confidence::Low);
+
+        assert_eq!(gpus[1].vendor, GpuVendor::Intel);
+        assert_eq!(gpus[1].total_vram_bytes, Some(1_073_741_824));
+        assert_eq!(gpus[1].confidence, Confidence::Medium);
+    }
+
+    #[test]
+    fn parses_macos_apple_silicon_without_double_counting_vram() {
+        let fixture = r#"{
+            "SPDisplaysDataType": [
+                {
+                    "_name": "Apple M3 Max",
+                    "sppci_model": "Apple M3 Max",
+                    "sppci_cores": "40"
+                }
+            ]
+        }"#;
+        let gpus = parse_macos_displays_json(fixture, true);
+        assert_eq!(gpus.len(), 1);
+        assert_eq!(gpus[0].vendor, GpuVendor::Apple);
+        assert_eq!(gpus[0].backend, AccelerationBackend::Metal);
+        assert!(gpus[0].unified_memory);
+        assert_eq!(gpus[0].total_vram_bytes, None);
+        assert_eq!(gpus[0].confidence, Confidence::High);
+    }
+
+    #[test]
+    fn parses_linux_lspci_output_without_fabricating_vram() {
+        let fixture = "\
+00:02.0 VGA compatible controller: Intel Corporation Alder Lake-P Integrated Graphics Controller
+01:00.0 3D controller: AMD Radeon RX 6700M
+";
+        let gpus = parse_linux_lspci_gpus(fixture);
+        assert_eq!(gpus.len(), 2);
+        assert_eq!(gpus[0].vendor, GpuVendor::Intel);
+        assert_eq!(gpus[0].total_vram_bytes, None);
+        assert_eq!(gpus[1].vendor, GpuVendor::Amd);
+        assert_eq!(gpus[1].backend, AccelerationBackend::Vulkan);
+    }
+
+    #[test]
+    fn real_device_hardware_scan_succeeds_with_measured_values() {
+        let snapshot = scan_system_hardware(None);
+        assert!(!snapshot.os.name.is_empty());
+        assert!(!snapshot.os.arch.is_empty());
+        assert!(snapshot.cpu.logical_cores.unwrap_or(0) > 0);
+        assert!(snapshot.memory.total_bytes.unwrap_or(0) > 0);
+        assert!(snapshot.capabilities.cpu_fallback_available);
+        assert!(!snapshot.captured_at.is_empty());
+    }
+}

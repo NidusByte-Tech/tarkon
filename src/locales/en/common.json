@@ -2,7 +2,10 @@
   "brand": {
     "name": "NidusByte",
     "motto": "Native by Nature. Intelligent by Design.",
-    "stageBadge": "Stage 0 — Foundation"
+    "stageBadge": "Stage 1 — Hardware"
+  },
+  "common": {
+    "unknown": "Unknown"
   },
   "nav": {
     "ariaLabel": "Primary navigation",
@@ -47,13 +50,13 @@
       "title": "Overview",
       "subtitle": "Central status view for your local AI workspace.",
       "hardwareCardTitle": "Hardware Profile",
-      "hardwareCardEmpty": "No hardware scan has been run yet. Real CPU, GPU, RAM/VRAM, and disk probing will arrive in Stage 1.",
+      "hardwareCardEmpty": "No hardware scan has been run yet. Open the Hardware screen to measure real CPU, GPU, RAM/VRAM, and disk capacity.",
       "modelsCardTitle": "Installed Models",
       "modelsCardEmpty": "No local models installed. Hugging Face discovery and the download manager will be enabled in upcoming stages.",
       "downloadsCardTitle": "Download Queue",
       "downloadsCardEmpty": "No active or queued downloads.",
       "nextStepTitle": "Next Development Milestone",
-      "nextStepBody": "Stage 0 foundation, typed IPC contract, brand tokens, and TR/EN localization are ready. Next milestone: Stage 1 — Real Hardware Scanner."
+      "nextStepBody": "Stage 1 real hardware scanning is active. Next milestone: Stage 2 — Official Hugging Face Catalog integration."
     },
     "discover": {
       "title": "Discover Models",
@@ -86,9 +89,43 @@
     "hardware": {
       "title": "Hardware",
       "subtitle": "CPU, GPU, RAM, VRAM/unified memory, and target model storage capacity.",
-      "emptyTitle": "Hardware Scanner Not Yet Active",
-      "emptyBody": "NidusByte never displays fake hardware readings. Native OS hardware probing and accelerator detection will arrive in Stage 1.",
-      "stageTag": "Stage 1 — Hardware Scan"
+      "emptyTitle": "Hardware Scan Pending",
+      "emptyBody": "NidusByte never displays fake hardware readings. Start a scan inside the native Tauri desktop app to measure your real CPU, GPU, RAM/VRAM, and storage capacity.",
+      "stageTag": "Stage 1 — Hardware Scan",
+      "scanNow": "Scan Hardware",
+      "rescan": "Rescan",
+      "scanning": "Scanning...",
+      "confidenceLabel": "Confidence",
+      "confidence": {
+        "high": "High",
+        "medium": "Medium",
+        "low": "Low"
+      },
+      "backendLabel": "Recommended Backend",
+      "capturedAtLabel": "Captured",
+      "cpuSection": "Processor & System",
+      "cpuModel": "Processor",
+      "cores": "Physical / Logical Cores",
+      "osLabel": "Operating System",
+      "instructionSets": "Instruction Sets",
+      "memorySection": "System Memory (RAM)",
+      "totalRam": "Total Memory",
+      "availableRam": "Available Memory",
+      "memoryArchitecture": "Memory Architecture",
+      "unifiedMemory": "Unified Memory",
+      "discreteMemory": "Discrete System RAM",
+      "memoryUsage": "Current Usage",
+      "gpuSection": "GPUs & Accelerators",
+      "noGpuDetected": "No dedicated GPU detected. Models can run using the CPU fallback backend.",
+      "totalVram": "Total VRAM",
+      "availableVram": "Available VRAM",
+      "sharedWithRam": "Shared with system RAM (Unified)",
+      "driverVersion": "Driver Version",
+      "diskSection": "Target Storage",
+      "targetPath": "Target Path",
+      "freeSpace": "Free Space",
+      "totalSpace": "Total Capacity",
+      "notesSection": "Capabilities & Probe Notes"
     },
     "benchmark": {
       "title": "Benchmark",

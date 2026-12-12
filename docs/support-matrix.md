@@ -1,16 +1,16 @@
 # NidusByte Platform & Backend Support Matrix
 
-> Last updated: 2026-12-12 (Stage 0 — Foundation)
+> Last updated: 2026-12-12 (Stage 1 — Hardware Scanner)
 
 Untested combinations are explicitly marked **`unverified`**. CI build success alone does not verify GPU inference performance.
 
 ## Operating Systems
 
-| Platform | Target Triple | Build Status | Runtime / Inference QA | Installer / Signing |
-|---|---|---|---|---|
-| Windows x64 | `x86_64-pc-windows-msvc` / `x86_64-pc-windows-gnu` | Stage 0 verified (`pnpm` + `cargo test/clippy` on GNU toolchain) | `unverified` | `unverified` |
-| Linux x64 | `x86_64-unknown-linux-gnu` | Planned (CI) | `unverified` | `unverified` |
-| macOS Apple Silicon | `aarch64-apple-darwin` | Planned (CI) | `unverified` | `unverified` |
+| Platform | Target Triple | Build Status | Hardware Scan QA | Runtime / Inference QA | Installer / Signing |
+|---|---|---|---|---|---|
+| Windows x64 | `x86_64-pc-windows-msvc` / `x86_64-pc-windows-gnu` | Stage 1 verified (`pnpm` + `cargo test/clippy`) | Verified (live scan test) | `unverified` | `unverified` |
+| Linux x64 | `x86_64-unknown-linux-gnu` | CI verified (`ubuntu-latest`) | Fixture tests only (`unverified` on real host) | `unverified` | `unverified` |
+| macOS Apple Silicon | `aarch64-apple-darwin` | CI verified (`macos-14`) | Fixture tests only (`unverified` on real host) | `unverified` | `unverified` |
 
 ## Acceleration Backends (Planned for `llama.cpp`)
 

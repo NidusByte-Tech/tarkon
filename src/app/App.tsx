@@ -3,7 +3,6 @@ import {
   Activity,
   Box,
   Compass,
-  Cpu,
   Download,
   Globe,
   Moon,
@@ -16,6 +15,7 @@ import { useTranslation } from "react-i18next";
 
 import { NAV_ITEMS, type NavRouteId } from "@/app/navigation";
 import { EmptyState } from "@/components/EmptyState";
+import { HardwarePage } from "@/features/hardware/HardwarePage";
 import { OverviewPage } from "@/features/overview/OverviewPage";
 import { SettingsPage } from "@/features/settings/SettingsPage";
 import { detectDefaultLanguage } from "@/lib/i18n";
@@ -23,6 +23,7 @@ import { ipcClient, isTauriRuntime, normalizeIpcError } from "@/lib/ipc/client";
 import type {
   AppError,
   AppInfo,
+  HardwareSnapshot,
   Settings,
   SettingsPatch,
   ThemeMode,
@@ -48,6 +49,10 @@ export function App() {
   const [activeRoute, setActiveRoute] = useState<NavRouteId>("overview");
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
   const [installedCount, setInstalledCount] = useState<number>(0);
+  const [hardwareSnapshot, setHardwareSnapshot] =
+    useState<HardwareSnapshot | null>(null);
+  const [isScanningHardware, setIsScanningHardware] = useState<boolean>(false);
+  const [hardwareError, setHardwareError] = useState<AppError | null>(null);
   const [ipcError, setIpcError] = useState<AppError | null>(null);
   const [settings, setSettings] = useState<Settings>(() => ({
     schemaVersion: 1,
@@ -80,6 +85,25 @@ export function App() {
             : detectDefaultLanguage();
           setSettings({ ...loadedSettings, language: initialLanguage });
           void i18n.changeLanguage(initialLanguage);
+        }
+
+        if (isTauriRuntime()) {
+          setIsScanningHardware(true);
+          try {
+            const snapshot = await ipcClient.hardwareScan(false);
+            if (active) {
+              setHardwareSnapshot(snapshot);
+              setHardwareError(null);
+            }
+          } catch (scanErr) {
+            if (active) {
+              setHardwareError(normalizeIpcError(scanErr));
+            }
+          } finally {
+            if (active) {
+              setIsScanningHardware(false);
+            }
+          }
         }
       } catch (err) {
         if (!active) return;
@@ -119,6 +143,19 @@ export function App() {
     [i18n],
   );
 
+  const handleHardwareScan = useCallback(async (force: boolean) => {
+    setIsScanningHardware(true);
+    setHardwareError(null);
+    try {
+      const snapshot = await ipcClient.hardwareScan(force);
+      setHardwareSnapshot(snapshot);
+    } catch (err) {
+      setHardwareError(normalizeIpcError(err));
+    } finally {
+      setIsScanningHardware(false);
+    }
+  }, []);
+
   const resolvedTheme = resolveTheme(settings.theme);
   const coreItems = NAV_ITEMS.filter((item) => item.section === "core");
   const systemItems = NAV_ITEMS.filter((item) => item.section === "system");
@@ -129,6 +166,7 @@ export function App() {
         return (
           <OverviewPage
             installedCount={installedCount}
+            hardwareSnapshot={hardwareSnapshot}
             onNavigate={setActiveRoute}
           />
         );
@@ -170,11 +208,11 @@ export function App() {
         );
       case "hardware":
         return (
-          <EmptyState
-            icon={Cpu}
-            title={t("pages.hardware.emptyTitle")}
-            description={t("pages.hardware.emptyBody")}
-            stageTag={t("pages.hardware.stageTag")}
+          <HardwarePage
+            snapshot={hardwareSnapshot}
+            isScanning={isScanningHardware}
+            error={hardwareError}
+            onScan={handleHardwareScan}
           />
         );
       case "benchmark":

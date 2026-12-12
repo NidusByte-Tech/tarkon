@@ -60,7 +60,7 @@ describe("NidusByte Stage 0 Foundation Shell", () => {
     await user.click(screen.getByRole("button", { name: "Hardware" }));
     expect(
       await screen.findByRole("heading", {
-        name: "Hardware Scanner Not Yet Active",
+        name: "Hardware Scan Pending",
       }),
     ).toBeInTheDocument();
 

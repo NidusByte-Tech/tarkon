@@ -5,19 +5,24 @@ pub mod security;
 pub mod services;
 pub mod storage;
 
+use std::sync::atomic::AtomicU64;
 use std::sync::Mutex;
 
-use domain::Settings;
+use domain::{HardwareSnapshot, Settings};
 
 /// Shared application state managed by Tauri.
 pub struct AppState {
     pub settings: Mutex<Settings>,
+    pub last_hardware_snapshot: Mutex<Option<HardwareSnapshot>>,
+    pub hardware_event_seq: AtomicU64,
 }
 
 impl Default for AppState {
     fn default() -> Self {
         Self {
             settings: Mutex::new(Settings::default()),
+            last_hardware_snapshot: Mutex::new(None),
+            hardware_event_seq: AtomicU64::new(0),
         }
     }
 }

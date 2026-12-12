@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import type {
   AppError,
   AppInfo,
+  HardwareSnapshot,
   InstalledModelSummary,
   Settings,
   SettingsPatch,
@@ -61,7 +62,7 @@ export const ipcClient = {
       return {
         name: "NidusByte",
         version: "0.1.0",
-        stage: "stage-0-foundation",
+        stage: "stage-1-hardware",
         platform: "browser-preview",
         arch: "unknown",
       };
@@ -89,6 +90,18 @@ export const ipcClient = {
       return { ...previewSettings };
     }
     return invokeTyped<Settings>("settings_update", { patch });
+  },
+
+  async hardwareScan(force = false): Promise<HardwareSnapshot> {
+    if (!isTauriRuntime()) {
+      throw {
+        code: "NOT_IMPLEMENTED",
+        message:
+          "Live hardware scanning requires the native NidusByte desktop runtime (Tauri).",
+        retryable: false,
+      } satisfies AppError;
+    }
+    return invokeTyped<HardwareSnapshot>("hardware_scan", { force });
   },
 
   async modelsList(): Promise<InstalledModelSummary[]> {

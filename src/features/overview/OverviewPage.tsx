@@ -2,17 +2,22 @@ import { ArrowRight, Box, Cpu, Download, ShieldCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import type { NavRouteId } from "@/app/navigation";
+import { formatBytes } from "@/lib/format/bytes";
+import type { HardwareSnapshot } from "@/lib/ipc/types";
 
 interface OverviewPageProps {
   installedCount: number;
+  hardwareSnapshot: HardwareSnapshot | null;
   onNavigate: (route: NavRouteId) => void;
 }
 
 export function OverviewPage({
   installedCount,
+  hardwareSnapshot,
   onNavigate,
 }: OverviewPageProps) {
   const { t } = useTranslation();
+  const unknown = t("common.unknown");
 
   return (
     <div className="space-y-6">
@@ -28,9 +33,38 @@ export function OverviewPage({
                 aria-hidden="true"
               />
             </div>
-            <p className="mt-3 text-sm text-[var(--text-secondary)]">
-              {t("pages.overview.hardwareCardEmpty")}
-            </p>
+
+            {hardwareSnapshot ? (
+              <dl className="mt-3 space-y-1.5 text-xs">
+                <div className="flex justify-between gap-2">
+                  <dt className="text-[var(--text-muted)]">RAM</dt>
+                  <dd className="font-mono text-[var(--text-primary)]">
+                    {formatBytes(hardwareSnapshot.memory.totalBytes, unknown)}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt className="text-[var(--text-muted)]">Backend</dt>
+                  <dd className="font-mono uppercase text-[var(--accent-primary)]">
+                    {hardwareSnapshot.capabilities.recommendedBackend}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt className="text-[var(--text-muted)]">
+                    {t("pages.hardware.freeSpace")}
+                  </dt>
+                  <dd className="font-mono text-[var(--text-primary)]">
+                    {formatBytes(
+                      hardwareSnapshot.targetDisk.availableBytes,
+                      unknown,
+                    )}
+                  </dd>
+                </div>
+              </dl>
+            ) : (
+              <p className="mt-3 text-sm text-[var(--text-secondary)]">
+                {t("pages.overview.hardwareCardEmpty")}
+              </p>
+            )}
           </div>
           <button
             type="button"
