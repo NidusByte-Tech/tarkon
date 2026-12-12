@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
 import {
   Activity,
-  Box,
-  Download,
   Globe,
   Moon,
   Server,
@@ -15,7 +14,9 @@ import { useTranslation } from "react-i18next";
 import { NAV_ITEMS, type NavRouteId } from "@/app/navigation";
 import { EmptyState } from "@/components/EmptyState";
 import { DiscoverPage } from "@/features/discover/DiscoverPage";
+import { DownloadsPage } from "@/features/downloads/DownloadsPage";
 import { HardwarePage } from "@/features/hardware/HardwarePage";
+import { MyModelsPage } from "@/features/models/MyModelsPage";
 import { OverviewPage } from "@/features/overview/OverviewPage";
 import { SettingsPage } from "@/features/settings/SettingsPage";
 import { detectDefaultLanguage } from "@/lib/i18n";
@@ -23,7 +24,10 @@ import { ipcClient, isTauriRuntime, normalizeIpcError } from "@/lib/ipc/client";
 import type {
   AppError,
   AppInfo,
+  DownloadJob,
   HardwareSnapshot,
+  InstallationPlan,
+  InstalledModelManifest,
   Settings,
   SettingsPatch,
   ThemeMode,
@@ -48,7 +52,10 @@ export function App() {
   const { t, i18n } = useTranslation();
   const [activeRoute, setActiveRoute] = useState<NavRouteId>("overview");
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
-  const [installedCount, setInstalledCount] = useState<number>(0);
+  const [installedModels, setInstalledModels] = useState<
+    InstalledModelManifest[]
+  >([]);
+  const [downloadJobs, setDownloadJobs] = useState<DownloadJob[]>([]);
   const [hardwareSnapshot, setHardwareSnapshot] =
     useState<HardwareSnapshot | null>(null);
   const [isScanningHardware, setIsScanningHardware] = useState<boolean>(false);
@@ -69,17 +76,20 @@ export function App() {
 
     async function bootstrap() {
       try {
-        const [info, loadedSettings, models, tokenStatus] = await Promise.all([
-          ipcClient.appInfo(),
-          ipcClient.settingsGet(),
-          ipcClient.modelsList(),
-          ipcClient.hfTokenStatus(),
-        ]);
+        const [info, loadedSettings, models, jobs, tokenStatus] =
+          await Promise.all([
+            ipcClient.appInfo(),
+            ipcClient.settingsGet(),
+            ipcClient.modelsList(),
+            ipcClient.downloadsList(),
+            ipcClient.hfTokenStatus(),
+          ]);
 
         if (!active) return;
 
         setAppInfo(info);
-        setInstalledCount(models.length);
+        setInstalledModels(models);
+        setDownloadJobs(jobs);
         setHfTokenConfigured(tokenStatus.configured);
 
         if (!userModifiedSettingsRef.current) {
@@ -179,6 +189,114 @@ export function App() {
     }
   }, []);
 
+  useEffect(() => {
+    if (!isTauriRuntime()) return;
+    let unlisten: (() => void) | undefined;
+
+    void listen<{ seq: number; job: DownloadJob }>(
+      "download.progress",
+      (event) => {
+        const updated = event.payload.job;
+        setDownloadJobs((prev) => {
+          const exists = prev.some((j) => j.id === updated.id);
+          return exists
+            ? prev.map((j) => (j.id === updated.id ? updated : j))
+            : [updated, ...prev];
+        });
+        if (updated.state === "completed") {
+          void ipcClient.modelsList().then(setInstalledModels);
+        }
+      },
+    ).then((fn) => {
+      unlisten = fn;
+    });
+
+    return () => {
+      if (unlisten) unlisten();
+    };
+  }, []);
+
+  const handleStartDownload = useCallback(async (plan: InstallationPlan) => {
+    setIpcError(null);
+    try {
+      const job = await ipcClient.installationStart(
+        plan.repoId,
+        plan.groupId,
+        plan.files,
+        plan.commitSha,
+      );
+      setDownloadJobs((prev) => [job, ...prev]);
+      setActiveRoute("downloads");
+    } catch (err) {
+      setIpcError(normalizeIpcError(err));
+    }
+  }, []);
+
+  const handleRefreshDownloads = useCallback(async () => {
+    try {
+      const jobs = await ipcClient.downloadsList();
+      setDownloadJobs(jobs);
+    } catch (err) {
+      setIpcError(normalizeIpcError(err));
+    }
+  }, []);
+
+  const handlePauseDownload = useCallback(async (jobId: string) => {
+    try {
+      const updated = await ipcClient.downloadPause(jobId);
+      setDownloadJobs((prev) =>
+        prev.map((j) => (j.id === updated.id ? updated : j)),
+      );
+    } catch (err) {
+      setIpcError(normalizeIpcError(err));
+    }
+  }, []);
+
+  const handleResumeDownload = useCallback(async (jobId: string) => {
+    try {
+      const updated = await ipcClient.downloadResume(jobId);
+      setDownloadJobs((prev) =>
+        prev.map((j) => (j.id === updated.id ? updated : j)),
+      );
+    } catch (err) {
+      setIpcError(normalizeIpcError(err));
+    }
+  }, []);
+
+  const handleCancelDownload = useCallback(async (jobId: string) => {
+    try {
+      const updated = await ipcClient.downloadCancel(jobId);
+      setDownloadJobs((prev) =>
+        prev.map((j) => (j.id === updated.id ? updated : j)),
+      );
+    } catch (err) {
+      setIpcError(normalizeIpcError(err));
+    }
+  }, []);
+
+  const handleImportLocal = useCallback(async (sourcePath: string) => {
+    setIpcError(null);
+    try {
+      const created = await ipcClient.modelsImportLocal(sourcePath);
+      setInstalledModels((prev) => [
+        created,
+        ...prev.filter((m) => m.id !== created.id),
+      ]);
+    } catch (err) {
+      setIpcError(normalizeIpcError(err));
+    }
+  }, []);
+
+  const handleDeleteModel = useCallback(async (modelId: string) => {
+    setIpcError(null);
+    try {
+      await ipcClient.modelsDelete(modelId, true);
+      setInstalledModels((prev) => prev.filter((m) => m.id !== modelId));
+    } catch (err) {
+      setIpcError(normalizeIpcError(err));
+    }
+  }, []);
+
   const resolvedTheme = resolveTheme(settings.theme);
   const coreItems = NAV_ITEMS.filter((item) => item.section === "core");
   const systemItems = NAV_ITEMS.filter((item) => item.section === "system");
@@ -188,7 +306,7 @@ export function App() {
       case "overview":
         return (
           <OverviewPage
-            installedCount={installedCount}
+            installedCount={installedModels.length}
             hardwareSnapshot={hardwareSnapshot}
             onNavigate={setActiveRoute}
           />
@@ -198,24 +316,25 @@ export function App() {
           <DiscoverPage
             offlineMode={settings.offlineMode}
             onOpenSettings={() => setActiveRoute("settings")}
+            onStartDownload={handleStartDownload}
           />
         );
       case "models":
         return (
-          <EmptyState
-            icon={Box}
-            title={t("pages.models.emptyTitle")}
-            description={t("pages.models.emptyBody")}
-            stageTag={t("pages.models.stageTag")}
+          <MyModelsPage
+            models={installedModels}
+            onImportLocal={handleImportLocal}
+            onDeleteModel={handleDeleteModel}
           />
         );
       case "downloads":
         return (
-          <EmptyState
-            icon={Download}
-            title={t("pages.downloads.emptyTitle")}
-            description={t("pages.downloads.emptyBody")}
-            stageTag={t("pages.downloads.stageTag")}
+          <DownloadsPage
+            jobs={downloadJobs}
+            onRefresh={handleRefreshDownloads}
+            onPause={handlePauseDownload}
+            onResume={handleResumeDownload}
+            onCancel={handleCancelDownload}
           />
         );
       case "playground":

@@ -1,5 +1,6 @@
 pub mod catalog;
 pub mod compatibility;
+pub mod downloads;
 pub mod error;
 pub mod hardware;
 pub mod models;
@@ -11,6 +12,9 @@ pub use catalog::{
 pub use compatibility::{
     ArtifactCompatibility, ArtifactGroup, CompatibilityReport, CompatibilityStatus, ExecutionMode,
     InstallationPlan, MemoryEstimate, RuntimeProfile, ScoreBreakdown,
+};
+pub use downloads::{
+    DownloadJob, DownloadState, InstalledFileRecord, InstalledModelManifest, ModelProvenance,
 };
 pub use error::{AppError, ErrorCode};
 pub use hardware::{

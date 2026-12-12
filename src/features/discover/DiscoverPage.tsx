@@ -35,6 +35,7 @@ import type {
 interface DiscoverPageProps {
   offlineMode: boolean;
   onOpenSettings: () => void;
+  onStartDownload?: (plan: InstallationPlan) => Promise<void>;
   searchFn?: (request: CatalogSearchRequest) => Promise<CatalogSearchResponse>;
   detailsFn?: (
     repoId: string,
@@ -101,6 +102,7 @@ function formatCompactNumber(
 export function DiscoverPage({
   offlineMode,
   onOpenSettings,
+  onStartDownload,
   searchFn = ipcClient.catalogSearch,
   detailsFn = ipcClient.catalogDetails,
   evaluateFn = ipcClient.compatibilityEvaluate,
@@ -781,9 +783,24 @@ export function DiscoverPage({
                           </dd>
                         </div>
                       </dl>
-                      <p className="mt-2.5 text-[11px] text-[var(--text-muted)]">
-                        {t("pages.discover.planStage4Note")}
-                      </p>
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                        {installPlan.canProceed && onStartDownload ? (
+                          <button
+                            type="button"
+                            disabled={offlineMode}
+                            onClick={() => void onStartDownload(installPlan)}
+                            className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-primary-fg)] transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
+                          >
+                            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>{t("pages.discover.startInstall")}</span>
+                          </button>
+                        ) : (
+                          <p className="text-[11px] text-[var(--status-warn-fg)]">
+                            {installPlan.blockingReasons[0] ??
+                              t("pages.discover.planStage4Note")}
+                          </p>
+                        )}
+                      </div>
                     </section>
                   ) : null}
                 </div>

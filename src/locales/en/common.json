@@ -2,7 +2,7 @@
   "brand": {
     "name": "NidusByte",
     "motto": "Native by Nature. Intelligent by Design.",
-    "stageBadge": "Stage 3 — Compatibility"
+    "stageBadge": "Stage 4 — Install"
   },
   "common": {
     "unknown": "Unknown"
@@ -56,7 +56,7 @@
       "downloadsCardTitle": "Download Queue",
       "downloadsCardEmpty": "No active or queued downloads.",
       "nextStepTitle": "Next Development Milestone",
-      "nextStepBody": "Stage 3 hardware compatibility evaluation, memory/KV estimation, explainable scoring, and installation planning are active. Next milestone: Stage 4 — Download Manager & Model Store."
+      "nextStepBody": "Stage 4 resumable download manager, SHA-256 verification, local GGUF import, and model store are active. Next milestone: Stage 5 — Local llama.cpp Runtime & Playground."
     },
     "discover": {
       "title": "Discover Models",
@@ -113,21 +113,50 @@
       "planRequiredDisk": "Required Disk (incl. .part)",
       "planFreeDisk": "Available Free Disk",
       "planBackendContext": "Backend & Context",
-      "planStage4Note": "Resumable downloading and atomic installation will be activated in Stage 4."
+      "planStage4Note": "Installation plan is blocked.",
+      "startInstall": "Download & Install"
     },
     "models": {
       "title": "My Models",
       "subtitle": "Installed local GGUF models, revisions, and storage management.",
       "emptyTitle": "No Models Installed Yet",
-      "emptyBody": "Installed models, pinned revisions, and local GGUF import controls will appear here in Stage 4.",
-      "stageTag": "Stage 4 — Model Store"
+      "emptyBody": "Download a GGUF model from Discover or import an existing local .gguf file above.",
+      "stageTag": "Stage 4 — Model Store",
+      "importTitle": "Import Local GGUF File (Works Offline)",
+      "importHint": "Enter the full path to an existing .gguf file on your computer. The external file is never copied or deleted.",
+      "importPlaceholder": "e.g. C:\\Models\\qwen2.5-7b-q4_k_m.gguf",
+      "importAction": "Import",
+      "importing": "Verifying...",
+      "provenanceLocal": "Local Import",
+      "provenanceHf": "Hugging Face",
+      "delete": "Delete",
+      "confirmDelete": "Confirm Delete",
+      "cancelDelete": "Cancel",
+      "localDeleteNote": "Only removes the NidusByte library entry; your external .gguf file on disk will not be deleted."
     },
     "downloads": {
       "title": "Downloads",
       "subtitle": "Resumable, integrity-verified, atomic model downloads.",
       "emptyTitle": "No Active Downloads",
-      "emptyBody": "Download queue, pause/resume, and SHA-256 verification will be implemented in Stage 4.",
-      "stageTag": "Stage 4 — Download Manager"
+      "emptyBody": "Open a model's installation plan in Discover and start a download to monitor progress here.",
+      "stageTag": "Stage 4 — Download Manager",
+      "refresh": "Refresh",
+      "pause": "Pause",
+      "resume": "Resume",
+      "cancel": "Cancel",
+      "states": {
+        "queued": "Queued",
+        "resolving": "Resolving",
+        "downloading": "Downloading",
+        "verifying": "Verifying",
+        "installing": "Installing",
+        "completed": "Completed",
+        "paused": "Paused",
+        "failed": "Failed",
+        "cancelled": "Cancelled",
+        "waiting_for_space": "Waiting for Space",
+        "waiting_for_auth": "Waiting for Auth"
+      }
     },
     "playground": {
       "title": "Playground",

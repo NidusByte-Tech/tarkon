@@ -8,10 +8,11 @@ import type {
   CatalogSearchRequest,
   CatalogSearchResponse,
   CompatibilityReport,
+  DownloadJob,
   HardwareSnapshot,
   HfTokenStatus,
   InstallationPlan,
-  InstalledModelSummary,
+  InstalledModelManifest,
   RuntimeProfile,
   Settings,
   SettingsPatch,
@@ -78,7 +79,7 @@ export const ipcClient = {
       return {
         name: "NidusByte",
         version: "0.1.0",
-        stage: "stage-3-compatibility",
+        stage: "stage-4-install",
         platform: "browser-preview",
         arch: "unknown",
       };
@@ -196,10 +197,71 @@ export const ipcClient = {
     return invokeTyped<HfTokenStatus>("hf_token_remove");
   },
 
-  async modelsList(): Promise<InstalledModelSummary[]> {
+  async installationStart(
+    repoId: string,
+    groupId: string,
+    files: CatalogArtifactFile[],
+    commitSha?: string | null,
+  ): Promise<DownloadJob> {
+    if (!isTauriRuntime()) {
+      throw desktopRuntimeRequiredError("Model downloading and installation");
+    }
+    return invokeTyped<DownloadJob>("installation_start", {
+      repoId,
+      commitSha: commitSha ?? null,
+      groupId,
+      files,
+    });
+  },
+
+  async downloadsList(): Promise<DownloadJob[]> {
     if (!isTauriRuntime()) {
       return [];
     }
-    return invokeTyped<InstalledModelSummary[]>("models_list");
+    return invokeTyped<DownloadJob[]>("downloads_list");
+  },
+
+  async downloadPause(jobId: string): Promise<DownloadJob> {
+    if (!isTauriRuntime()) {
+      throw desktopRuntimeRequiredError("Download control");
+    }
+    return invokeTyped<DownloadJob>("download_pause", { jobId });
+  },
+
+  async downloadResume(jobId: string): Promise<DownloadJob> {
+    if (!isTauriRuntime()) {
+      throw desktopRuntimeRequiredError("Download control");
+    }
+    return invokeTyped<DownloadJob>("download_resume", { jobId });
+  },
+
+  async downloadCancel(jobId: string): Promise<DownloadJob> {
+    if (!isTauriRuntime()) {
+      throw desktopRuntimeRequiredError("Download control");
+    }
+    return invokeTyped<DownloadJob>("download_cancel", { jobId });
+  },
+
+  async modelsList(): Promise<InstalledModelManifest[]> {
+    if (!isTauriRuntime()) {
+      return [];
+    }
+    return invokeTyped<InstalledModelManifest[]>("models_list");
+  },
+
+  async modelsImportLocal(sourcePath: string): Promise<InstalledModelManifest> {
+    if (!isTauriRuntime()) {
+      throw desktopRuntimeRequiredError("Local GGUF import");
+    }
+    return invokeTyped<InstalledModelManifest>("models_import_local", {
+      sourcePath,
+    });
+  },
+
+  async modelsDelete(modelId: string, confirm: boolean): Promise<boolean> {
+    if (!isTauriRuntime()) {
+      throw desktopRuntimeRequiredError("Model deletion");
+    }
+    return invokeTyped<boolean>("models_delete", { modelId, confirm });
   },
 };

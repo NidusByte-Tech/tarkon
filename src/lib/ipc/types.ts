@@ -269,3 +269,56 @@ export interface InstallationPlan {
   canProceed: boolean;
   blockingReasons: string[];
 }
+
+export type DownloadState =
+  | "queued"
+  | "resolving"
+  | "downloading"
+  | "verifying"
+  | "installing"
+  | "completed"
+  | "paused"
+  | "failed"
+  | "cancelled"
+  | "waiting_for_space"
+  | "waiting_for_auth";
+
+export interface DownloadJob {
+  id: string;
+  repoId: string;
+  commitSha: string;
+  groupId: string;
+  filePaths: string[];
+  state: DownloadState;
+  bytesDone: number;
+  bytesTotal: number | null;
+  speedBytesPerSec: number | null;
+  errorCode: string | null;
+  errorMessage: string | null;
+  updatedAt: string;
+}
+
+export type ModelProvenance = "huggingface" | "local";
+
+export interface InstalledFileRecord {
+  relativePath: string;
+  localPath: string;
+  sizeBytes: number;
+  sha256: string;
+  sourceHashVerified: boolean;
+}
+
+export interface InstalledModelManifest {
+  schemaVersion: number;
+  id: string;
+  repoId: string;
+  commitSha: string;
+  groupId: string;
+  quantization: string | null;
+  provenance: ModelProvenance;
+  installDir: string;
+  files: InstalledFileRecord[];
+  totalSizeBytes: number;
+  installedAt: string;
+  status: string;
+}

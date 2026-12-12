@@ -6,10 +6,12 @@ pub mod services;
 pub mod storage;
 
 use std::sync::atomic::AtomicU64;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use domain::{HardwareSnapshot, Settings};
 use services::catalog::CatalogService;
+use services::downloads::DownloadManager;
+use storage::AppStoragePaths;
 
 /// Shared application state managed by Tauri.
 pub struct AppState {
@@ -17,15 +19,21 @@ pub struct AppState {
     pub last_hardware_snapshot: Mutex<Option<HardwareSnapshot>>,
     pub hardware_event_seq: AtomicU64,
     pub catalog: CatalogService,
+    pub storage: AppStoragePaths,
+    pub downloads: Arc<DownloadManager>,
 }
 
 impl Default for AppState {
     fn default() -> Self {
+        let storage = AppStoragePaths::platform_default();
+        let downloads = Arc::new(DownloadManager::default_hub(storage.clone()));
         Self {
             settings: Mutex::new(Settings::default()),
             last_hardware_snapshot: Mutex::new(None),
             hardware_event_seq: AtomicU64::new(0),
             catalog: CatalogService::default_hub(),
+            storage,
+            downloads,
         }
     }
 }
@@ -42,10 +50,17 @@ pub fn run() {
             commands::catalog_details,
             commands::compatibility_evaluate,
             commands::installation_plan,
+            commands::installation_start,
+            commands::downloads_list,
+            commands::download_pause,
+            commands::download_resume,
+            commands::download_cancel,
             commands::hf_token_status,
             commands::hf_token_set,
             commands::hf_token_remove,
             commands::models_list,
+            commands::models_import_local,
+            commands::models_delete,
         ])
         .run(tauri::generate_context!())
         .expect("error while running NidusByte application");

@@ -2,7 +2,7 @@
   "brand": {
     "name": "NidusByte",
     "motto": "Native by Nature. Intelligent by Design.",
-    "stageBadge": "Aşama 3 — Uyumluluk"
+    "stageBadge": "Aşama 4 — Kurulum"
   },
   "common": {
     "unknown": "Bilinmiyor"
@@ -56,7 +56,7 @@
       "downloadsCardTitle": "İndirme Kuyruğu",
       "downloadsCardEmpty": "Etkin veya bekleyen indirme yok.",
       "nextStepTitle": "Sıradaki Geliştirme Adımı",
-      "nextStepBody": "Aşama 3 ile donanım tabanlı uyumluluk değerlendirmesi, bellek/KV tahmini, açıklanabilir skorlama ve kurulum planı eklendi. Sıradaki adım: Aşama 4 — İndirme ve Model Deposu."
+      "nextStepBody": "Aşama 4 ile devam ettirilebilir indirme yöneticisi, SHA-256 doğrulama, yerel GGUF içe aktarma ve model deposu eklendi. Sıradaki adım: Aşama 5 — Yerel llama.cpp Runtime ve Playground."
     },
     "discover": {
       "title": "Model Keşfet",
@@ -113,21 +113,50 @@
       "planRequiredDisk": "Gerekli Disk (.part dahil)",
       "planFreeDisk": "Mevcut Boş Disk",
       "planBackendContext": "Backend & Context",
-      "planStage4Note": "İndirme ve atomik kurulum yürütücüsü Aşama 4'te etkinleştirilecektir."
+      "planStage4Note": "Kurulum planı engellendi.",
+      "startInstall": "İndir ve Kur"
     },
     "models": {
       "title": "Modellerim",
       "subtitle": "Cihazınızda kurulu GGUF modelleri, sürümler ve depolama yönetimi.",
       "emptyTitle": "Henüz Kurulu Model Yok",
-      "emptyBody": "Kurulu modelleriniz, revision bilgileri ve yerel GGUF içe aktarma araçları Aşama 4 ile burada listelenecektir.",
-      "stageTag": "Aşama 4 — Model Deposu"
+      "emptyBody": "Keşfet ekranından bir GGUF modeli indirin veya yukarıdaki alandan yerel bir .gguf dosyasını içe aktarın.",
+      "stageTag": "Aşama 4 — Model Deposu",
+      "importTitle": "Yerel GGUF Dosyası İçe Aktar (Çevrimdışı Çalışır)",
+      "importHint": "Bilgisayarınızda zaten bulunan bir .gguf dosyasının tam yolunu girin. Harici dosya kopyalanmaz ve silinmez.",
+      "importPlaceholder": "Örn. C:\\Models\\qwen2.5-7b-q4_k_m.gguf",
+      "importAction": "İçe Aktar",
+      "importing": "Doğrulanıyor...",
+      "provenanceLocal": "Yerel İçe Aktarım",
+      "provenanceHf": "Hugging Face",
+      "delete": "Sil",
+      "confirmDelete": "Silmeyi Onayla",
+      "cancelDelete": "Vazgeç",
+      "localDeleteNote": "Yalnızca NidusByte kütüphane kaydı kaldırılır; harici .gguf dosyanız diskten silinmez."
     },
     "downloads": {
       "title": "İndirmeler",
       "subtitle": "Devam ettirilebilir, SHA-256 doğrulamalı ve atomik model indirmeleri.",
       "emptyTitle": "Etkin İndirme Yok",
-      "emptyBody": "İndirme kuyruğu, duraklatma/devam ve bütünlük doğrulama işlevleri Aşama 4'te etkinleştirilecektir.",
-      "stageTag": "Aşama 4 — İndirme Yöneticisi"
+      "emptyBody": "Keşfet ekranından bir modelin kurulum planını açıp indirmeyi başlattığınızda kuyruk burada görünür.",
+      "stageTag": "Aşama 4 — İndirme Yöneticisi",
+      "refresh": "Yenile",
+      "pause": "Duraklat",
+      "resume": "Devam Et",
+      "cancel": "İptal",
+      "states": {
+        "queued": "Sırada",
+        "resolving": "Çözümleniyor",
+        "downloading": "İndiriliyor",
+        "verifying": "Doğrulanıyor",
+        "installing": "Kuruluyor",
+        "completed": "Tamamlandı",
+        "paused": "Duraklatıldı",
+        "failed": "Başarısız",
+        "cancelled": "İptal Edildi",
+        "waiting_for_space": "Disk Alanı Bekleniyor",
+        "waiting_for_auth": "Erişim İzni Bekleniyor"
+      }
     },
     "playground": {
       "title": "Playground",

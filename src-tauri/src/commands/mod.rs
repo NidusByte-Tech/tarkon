@@ -1,4 +1,5 @@
 use std::sync::atomic::Ordering;
+use std::sync::Arc;
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
@@ -6,11 +7,13 @@ use tauri::{AppHandle, Emitter, State};
 use crate::adapters::credentials;
 use crate::domain::{
     AppError, AppInfo, CatalogArtifactFile, CatalogModelDetails, CatalogSearchRequest,
-    CatalogSearchResponse, CompatibilityReport, HardwareSnapshot, HfTokenStatus, InstallationPlan,
-    InstalledModelSummary, RuntimeProfile, Settings, SettingsPatch,
+    CatalogSearchResponse, CompatibilityReport, DownloadJob, HardwareSnapshot, HfTokenStatus,
+    InstallationPlan, InstalledModelManifest, RuntimeProfile, Settings, SettingsPatch,
 };
 use crate::services::compatibility::{create_installation_plan, evaluate_repo_compatibility};
+use crate::services::downloads::StartDownloadParams;
 use crate::services::hardware::perform_hardware_scan;
+use crate::services::models::{delete_installed_model, import_local_gguf, list_installed_models};
 use crate::AppState;
 
 #[derive(Debug, Clone, Serialize)]
@@ -26,7 +29,7 @@ pub fn app_info() -> Result<AppInfo, AppError> {
     Ok(AppInfo {
         name: "NidusByte".to_string(),
         version: env!("CARGO_PKG_VERSION").to_string(),
-        stage: "stage-3-compatibility".to_string(),
+        stage: "stage-4-install".to_string(),
         platform: std::env::consts::OS.to_string(),
         arch: std::env::consts::ARCH.to_string(),
     })
@@ -247,10 +250,158 @@ pub fn hf_token_remove(state: State<'_, AppState>) -> Result<HfTokenStatus, AppE
     Ok(HfTokenStatus { configured: false })
 }
 
-/// Returns installed models (empty until Stage 4; never returns fake/mock models).
+/// Starts an asynchronous resumable download and installation job.
 #[tauri::command]
-pub fn models_list() -> Result<Vec<InstalledModelSummary>, AppError> {
-    Ok(Vec::new())
+pub fn installation_start(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    repo_id: String,
+    commit_sha: Option<String>,
+    group_id: String,
+    files: Vec<CatalogArtifactFile>,
+) -> Result<DownloadJob, AppError> {
+    let (offline_mode, models_dir) = {
+        let settings = state
+            .settings
+            .lock()
+            .map_err(|_| AppError::state_lock_failed())?;
+        (
+            settings.offline_mode,
+            state
+                .storage
+                .models_dir_or_override(settings.models_dir.as_deref()),
+        )
+    };
+
+    let job = state.downloads.enqueue_download(
+        StartDownloadParams {
+            repo_id,
+            commit_sha: commit_sha.unwrap_or_else(|| "main".to_string()),
+            group_id,
+            files,
+        },
+        offline_mode,
+    )?;
+
+    let manager = Arc::clone(&state.downloads);
+    let job_id = job.id.clone();
+    let token = credentials::get_hf_token().ok().flatten();
+
+    tauri::async_runtime::spawn(async move {
+        let _ = manager
+            .run_job(&job_id, &models_dir, token.as_deref(), |payload| {
+                let _ = app.emit("download.progress", &payload);
+                let _ = app.emit("download.state", &payload);
+            })
+            .await;
+    });
+
+    Ok(job)
+}
+
+#[tauri::command]
+pub fn downloads_list(state: State<'_, AppState>) -> Result<Vec<DownloadJob>, AppError> {
+    Ok(state.downloads.list_jobs())
+}
+
+#[tauri::command]
+pub fn download_pause(state: State<'_, AppState>, job_id: String) -> Result<DownloadJob, AppError> {
+    state.downloads.pause_job(&job_id)
+}
+
+#[tauri::command]
+pub fn download_resume(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    job_id: String,
+) -> Result<DownloadJob, AppError> {
+    let (offline_mode, models_dir) = {
+        let settings = state
+            .settings
+            .lock()
+            .map_err(|_| AppError::state_lock_failed())?;
+        (
+            settings.offline_mode,
+            state
+                .storage
+                .models_dir_or_override(settings.models_dir.as_deref()),
+        )
+    };
+
+    let job = state.downloads.prepare_resume(&job_id, offline_mode)?;
+    let manager = Arc::clone(&state.downloads);
+    let token = credentials::get_hf_token().ok().flatten();
+
+    tauri::async_runtime::spawn(async move {
+        let _ = manager
+            .run_job(&job_id, &models_dir, token.as_deref(), |payload| {
+                let _ = app.emit("download.progress", &payload);
+                let _ = app.emit("download.state", &payload);
+            })
+            .await;
+    });
+
+    Ok(job)
+}
+
+#[tauri::command]
+pub fn download_cancel(
+    state: State<'_, AppState>,
+    job_id: String,
+) -> Result<DownloadJob, AppError> {
+    state.downloads.cancel_job(&job_id)
+}
+
+/// Returns all locally installed models from disk manifests (zero mocks).
+#[tauri::command]
+pub fn models_list(state: State<'_, AppState>) -> Result<Vec<InstalledModelManifest>, AppError> {
+    let models_dir = {
+        let settings = state
+            .settings
+            .lock()
+            .map_err(|_| AppError::state_lock_failed())?;
+        state
+            .storage
+            .models_dir_or_override(settings.models_dir.as_deref())
+    };
+    list_installed_models(&models_dir)
+}
+
+/// Imports a local GGUF file into the library with `provenance: local` (external file is never deleted).
+#[tauri::command]
+pub fn models_import_local(
+    state: State<'_, AppState>,
+    source_path: String,
+) -> Result<InstalledModelManifest, AppError> {
+    let models_dir = {
+        let settings = state
+            .settings
+            .lock()
+            .map_err(|_| AppError::state_lock_failed())?;
+        state
+            .storage
+            .models_dir_or_override(settings.models_dir.as_deref())
+    };
+    import_local_gguf(&models_dir, &source_path)
+}
+
+/// Deletes an installed model record (requires explicit `confirm: true`).
+#[tauri::command]
+pub fn models_delete(
+    state: State<'_, AppState>,
+    model_id: String,
+    confirm: bool,
+) -> Result<bool, AppError> {
+    let models_dir = {
+        let settings = state
+            .settings
+            .lock()
+            .map_err(|_| AppError::state_lock_failed())?;
+        state
+            .storage
+            .models_dir_or_override(settings.models_dir.as_deref())
+    };
+    delete_installed_model(&models_dir, &model_id, confirm)
 }
 
 #[cfg(test)]
@@ -258,11 +409,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn app_info_returns_package_version_and_stage_3() {
+    fn app_info_returns_package_version_and_stage_4() {
         let info = app_info().expect("app_info should succeed");
         assert_eq!(info.name, "NidusByte");
         assert_eq!(info.version, env!("CARGO_PKG_VERSION"));
-        assert_eq!(info.stage, "stage-3-compatibility");
+        assert_eq!(info.stage, "stage-4-install");
     }
 
     #[test]
@@ -270,11 +421,5 @@ mod tests {
         let snapshot = perform_hardware_scan(None);
         assert!(!snapshot.id.is_empty());
         assert!(snapshot.memory.total_bytes.is_some());
-    }
-
-    #[test]
-    fn models_list_returns_empty_without_mocks() {
-        let models = models_list().expect("models_list should succeed");
-        assert!(models.is_empty());
     }
 }
