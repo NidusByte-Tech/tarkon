@@ -11,7 +11,7 @@ Bu belge ürün gereksinimlerini, önerilen teknik mimariyi, uygulama tariflerin
 NidusByte, kullanıcıların kendi bilgisayarlarında yerel yapay zekâ modellerini teknik bilgiye ihtiyaç duymadan keşfetmesini, kurmasını, optimize etmesini, çalıştırmasını ve yönetmesini sağlayan ücretsiz, açık kaynaklı, platformlar arası masaüstü uygulamasıdır. Model ekosistemi tamamen Hugging Face'e dayanır. Donanım analizi ve model uygunluk değerlendirmesi cihaz üzerinde yapılır.
 
 - Hardware First: Önce donanımı analiz et, sonra uygun model öner.
-- Local First: İndirilen modelleri internet olmadan çalıştır.
+- Local First & Flexible Connectivity: İndirilen modeller internet olmadan yerel olarak çalışabilir; kurulum (Hugging Face çevrimiçi indirme veya yerel GGUF/offline paket içe aktarma) ve kullanım sırasında ağ erişiminin açık veya kapalı olması kullanıcının tercihine bırakılır.
 - Privacy by Design: Zorunlu hesap, telemetri, uzak inference veya kullanıcı verisi aktarımı yok.
 - Simplicity First: Normal kullanıcı için birkaç tıklama; uzman kullanıcı için ayrıntılı kontrol.
 - Open Source: Kaynak kodu, dokümantasyon, lisanslar ve sürüm geçmişi erişilebilir olmalı.
@@ -27,7 +27,7 @@ NidusByte, kullanıcıların kendi bilgisayarlarında yerel yapay zekâ modeller
 | Çevrimiçi model kaynağı | Yalnızca Hugging Face |
 | Katalog | Dinamik; sabit model listesi yok |
 | Öneri motoru | Yerel, donanım ve kullanım amacı odaklı |
-| Model çalıştırma | Yerel, çevrimdışı |
+| Model çalıştırma | Yerel; ağ erişimi (çevrimiçi/çevrimdışı) kullanıcı seçimine bağlı |
 | Dağıtım | Ücretsiz ve açık kaynak |
 | Hesap / telemetri | Zorunlu hesap yok; telemetri yok |
 
@@ -293,7 +293,7 @@ DB migration sürümlü ve transaction'lı. JSON manifest schemaVersion taşır.
 
 ### 11.1 Offline paket
 
-v1: seçilen model dosyaları, pinned runtime (hedef platform için), lisans/model card, SHA-256 manifest, ayarlar ve schema version içeren export. Token, chat, private user data, log eklenmez. Model yeniden dağıtım lisansı ve gated koşulları export öncesi kontrol edilir; izin belirsizse paket paylaşılabilir olarak sunulmaz. Import path/size/hash doğrular, hedef platformu kontrol eder, executable runtime'ı yalnız güvenilir imzalı/pinned manifest ile kabul eder. Offline mod açıldığında katalog, updater, remote asset ve diğer ağ istekleri engellenir; kurulu modeller çalışır.
+v1: seçilen model dosyaları, pinned runtime (hedef platform için), lisans/model card, SHA-256 manifest, ayarlar ve schema version içeren export. Token, chat, private user data, log eklenmez. Model yeniden dağıtım lisansı ve gated koşulları export öncesi kontrol edilir; izin belirsizse paket paylaşılabilir olarak sunulmaz. Import path/size/hash doğrular, hedef platformu kontrol eder, executable runtime'ı yalnız güvenilir imzalı/pinned manifest ile kabul eder. Kullanıcı kurulum ve kullanım sırasında çevrimiçi veya çevrimdışı modu esnek biçimde seçebilir: offline mod açıldığında katalog, indirme, updater, remote asset ve diğer uygulama ağ istekleri engellenir ve kurulu modeller tamamen çevrimdışı çalışır; online modda ise kullanıcı talebiyle Hugging Face araması, indirme ve revision kontrolü yapılabilir (inference yine cihaz üzerinde yerel kalır).
 
 ## 12. IPC sözleşmeleri
 
@@ -350,7 +350,7 @@ Turkuaz birincil aksiyon/marka; pastel olive ikincil vurgu. Açık temada kontra
 ## 14. Güvenlik, gizlilik ve dağıtım
 
 - Telemetri, üçüncü taraf analitik, remote font ve crash upload yok. Kullanıcı tarafından istenen dışa aktarım dışında prompt, sohbet ve donanım verisi cihaz dışına gitmez.
-- Offline modu tüm uygulama ağ istemcilerinde uygulanır; işletim sistemi veya bağımsız üçüncü taraf süreçler için ağ firewall garantisi verilmez.
+- Ağ erişimi kullanıcı seçimine bağlıdır (esnek Online / Offline modu): kullanıcı kurulumu çevrimiçi (Hugging Face Hub) veya çevrimdışı (yerel GGUF / offline paket) olarak yapabilir, kullanım sırasında internet erişimini dilediği zaman açıp kapatabilir. Offline modu etkinleştirildiğinde tüm uygulama ağ istemcilerinde uygulanır; işletim sistemi veya bağımsız üçüncü taraf süreçler için ağ firewall garantisi verilmez. Çevrimiçi modda dahi telemetri, uzak inference veya izinsiz veri aktarımı yapılmaz.
 - En az yetkiyle Tauri capabilities, sıkı CSP, uzak navigasyon/HTML/JS kapalı, shell allowlist yerine dar backend komutları. Dosya path'leri canonicalize ve güvenli root kontrolü.
 - Model repo'sundan Python/JS/binary çalıştırma ve `trust_remote_code` yok. Model parsing de attack surface olduğundan runtime güncel güvenlik yamaları ve process isolation mümkün oldukça uygulanır. Arbitrary GGUF güvenli diye garanti verme.
 - TLS doğrulaması devre dışı bırakılmaz; güvenilir runtime manifest ve checksum/imza; SBOM, dependency audit ve üçüncü taraf lisans bildirimleri.

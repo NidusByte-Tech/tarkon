@@ -6,7 +6,7 @@
   </picture>
 </p>
 
-<h3 align="center">Yerel yapay zekâ kurulum, optimizasyon ve yönetim platformu</h3>
+<h3 align="center">Local AI model discovery, installation, optimization, and management platform</h3>
 
 <p align="center">
   <strong>Native by Nature. Intelligent by Design.</strong>
@@ -19,148 +19,144 @@
   <img src="https://img.shields.io/badge/Models-Hugging%20Face%20Hub-30D5C8?style=flat-square&logoColor=0D1117" alt="Hugging Face Hub" />
 </p>
 
-<p align="center">
-  <img src="assets/brand/github-social-preview.png" alt="NidusByte Sosyal Önizleme" width="100%" />
-</p>
+---
+
+## Rooted in Anatolia. Built for Local Intelligence.
+
+**NidusByte** is a free, open-source, cross-platform desktop application that enables users to discover, install, optimize, run, and manage local AI models on their own computers without technical friction.
+
+- **Nidus** *(Latin)*: *Nest* — **Byte**: *Unit of digital information*. Together, they symbolize intelligence finding a home directly on the user's device.
+- The **Anatolian Wild Sheep** emblem represents adaptability, resilience, and a grounded connection to one's native environment.
+
+> **Project Status:** Under active staged development (**Stage 0 — Foundation** complete). All modules below are being delivered incrementally according to [`docs/PROJECT_SPEC.md`](docs/PROJECT_SPEC.md).
 
 ---
 
-## Anadolu Kökenli. Yerel Zekâ Odaklı.
+## Core Principles
 
-**NidusByte**, kişisel bilgisayarlarda yerel yapay zekâ modellerini teknik bilgiye ihtiyaç duymadan keşfetmeyi, kurmayı, optimize etmeyi, çalıştırmayı ve yönetmeyi sağlayan ücretsiz ve açık kaynaklı, platformlar arası bir masaüstü uygulamasıdır.
-
-- **Nidus** *(Latince)*: *Yuva* — **Byte**: *Dijital bilginin birimi*. Birlikte, zekânın kullanıcının kendi cihazında kendine ait bir yer bulmasını simgeler.
-- **Anadolu Yaban Koyunu** figürü; çevreye uyum, dayanıklılık ve doğal yaşam alanıyla bağ kurma düşüncesini temsil eder.
-
-> **Durum Notu:** Proje aktif ve aşamalı geliştirme sürecindedir (**Aşama 0 — Foundation** tamamlandı). Aşağıdaki modüllerin tamamı [`docs/PROJECT_SPEC.md`](docs/PROJECT_SPEC.md) yol haritasına göre aşama aşama geliştirilmektedir.
-
----
-
-## Temel İlkeler
-
-| İlke | Yaklaşım |
+| Principle | Approach |
 |---|---|
-| **Hardware First** | Önce CPU, GPU, RAM, VRAM/birleşik bellek ve disk kapasitesi gerçek olarak ölçülür; öneriler cihazın gerçek kapasitesine göre yapılır. |
-| **Local First** | İndirilen modeller internet bağlantısı olmadan, tamamen cihaz üzerinde çalışır. |
-| **Privacy by Design** | Zorunlu hesap, telemetri, uzak inference, uzak font veya kullanıcı verisi aktarımı yoktur. |
-| **Open Source** | [Apache-2.0](LICENSE) lisansı ile ücretsiz ve açık kaynaklıdır. Model ağırlıkları kendi yayıncı lisanslarına tabidir. |
+| **Hardware First** | Real CPU, GPU, RAM, VRAM/unified memory, and storage capacity are measured before recommending models and quantizations. |
+| **Local First & Flexible Network Control** | Installed models run locally on-device; users freely choose whether internet access is enabled (online) or blocked (offline) during installation and usage. |
+| **Privacy by Design** | No mandatory accounts, no telemetry, no remote inference, no remote fonts, and no unauthorized data transfer. |
+| **Open Source** | Distributed free and open source under [Apache-2.0](LICENSE). Model weights remain governed by their upstream licenses. |
 
 ---
 
-## Nasıl Çalışır?
+## How It Works
 
-**Keşfet. Kur. Optimize et. Çalıştır.**
+**Discover. Install. Optimize. Run.**
 
-1. **Donanımı Tara** — Sistem kapasitesini (CPU, GPU, RAM, VRAM/birleşik bellek, hedef disk) ölç.
-2. **Model Keşfet** — Yalnızca resmî **Hugging Face Hub API** üzerinden dinamik katalog sorgula (sabit/hardcoded liste yok).
-3. **Uyumu Değerlendir** — GGUF formatı, bellek/KV bütçesi ve runtime desteğini şeffaf gerekçelerle puanla.
-4. **Kur ve Yapılandır** — Devam ettirilebilir, doğrulamalı indirme ve cihazına uygun context/offload profilleri (Eco, Balanced, Performance, Custom).
-5. **Test Et ve Çalıştır** — Yerel `llama.cpp` runtime ile çevrimdışı Playground sohbeti ve performans ölçümü.
+1. **Scan Hardware** — Measure local CPU, GPU, RAM, VRAM/unified memory, and target disk capacity.
+2. **Discover Models** — Query the official **Hugging Face Hub API** dynamically (no hardcoded model lists, no HTML scraping).
+3. **Evaluate Compatibility** — Assess GGUF format, memory/KV budget, and runtime support with transparent reasoning.
+4. **Install & Configure** — Resumable, integrity-verified downloads (or local GGUF/offline imports) with tailored resource profiles (`Eco`, `Balanced`, `Performance`, `Custom`).
+5. **Test & Run** — Execute models locally via a verified `llama.cpp` runtime with a built-in Playground and benchmarking.
 
 ---
 
-## Planlanan Modüller ve Yol Haritası
+## Planned Modules & Roadmap
 
-| Modül | İşlev | Kapsam |
+| Module | Function | Target |
 |---|---|---|
-| **Hardware Scanner** | Gerçek CPU, GPU, RAM/VRAM, birleşik bellek ve disk ölçümü | MVP (Aşama 1) |
-| **Model Explorer (Discover)** | Hugging Face arama, filtreleme, model kartı ve artifact detayları | MVP (Aşama 2) |
-| **Compatibility Engine** | Hard gate kontrolleri, bellek/KV tahmini ve açıklanabilir öneri skoru | MVP (Aşama 3) |
-| **Download & Model Manager** | Kuyruk, pause/resume, SHA-256 doğrulama, atomik kurulum ve yerel GGUF içe aktarma | MVP (Aşama 4) |
-| **Runtime Manager & Auto Config** | Doğrulanmış `llama.cpp` (`llama-server`) yaşam döngüsü ve otomatik kaynak profilleri | MVP (Aşama 5) |
-| **Playground** | Yerel, çevrimdışı, akışlı (streaming) sohbet doğrulama ekranı | MVP (Aşama 5–6) |
-| **Benchmark & Local API** | Tekrarlanabilir TTFT / tokens/s ölçümleri ve isteğe bağlı `127.0.0.1` API geçidi | v1.0 (Aşama 7) |
-| **Offline Manager & Updates** | Çevrimdışı dışa/içe aktarma paketleri, revision güncelleme ve rollback | v1.0 (Aşama 8) |
+| **Hardware Scanner** | Real CPU, GPU, RAM/VRAM, unified memory, and disk inspection | MVP (Stage 1) |
+| **Model Explorer (Discover)** | Hugging Face search, filters, model cards, and artifact details | MVP (Stage 2) |
+| **Compatibility Engine** | Hard-gate checks, memory/KV estimation, and explainable scoring | MVP (Stage 3) |
+| **Download & Model Manager** | Queue, pause/resume, SHA-256 verification, atomic install, and local GGUF import | MVP (Stage 4) |
+| **Runtime Manager & Auto Config** | Verified `llama.cpp` (`llama-server`) supervision and auto-tuned profiles | MVP (Stage 5) |
+| **Playground** | Local, offline-capable streaming chat verification interface | MVP (Stage 5–6) |
+| **Benchmark & Local API** | Reproducible TTFT / tokens/s benchmarks and opt-in `127.0.0.1` API gateway | v1.0 (Stage 7) |
+| **Offline Manager & Updates** | Verified offline export/import bundles, revision updates, and rollback | v1.0 (Stage 8) |
 
 ---
 
-## Marka Kimliği ve Görsel Standart
+## Brand Identity & Visual Standard
 
-Türk kültürüyle ilişkilendirilen **turkuaz**, doğal Anadolu **zeytin yeşili** tonlarıyla dengelenir. Arayüzde gereksiz neon, glow veya abartılı gradient kullanılmaz; WCAG 2.2 AA kontrast standartları hedeflenir.
+Turquoise — closely associated with Turkish heritage — is balanced with natural Anatolian olive tones. The interface avoids unnecessary neon, glow, or heavy gradients and targets **WCAG 2.2 AA** contrast compliance across both dark and light themes.
 
 <p align="center">
-  <img src="assets/brand/palette.png" alt="NidusByte Renk Paleti" width="760" />
+  <img src="assets/brand/palette.png" alt="NidusByte Color Palette" width="760" />
 </p>
 
-| Token | HEX | Kullanım |
+| Token | HEX | Usage |
 |---|---|---|
-| **Nidus Turquoise** | `#30D5C8` | Birincil marka ve koyu tema aksiyon vurgusu |
-| **Nidus Olive** | `#A4AD80` | İkincil vurgu ve rozet tonları |
-| **Deep Turquoise** | `#0D9488` | Açık temada erişilebilir birincil vurgu |
-| **Deep Olive** | `#626D43` | Açık temada erişilebilir ikincil vurgu |
-| **Carbon Black** | `#0D1117` | Koyu tema ana zemin / açık tema ana metin |
-| **Graphite** | `#1C242E` | Koyu tema kart ve panel yüzeyi |
-| **Soft Ivory** | `#F3F5EF` | Açık tema ana zemin / koyu tema ana metin |
-| **Titanium Gray** | `#94A3B8` | İkincil ve yardımcı metin tonları |
+| **Nidus Turquoise** | `#30D5C8` | Primary brand and dark-theme action accent |
+| **Nidus Olive** | `#A4AD80` | Secondary accent and badge highlights |
+| **Deep Turquoise** | `#0D9488` | WCAG-accessible primary accent on light surfaces |
+| **Deep Olive** | `#626D43` | WCAG-accessible secondary accent on light surfaces |
+| **Carbon Black** | `#0D1117` | Dark-theme canvas / light-theme primary text |
+| **Graphite** | `#1C242E` | Dark-theme card and panel surface |
+| **Soft Ivory** | `#F3F5EF` | Light-theme canvas / dark-theme primary text |
+| **Titanium Gray** | `#94A3B8` | Secondary and muted text |
 
-**Tipografi (Yerel Paketli — CDN Yok):**
-- **Başlıklar:** Space Grotesk
-- **Arayüz:** Inter
-- **Teknik Veri / Kod:** JetBrains Mono
+**Typography (Locally Bundled — Zero CDN):**
+- **Headings:** Space Grotesk
+- **UI:** Inter
+- **Technical Data / Code:** JetBrains Mono
 
-Logo ve görsel kullanım detayları için [`docs/NidusByte_Marka_Kilavuzu.pdf`](docs/NidusByte_Marka_Kilavuzu.pdf) ve [`docs/NidusByte_Kurumsal_Tanitim.pdf`](docs/NidusByte_Kurumsal_Tanitim.pdf) belgelerine göz atabilirsiniz.
-
----
-
-## Teknik Mimari ve Hedef Platformlar
-
-- **Masaüstü Kabuk ve Çekirdek:** Tauri 2 + Rust (`src-tauri/`)
-- **Arayüz:** React + TypeScript (strict) + Vite + Tailwind CSS (`src/`)
-- **Paket Yöneticisi:** `pnpm` (Corepack üzerinden)
-- **IPC:** Tipli Tauri komutları ve event'leri (`src/lib/ipc/` ↔ `src-tauri/src/commands/`)
-- **Dil Desteği:** Türkçe (`tr`) ve İngilizce (`en`)
-- **İlk Hedef Platformlar:** **Windows x64**, **Linux x64**, **macOS Apple Silicon** (`aarch64-apple-darwin`)
-
-Doğrulama durumu için [`docs/support-matrix.md`](docs/support-matrix.md) dosyasına bakın.
+For full visual guidelines, see [`docs/NidusByte_Marka_Kilavuzu.pdf`](docs/NidusByte_Marka_Kilavuzu.pdf) and [`docs/NidusByte_Kurumsal_Tanitim.pdf`](docs/NidusByte_Kurumsal_Tanitim.pdf).
 
 ---
 
-## Geliştirme Ortamı Kurulumu
+## Technical Architecture & Target Platforms
 
-> Son kullanıcılar kurulu yerel yükleyicilerle uygulamayı kullanacaktır; Node.js, Rust, Python, Docker veya derleyici kurmaları **gerekmez**.
+- **Desktop Shell & Core:** Tauri 2 + Rust (`src-tauri/`)
+- **Frontend:** React + TypeScript (strict) + Vite + Tailwind CSS (`src/`)
+- **Package Manager:** `pnpm` (via Corepack)
+- **IPC:** Typed Tauri commands and events (`src/lib/ipc/` ↔ `src-tauri/src/commands/`)
+- **Localization:** Turkish (`tr`) and English (`en`)
+- **Initial Target Matrix:** **Windows x64**, **Linux x64**, **macOS Apple Silicon** (`aarch64-apple-darwin`)
 
-### Ortak Gereksinimler
-- Node.js 22+ (`corepack` ile `pnpm`)
+See [`docs/support-matrix.md`](docs/support-matrix.md) for current verification status.
+
+---
+
+## Development Setup
+
+> End users will install packaged native binaries and will **not** need Node.js, Rust, Python, Docker, or compilers.
+
+### Common Prerequisites
+- Node.js 22+ (with Corepack for `pnpm`)
 - Rust stable toolchain (`rustup`, `rustc`, `cargo`)
 
-### Platform Bazlı Build Önkoşulları
-- **Windows x64:** Visual Studio C++ Build Tools (veya uyumlu Rust Windows toolchain) ve WebView2 Runtime
+### Platform Build Prerequisites
+- **Windows x64:** Visual Studio C++ Build Tools (or compatible Rust Windows toolchain) and WebView2 Runtime
 - **Linux x64 (Debian/Ubuntu):** `build-essential`, `curl`, `wget`, `file`, `libxdo-dev`, `libssl-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `libwebkit2gtk-4.1-dev`
 - **macOS Apple Silicon:** Xcode Command Line Tools (`xcode-select --install`)
 
-### Komutlar
+### Commands
 
 ```bash
-# Bağımlılıkları yükle
+# Install dependencies
 corepack pnpm install
 
-# Frontend kontrolleri
+# Frontend checks
 corepack pnpm typecheck
 corepack pnpm lint
 corepack pnpm test
 corepack pnpm build
 
-# Rust kontrolleri ve testleri
+# Rust checks and tests
 cargo fmt --manifest-path src-tauri/Cargo.toml --check
 cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 cargo test --manifest-path src-tauri/Cargo.toml
 
-# Masaüstü uygulamasını geliştirme modunda başlat
+# Run desktop app in development mode
 corepack pnpm tauri dev
 ```
 
 ---
 
-## Dokümantasyon
+## Documentation
 
-- [`docs/PROJECT_SPEC.md`](docs/PROJECT_SPEC.md) — Teknik spesifikasyon ve aşamalı yol haritası
-- [`docs/NidusByte_Kurumsal_Tanitim.pdf`](docs/NidusByte_Kurumsal_Tanitim.pdf) — Kurumsal tanıtım sunumu
-- [`docs/NidusByte_Marka_Kilavuzu.pdf`](docs/NidusByte_Marka_Kilavuzu.pdf) — Görsel kimlik ve marka kılavuzu
-- [`docs/adr/`](docs/adr/) — Mimari Karar Kayıtları (ADR)
-- [`docs/support-matrix.md`](docs/support-matrix.md) — Platform ve hızlandırıcı doğrulama matrisi
-- [`docs/security.md`](docs/security.md) — Güvenlik mimarisi ve tehdit modeli
-- [`docs/testing.md`](docs/testing.md) — Test stratejisi
+- [`docs/PROJECT_SPEC.md`](docs/PROJECT_SPEC.md) — Technical specification and phased roadmap
+- [`docs/NidusByte_Kurumsal_Tanitim.pdf`](docs/NidusByte_Kurumsal_Tanitim.pdf) — Corporate overview presentation
+- [`docs/NidusByte_Marka_Kilavuzu.pdf`](docs/NidusByte_Marka_Kilavuzu.pdf) — Brand identity guidelines
+- [`docs/adr/`](docs/adr/) — Architecture Decision Records (ADRs)
+- [`docs/support-matrix.md`](docs/support-matrix.md) — Platform and backend verification matrix
+- [`docs/security.md`](docs/security.md) — Security architecture and threat model
+- [`docs/testing.md`](docs/testing.md) — Testing strategy
 
-## Lisans
+## License
 
-Copyright 2026 NidusByte Contributors. [Apache License, Version 2.0](LICENSE) altında lisanslanmıştır.
+Copyright 2026 NidusByte Contributors. Licensed under the [Apache License, Version 2.0](LICENSE).

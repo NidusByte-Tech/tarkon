@@ -4,9 +4,9 @@ This document summarizes the security boundaries enforced across NidusByte (see 
 
 ## Core Security Invariants
 
-1. **Zero Telemetry & Zero Remote Assets:**
-   - No analytics, crash uploads, remote fonts, or remote scripts.
-   - Offline mode blocks all application-initiated outbound network requests (catalog, downloads, update checks).
+1. **Zero Telemetry & User-Controlled Network Mode:**
+   - No analytics, crash uploads, remote fonts, or remote scripts in either Online or Offline mode.
+   - Network access for model installation and usage is user-controlled and toggleable at any time: when Offline Mode is enabled, all application-initiated outbound network requests (catalog, downloads, update checks) are blocked while local models continue running; when Online Mode is enabled, only explicit user-triggered catalog/download/update actions use the network.
 2. **Least-Privilege WebView & IPC:**
    - Strict Content Security Policy (CSP) disabling inline scripts, remote scripts, and remote frames.
    - Minimal Tauri capabilities (`src-tauri/capabilities/default.json`); no arbitrary shell execution or unrestricted filesystem access from the UI.
