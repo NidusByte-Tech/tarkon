@@ -10,7 +10,7 @@ Untested combinations are explicitly marked **`unverified`**. CI build success a
 |---|---|---|---|---|---|
 | Windows x64 | `x86_64-pc-windows-msvc` / `x86_64-pc-windows-gnu` | Stage 1 verified (`pnpm` + `cargo test/clippy`) | Verified (live scan test) | `unverified` | `unverified` |
 | Linux x64 | `x86_64-unknown-linux-gnu` | CI verified (`ubuntu-latest`) | Fixture tests only (`unverified` on real host) | `unverified` | `unverified` |
-| macOS Apple Silicon | `aarch64-apple-darwin` | CI verified (`macos-14`) | Fixture tests only (`unverified` on real host) | `unverified` | `unverified` |
+| macOS Apple Silicon | `aarch64-apple-darwin` | CI (`macos-latest`) | Fixture tests only (`unverified` on real host) | `unverified` | `unverified` |
 
 ## Acceleration Backends (Planned for `llama.cpp`)
 

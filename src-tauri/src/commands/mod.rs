@@ -3,8 +3,10 @@ use std::sync::atomic::Ordering;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
 
+use crate::adapters::credentials;
 use crate::domain::{
-    AppError, AppInfo, HardwareSnapshot, InstalledModelSummary, Settings, SettingsPatch,
+    AppError, AppInfo, CatalogModelDetails, CatalogSearchRequest, CatalogSearchResponse,
+    HardwareSnapshot, HfTokenStatus, InstalledModelSummary, Settings, SettingsPatch,
 };
 use crate::services::hardware::perform_hardware_scan;
 use crate::AppState;
@@ -22,7 +24,7 @@ pub fn app_info() -> Result<AppInfo, AppError> {
     Ok(AppInfo {
         name: "NidusByte".to_string(),
         version: env!("CARGO_PKG_VERSION").to_string(),
-        stage: "stage-1-hardware".to_string(),
+        stage: "stage-2-catalog".to_string(),
         platform: std::env::consts::OS.to_string(),
         arch: std::env::consts::ARCH.to_string(),
     })
@@ -101,6 +103,77 @@ pub fn hardware_scan(
     Ok(snapshot)
 }
 
+/// Searches the official Hugging Face Hub API with TTL caching and offline-mode enforcement.
+#[tauri::command]
+pub async fn catalog_search(
+    state: State<'_, AppState>,
+    request: CatalogSearchRequest,
+) -> Result<CatalogSearchResponse, AppError> {
+    let offline_mode = {
+        let settings = state
+            .settings
+            .lock()
+            .map_err(|_| AppError::state_lock_failed())?;
+        settings.offline_mode
+    };
+    let token = credentials::get_hf_token().ok().flatten();
+    state
+        .catalog
+        .search(&request, offline_mode, token.as_deref())
+        .await
+}
+
+/// Fetches model metadata, GGUF/Safetensors file tree, and sanitized README excerpt from Hugging Face.
+#[tauri::command]
+pub async fn catalog_details(
+    state: State<'_, AppState>,
+    repo_id: String,
+    revision: Option<String>,
+    force_refresh: Option<bool>,
+) -> Result<CatalogModelDetails, AppError> {
+    let offline_mode = {
+        let settings = state
+            .settings
+            .lock()
+            .map_err(|_| AppError::state_lock_failed())?;
+        settings.offline_mode
+    };
+    let token = credentials::get_hf_token().ok().flatten();
+    state
+        .catalog
+        .details(
+            &repo_id,
+            revision.as_deref(),
+            force_refresh.unwrap_or(false),
+            offline_mode,
+            token.as_deref(),
+        )
+        .await
+}
+
+/// Returns whether a Hugging Face token is stored in the OS keychain (never returns the token itself).
+#[tauri::command]
+pub fn hf_token_status() -> Result<HfTokenStatus, AppError> {
+    Ok(HfTokenStatus {
+        configured: credentials::has_hf_token()?,
+    })
+}
+
+/// Saves an optional Hugging Face access token into the OS credential store.
+#[tauri::command]
+pub fn hf_token_set(token: String) -> Result<HfTokenStatus, AppError> {
+    credentials::set_hf_token(&token)?;
+    Ok(HfTokenStatus { configured: true })
+}
+
+/// Removes the stored Hugging Face token and purges authenticated catalog cache entries.
+#[tauri::command]
+pub fn hf_token_remove(state: State<'_, AppState>) -> Result<HfTokenStatus, AppError> {
+    credentials::remove_hf_token()?;
+    state.catalog.clear_authenticated_cache();
+    Ok(HfTokenStatus { configured: false })
+}
+
 /// Returns installed models (empty until Stage 4; never returns fake/mock models).
 #[tauri::command]
 pub fn models_list() -> Result<Vec<InstalledModelSummary>, AppError> {
@@ -112,11 +185,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn app_info_returns_package_version_and_stage_1() {
+    fn app_info_returns_package_version_and_stage_2() {
         let info = app_info().expect("app_info should succeed");
         assert_eq!(info.name, "NidusByte");
         assert_eq!(info.version, env!("CARGO_PKG_VERSION"));
-        assert_eq!(info.stage, "stage-1-hardware");
+        assert_eq!(info.stage, "stage-2-catalog");
     }
 
     #[test]

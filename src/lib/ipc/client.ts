@@ -3,7 +3,11 @@ import { invoke } from "@tauri-apps/api/core";
 import type {
   AppError,
   AppInfo,
+  CatalogModelDetails,
+  CatalogSearchRequest,
+  CatalogSearchResponse,
   HardwareSnapshot,
+  HfTokenStatus,
   InstalledModelSummary,
   Settings,
   SettingsPatch,
@@ -56,13 +60,21 @@ async function invokeTyped<T>(
   }
 }
 
+function desktopRuntimeRequiredError(feature: string): AppError {
+  return {
+    code: "NOT_IMPLEMENTED",
+    message: `${feature} requires the native NidusByte desktop runtime (Tauri).`,
+    retryable: false,
+  };
+}
+
 export const ipcClient = {
   async appInfo(): Promise<AppInfo> {
     if (!isTauriRuntime()) {
       return {
         name: "NidusByte",
         version: "0.1.0",
-        stage: "stage-1-hardware",
+        stage: "stage-2-catalog",
         platform: "browser-preview",
         arch: "unknown",
       };
@@ -94,14 +106,54 @@ export const ipcClient = {
 
   async hardwareScan(force = false): Promise<HardwareSnapshot> {
     if (!isTauriRuntime()) {
-      throw {
-        code: "NOT_IMPLEMENTED",
-        message:
-          "Live hardware scanning requires the native NidusByte desktop runtime (Tauri).",
-        retryable: false,
-      } satisfies AppError;
+      throw desktopRuntimeRequiredError("Live hardware scanning");
     }
     return invokeTyped<HardwareSnapshot>("hardware_scan", { force });
+  },
+
+  async catalogSearch(
+    request: CatalogSearchRequest,
+  ): Promise<CatalogSearchResponse> {
+    if (!isTauriRuntime()) {
+      throw desktopRuntimeRequiredError("Hugging Face catalog search");
+    }
+    return invokeTyped<CatalogSearchResponse>("catalog_search", { request });
+  },
+
+  async catalogDetails(
+    repoId: string,
+    revision?: string,
+    forceRefresh = false,
+  ): Promise<CatalogModelDetails> {
+    if (!isTauriRuntime()) {
+      throw desktopRuntimeRequiredError("Hugging Face model details");
+    }
+    return invokeTyped<CatalogModelDetails>("catalog_details", {
+      repoId,
+      revision,
+      forceRefresh,
+    });
+  },
+
+  async hfTokenStatus(): Promise<HfTokenStatus> {
+    if (!isTauriRuntime()) {
+      return { configured: false };
+    }
+    return invokeTyped<HfTokenStatus>("hf_token_status");
+  },
+
+  async hfTokenSet(token: string): Promise<HfTokenStatus> {
+    if (!isTauriRuntime()) {
+      throw desktopRuntimeRequiredError("OS keychain token storage");
+    }
+    return invokeTyped<HfTokenStatus>("hf_token_set", { token });
+  },
+
+  async hfTokenRemove(): Promise<HfTokenStatus> {
+    if (!isTauriRuntime()) {
+      return { configured: false };
+    }
+    return invokeTyped<HfTokenStatus>("hf_token_remove");
   },
 
   async modelsList(): Promise<InstalledModelSummary[]> {

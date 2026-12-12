@@ -9,6 +9,12 @@ pub enum ErrorCode {
     InvalidInput,
     StateLockFailed,
     OfflineBlocked,
+    AuthRequired,
+    GatedAccessRequired,
+    RateLimited,
+    NetworkError,
+    NotFound,
+    KeychainError,
     InternalError,
 }
 

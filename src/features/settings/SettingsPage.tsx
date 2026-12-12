@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { KeyRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import type {
@@ -11,7 +13,10 @@ import type {
 interface SettingsPageProps {
   settings: Settings;
   appInfo: AppInfo | null;
+  hfTokenConfigured: boolean;
   onUpdateSettings: (patch: SettingsPatch) => Promise<void>;
+  onSaveHfToken: (token: string) => Promise<void>;
+  onRemoveHfToken: () => Promise<void>;
 }
 
 const LANGUAGES: readonly Language[] = ["tr", "en"];
@@ -20,9 +25,26 @@ const THEMES: readonly ThemeMode[] = ["dark", "light", "system"];
 export function SettingsPage({
   settings,
   appInfo,
+  hfTokenConfigured,
   onUpdateSettings,
+  onSaveHfToken,
+  onRemoveHfToken,
 }: SettingsPageProps) {
   const { t } = useTranslation();
+  const [tokenInput, setTokenInput] = useState("");
+  const [isSavingToken, setIsSavingToken] = useState(false);
+
+  async function handleTokenSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!tokenInput.trim()) return;
+    setIsSavingToken(true);
+    try {
+      await onSaveHfToken(tokenInput.trim());
+      setTokenInput("");
+    } finally {
+      setIsSavingToken(false);
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -137,6 +159,62 @@ export function SettingsPage({
             </span>
           </button>
         </div>
+      </section>
+
+      <section className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-display text-base font-semibold text-[var(--text-primary)]">
+            {t("pages.settings.hfTokenTitle")}
+          </h2>
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[11px] ${
+              hfTokenConfigured
+                ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
+                : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-muted)]"
+            }`}
+          >
+            <KeyRound className="h-3 w-3" aria-hidden="true" />
+            <span>
+              {hfTokenConfigured
+                ? t("pages.settings.hfTokenConfigured")
+                : t("pages.settings.hfTokenNotConfigured")}
+            </span>
+          </span>
+        </div>
+        <p className="mt-1.5 text-xs text-[var(--text-muted)]">
+          {t("pages.settings.hfTokenHint")}
+        </p>
+
+        <form
+          onSubmit={(e) => void handleTokenSubmit(e)}
+          className="mt-4 flex flex-col gap-2 sm:flex-row"
+        >
+          <input
+            type="password"
+            value={tokenInput}
+            onChange={(e) => setTokenInput(e.target.value)}
+            placeholder={t("pages.settings.hfTokenPlaceholder")}
+            aria-label={t("pages.settings.hfTokenTitle")}
+            autoComplete="off"
+            className="flex-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={isSavingToken || !tokenInput.trim()}
+            className="rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-primary-fg)] transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
+          >
+            {t("pages.settings.hfTokenSave")}
+          </button>
+          {hfTokenConfigured ? (
+            <button
+              type="button"
+              onClick={() => void onRemoveHfToken()}
+              className="rounded-[var(--radius-sm)] border border-[var(--status-error-fg)] px-3.5 py-2 text-xs font-medium text-[var(--status-error-fg)] transition-colors hover:bg-[var(--status-error-bg)]"
+            >
+              {t("pages.settings.hfTokenRemove")}
+            </button>
+          ) : null}
+        </form>
       </section>
 
       <section className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6">

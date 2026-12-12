@@ -2,7 +2,7 @@
   "brand": {
     "name": "NidusByte",
     "motto": "Native by Nature. Intelligent by Design.",
-    "stageBadge": "Stage 1 — Hardware"
+    "stageBadge": "Stage 2 — Catalog"
   },
   "common": {
     "unknown": "Unknown"
@@ -56,14 +56,42 @@
       "downloadsCardTitle": "Download Queue",
       "downloadsCardEmpty": "No active or queued downloads.",
       "nextStepTitle": "Next Development Milestone",
-      "nextStepBody": "Stage 1 real hardware scanning is active. Next milestone: Stage 2 — Official Hugging Face Catalog integration."
+      "nextStepBody": "Stage 2 official Hugging Face search, model details, TTL caching, and OS keychain token storage are active. Next milestone: Stage 3 — Compatibility & Recommendation Engine."
     },
     "discover": {
       "title": "Discover Models",
       "subtitle": "Dynamic model discovery exclusively via the official Hugging Face Hub API.",
-      "emptyTitle": "Hugging Face Catalog Integration Pending",
-      "emptyBody": "Dynamic search, filtering, and hardware compatibility scoring will be built in Stages 2 and 3. No hardcoded or fake model lists are shown.",
-      "stageTag": "Stage 2 — Catalog"
+      "emptyTitle": "Search Hugging Face Hub",
+      "emptyBody": "Dynamically search open-source GGUF models or load popular repositories. No hardcoded model lists are used.",
+      "stageTag": "Stage 2 — Catalog",
+      "searchPlaceholder": "Search models or publishers (e.g. Qwen, Llama, bartowski)...",
+      "searchAction": "Search",
+      "searching": "Searching...",
+      "refresh": "Refresh",
+      "loadPopular": "Load Popular GGUF Models",
+      "ggufOnly": "GGUF Only",
+      "sortLabel": "Sort",
+      "sort": {
+        "downloads": "Downloads",
+        "likes": "Likes",
+        "lastmodified": "Recent"
+      },
+      "cachedNotice": "From cache • {{date}}",
+      "liveNotice": "Live • {{date}}",
+      "offlineBanner": "Offline Mode is enabled. Only locally cached catalog results can be viewed.",
+      "noResultsTitle": "No Matching Models Found",
+      "noResultsBody": "Try a different search query or adjust your filters.",
+      "gatedBadge": "Gated",
+      "inspectModel": "Inspect",
+      "nextPage": "Next Page",
+      "detailsTitle": "Model Details",
+      "closeDetails": "Close details",
+      "loadingDetails": "Loading model details and file tree...",
+      "revisionLabel": "Revision (SHA)",
+      "licenseLabel": "License",
+      "modelCardLabel": "Model Card Summary (Sanitized)",
+      "filesLabel": "Files",
+      "notInstallableMvp": "Not installable in MVP"
     },
     "models": {
       "title": "My Models",
@@ -154,6 +182,13 @@
       "offlineHint": "Choose freely whether to allow or block internet access during model installation and usage. When enabled, all catalog, download, and update requests are blocked.",
       "offlineEnabled": "Enabled",
       "offlineDisabled": "Disabled",
+      "hfTokenTitle": "Hugging Face Access Token (Optional)",
+      "hfTokenHint": "Used for gated or private repositories. Stored strictly in your OS credential store (Keychain / Credential Manager), never in SQLite or logs.",
+      "hfTokenPlaceholder": "hf_...",
+      "hfTokenSave": "Save",
+      "hfTokenRemove": "Remove",
+      "hfTokenConfigured": "Configured",
+      "hfTokenNotConfigured": "Not configured",
       "appInfoTitle": "Application Info",
       "versionLabel": "Version",
       "stageLabel": "Stage",

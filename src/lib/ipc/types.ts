@@ -3,6 +3,12 @@ export type ErrorCode =
   | "INVALID_INPUT"
   | "STATE_LOCK_FAILED"
   | "OFFLINE_BLOCKED"
+  | "AUTH_REQUIRED"
+  | "GATED_ACCESS_REQUIRED"
+  | "RATE_LIMITED"
+  | "NETWORK_ERROR"
+  | "NOT_FOUND"
+  | "KEYCHAIN_ERROR"
   | "INTERNAL_ERROR";
 
 export interface AppError {
@@ -106,4 +112,68 @@ export interface HardwareSnapshot {
   targetDisk: DiskInfo;
   capabilities: HardwareCapabilities;
   confidence: Confidence;
+}
+
+export type CatalogSort = "downloads" | "likes" | "lastmodified";
+export type ArtifactFormat = "gguf" | "safetensors" | "other";
+
+export interface CatalogSearchFilters {
+  ggufOnly?: boolean;
+  task?: string | null;
+  sort?: CatalogSort;
+  limit?: number;
+}
+
+export interface CatalogSearchRequest {
+  query?: string;
+  filters?: CatalogSearchFilters;
+  cursor?: string | null;
+  forceRefresh?: boolean;
+}
+
+export interface CatalogModelSummary {
+  repoId: string;
+  author: string | null;
+  modelName: string;
+  pipelineTag: string | null;
+  license: string | null;
+  downloads: number | null;
+  likes: number | null;
+  gated: boolean;
+  private: boolean;
+  lastModified: string | null;
+  tags: string[];
+  hasGguf: boolean;
+}
+
+export interface CatalogSearchResponse {
+  items: CatalogModelSummary[];
+  nextCursor: string | null;
+  cachedAt: string;
+  fromCache: boolean;
+}
+
+export interface CatalogArtifactFile {
+  path: string;
+  sizeBytes: number | null;
+  sha256: string | null;
+  format: ArtifactFormat;
+  quantization: string | null;
+  shardIndex: number | null;
+  shardTotal: number | null;
+  installableInMvp: boolean;
+}
+
+export interface CatalogModelDetails {
+  summary: CatalogModelSummary;
+  commitSha: string | null;
+  files: CatalogArtifactFile[];
+  sanitizedCardExcerpt: string | null;
+  hubUrl: string;
+  cachedAt: string;
+  fromCache: boolean;
+}
+
+export interface HfTokenStatus {
+  configured: boolean;
 }

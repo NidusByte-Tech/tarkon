@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-0D9488?style=flat-square" alt="License: Apache-2.0" /></a>
-  <img src="https://img.shields.io/badge/Stage-1%20Hardware%20Scanner-626D43?style=flat-square" alt="Stage 1 Hardware Scanner" />
+  <img src="https://img.shields.io/badge/Stage-2%20HF%20Catalog-626D43?style=flat-square" alt="Stage 2 HF Catalog" />
   <img src="https://img.shields.io/badge/Platforms-Windows%20x64%20%7C%20Linux%20x64%20%7C%20macOS%20Apple%20Silicon-1C242E?style=flat-square" alt="Target Platforms" />
   <img src="https://img.shields.io/badge/Models-Hugging%20Face%20Hub-30D5C8?style=flat-square&logoColor=0D1117" alt="Hugging Face Hub" />
 </p>
@@ -28,7 +28,7 @@
 - **Nidus** *(Latin)*: *Nest* — **Byte**: *Unit of digital information*. Together, they symbolize intelligence finding a home directly on the user's device.
 - The **Anatolian Wild Sheep** emblem represents adaptability, resilience, and a grounded connection to one's native environment.
 
-> **Project Status:** Under active staged development (**Stage 0 — Foundation** and **Stage 1 — Hardware Scanner** complete). All remaining modules below are being delivered incrementally according to [`docs/PROJECT_SPEC.md`](docs/PROJECT_SPEC.md).
+> **Project Status:** Under active staged development (**Stages 0–2**: Foundation, Hardware Scanner, and Hugging Face Catalog complete). All remaining modules below are being delivered incrementally according to [`docs/PROJECT_SPEC.md`](docs/PROJECT_SPEC.md).
 
 ---
 

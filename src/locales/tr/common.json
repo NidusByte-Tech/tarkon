@@ -2,7 +2,7 @@
   "brand": {
     "name": "NidusByte",
     "motto": "Native by Nature. Intelligent by Design.",
-    "stageBadge": "Aşama 1 — Donanım"
+    "stageBadge": "Aşama 2 — Katalog"
   },
   "common": {
     "unknown": "Bilinmiyor"
@@ -56,14 +56,42 @@
       "downloadsCardTitle": "İndirme Kuyruğu",
       "downloadsCardEmpty": "Etkin veya bekleyen indirme yok.",
       "nextStepTitle": "Sıradaki Geliştirme Adımı",
-      "nextStepBody": "Aşama 1 ile gerçek donanım taraması etkinleştirildi. Sıradaki adım: Aşama 2 — Resmî Hugging Face Katalog entegrasyonu."
+      "nextStepBody": "Aşama 2 ile resmî Hugging Face katalog araması, detay görünümü, önbellek ve keychain token yönetimi eklendi. Sıradaki adım: Aşama 3 — Uyumluluk ve Öneri Motoru."
     },
     "discover": {
       "title": "Model Keşfet",
       "subtitle": "Yalnızca resmî Hugging Face Hub API üzerinden dinamik model keşfi.",
-      "emptyTitle": "Hugging Face Katalog Bağlantısı Bekleniyor",
-      "emptyBody": "Dinamik arama, filtreleme ve uyumluluk değerlendirmesi Aşama 2 ve Aşama 3'te eklenecektir. Sabit/sahte model listesi gösterilmez.",
-      "stageTag": "Aşama 2 — Katalog"
+      "emptyTitle": "Hugging Face Hub'da Model Arayın",
+      "emptyBody": "Dinamik olarak GGUF ve açık kaynaklı modelleri arayın veya popüler modelleri getirin. Sabit model listesi kullanılmaz.",
+      "stageTag": "Aşama 2 — Katalog",
+      "searchPlaceholder": "Model veya yayıncı ara (örn. Qwen, Llama, bartowski)...",
+      "searchAction": "Ara",
+      "searching": "Aranıyor...",
+      "refresh": "Yenile",
+      "loadPopular": "Popüler GGUF Modellerini Getir",
+      "ggufOnly": "Yalnızca GGUF",
+      "sortLabel": "Sıralama",
+      "sort": {
+        "downloads": "İndirme",
+        "likes": "Beğeni",
+        "lastmodified": "Güncel"
+      },
+      "cachedNotice": "Önbellekten • {{date}}",
+      "liveNotice": "Canlı • {{date}}",
+      "offlineBanner": "Çevrimdışı Mod etkin. Yalnızca yerel önbellekte bulunan sonuçlar görüntülenir.",
+      "noResultsTitle": "Eşleşen Model Bulunamadı",
+      "noResultsBody": "Farklı bir arama terimi veya filtre deneyin.",
+      "gatedBadge": "Gated",
+      "inspectModel": "İncele",
+      "nextPage": "Sonraki Sayfa",
+      "detailsTitle": "Model Detayları",
+      "closeDetails": "Detayları kapat",
+      "loadingDetails": "Model detayları ve dosya listesi yükleniyor...",
+      "revisionLabel": "Revision (SHA)",
+      "licenseLabel": "Lisans",
+      "modelCardLabel": "Model Kartı Özeti (Temizlenmiş)",
+      "filesLabel": "Dosyalar",
+      "notInstallableMvp": "MVP'de kurulabilir değil"
     },
     "models": {
       "title": "Modellerim",
@@ -154,6 +182,13 @@
       "offlineHint": "Model kurulumu ve kullanımı sırasında internet erişimini istediğiniz zaman açıp kapatabilirsiniz. Etkinleştirildiğinde tüm katalog, indirme ve güncelleme istekleri engellenir.",
       "offlineEnabled": "Etkin",
       "offlineDisabled": "Kapalı",
+      "hfTokenTitle": "Hugging Face Erişim Anahtarı (İsteğe Bağlı)",
+      "hfTokenHint": "Gated veya özel (private) modellere erişim için kullanılır. Anahtar yalnızca işletim sisteminizin güvenli anahtarlığında (Keychain/Credential Manager) saklanır; veritabanına veya günlüklere yazılmaz.",
+      "hfTokenPlaceholder": "hf_...",
+      "hfTokenSave": "Kaydet",
+      "hfTokenRemove": "Kaldır",
+      "hfTokenConfigured": "Yapılandırıldı",
+      "hfTokenNotConfigured": "Yapılandırılmadı",
       "appInfoTitle": "Uygulama Bilgisi",
       "versionLabel": "Sürüm",
       "stageLabel": "Aşama",

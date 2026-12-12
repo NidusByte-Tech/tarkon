@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Activity,
   Box,
-  Compass,
   Download,
   Globe,
   Moon,
@@ -15,6 +14,7 @@ import { useTranslation } from "react-i18next";
 
 import { NAV_ITEMS, type NavRouteId } from "@/app/navigation";
 import { EmptyState } from "@/components/EmptyState";
+import { DiscoverPage } from "@/features/discover/DiscoverPage";
 import { HardwarePage } from "@/features/hardware/HardwarePage";
 import { OverviewPage } from "@/features/overview/OverviewPage";
 import { SettingsPage } from "@/features/settings/SettingsPage";
@@ -53,6 +53,7 @@ export function App() {
     useState<HardwareSnapshot | null>(null);
   const [isScanningHardware, setIsScanningHardware] = useState<boolean>(false);
   const [hardwareError, setHardwareError] = useState<AppError | null>(null);
+  const [hfTokenConfigured, setHfTokenConfigured] = useState<boolean>(false);
   const [ipcError, setIpcError] = useState<AppError | null>(null);
   const [settings, setSettings] = useState<Settings>(() => ({
     schemaVersion: 1,
@@ -68,16 +69,18 @@ export function App() {
 
     async function bootstrap() {
       try {
-        const [info, loadedSettings, models] = await Promise.all([
+        const [info, loadedSettings, models, tokenStatus] = await Promise.all([
           ipcClient.appInfo(),
           ipcClient.settingsGet(),
           ipcClient.modelsList(),
+          ipcClient.hfTokenStatus(),
         ]);
 
         if (!active) return;
 
         setAppInfo(info);
         setInstalledCount(models.length);
+        setHfTokenConfigured(tokenStatus.configured);
 
         if (!userModifiedSettingsRef.current) {
           const initialLanguage = isTauriRuntime()
@@ -156,6 +159,26 @@ export function App() {
     }
   }, []);
 
+  const handleSaveHfToken = useCallback(async (token: string) => {
+    setIpcError(null);
+    try {
+      const status = await ipcClient.hfTokenSet(token);
+      setHfTokenConfigured(status.configured);
+    } catch (err) {
+      setIpcError(normalizeIpcError(err));
+    }
+  }, []);
+
+  const handleRemoveHfToken = useCallback(async () => {
+    setIpcError(null);
+    try {
+      const status = await ipcClient.hfTokenRemove();
+      setHfTokenConfigured(status.configured);
+    } catch (err) {
+      setIpcError(normalizeIpcError(err));
+    }
+  }, []);
+
   const resolvedTheme = resolveTheme(settings.theme);
   const coreItems = NAV_ITEMS.filter((item) => item.section === "core");
   const systemItems = NAV_ITEMS.filter((item) => item.section === "system");
@@ -172,11 +195,9 @@ export function App() {
         );
       case "discover":
         return (
-          <EmptyState
-            icon={Compass}
-            title={t("pages.discover.emptyTitle")}
-            description={t("pages.discover.emptyBody")}
-            stageTag={t("pages.discover.stageTag")}
+          <DiscoverPage
+            offlineMode={settings.offlineMode}
+            onOpenSettings={() => setActiveRoute("settings")}
           />
         );
       case "models":
@@ -238,7 +259,10 @@ export function App() {
           <SettingsPage
             settings={settings}
             appInfo={appInfo}
+            hfTokenConfigured={hfTokenConfigured}
             onUpdateSettings={handleUpdateSettings}
+            onSaveHfToken={handleSaveHfToken}
+            onRemoveHfToken={handleRemoveHfToken}
           />
         );
     }
