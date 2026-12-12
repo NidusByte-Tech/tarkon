@@ -1,0 +1,183 @@
+import { useTranslation } from "react-i18next";
+
+import type {
+  AppInfo,
+  Language,
+  Settings,
+  SettingsPatch,
+  ThemeMode,
+} from "@/lib/ipc/types";
+
+interface SettingsPageProps {
+  settings: Settings;
+  appInfo: AppInfo | null;
+  onUpdateSettings: (patch: SettingsPatch) => Promise<void>;
+}
+
+const LANGUAGES: readonly Language[] = ["tr", "en"];
+const THEMES: readonly ThemeMode[] = ["dark", "light", "system"];
+
+export function SettingsPage({
+  settings,
+  appInfo,
+  onUpdateSettings,
+}: SettingsPageProps) {
+  const { t } = useTranslation();
+
+  return (
+    <div className="space-y-6">
+      <section className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6">
+        <h2 className="font-display text-base font-semibold text-[var(--text-primary)]">
+          {t("pages.settings.appearanceTitle")}
+        </h2>
+
+        <div className="mt-5 divide-y divide-[var(--border-subtle)]">
+          <div className="flex flex-col justify-between gap-4 pb-5 sm:flex-row sm:items-center">
+            <div>
+              <p className="text-sm font-medium text-[var(--text-primary)]">
+                {t("pages.settings.languageLabel")}
+              </p>
+              <p className="text-xs text-[var(--text-muted)]">
+                {t("pages.settings.languageHint")}
+              </p>
+            </div>
+            <div
+              role="group"
+              aria-label={t("pages.settings.languageLabel")}
+              className="inline-flex rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-1"
+            >
+              {LANGUAGES.map((lang) => {
+                const active = settings.language === lang;
+                return (
+                  <button
+                    key={lang}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => void onUpdateSettings({ language: lang })}
+                    className={`rounded-[4px] px-3 py-1.5 text-xs font-medium transition-colors ${
+                      active
+                        ? "bg-[var(--accent-primary)] text-[var(--accent-primary-fg)]"
+                        : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    {t(`language.${lang}`)}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex flex-col justify-between gap-4 pt-5 sm:flex-row sm:items-center">
+            <div>
+              <p className="text-sm font-medium text-[var(--text-primary)]">
+                {t("pages.settings.themeLabel")}
+              </p>
+              <p className="text-xs text-[var(--text-muted)]">
+                {t("pages.settings.themeHint")}
+              </p>
+            </div>
+            <div
+              role="group"
+              aria-label={t("pages.settings.themeLabel")}
+              className="inline-flex rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-1"
+            >
+              {THEMES.map((theme) => {
+                const active = settings.theme === theme;
+                return (
+                  <button
+                    key={theme}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => void onUpdateSettings({ theme })}
+                    className={`rounded-[4px] px-3 py-1.5 text-xs font-medium transition-colors ${
+                      active
+                        ? "bg-[var(--accent-primary)] text-[var(--accent-primary-fg)]"
+                        : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    {t(`theme.${theme}`)}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6">
+        <h2 className="font-display text-base font-semibold text-[var(--text-primary)]">
+          {t("pages.settings.privacyTitle")}
+        </h2>
+        <div className="mt-4 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div>
+            <p className="text-sm font-medium text-[var(--text-primary)]">
+              {t("pages.settings.offlineLabel")}
+            </p>
+            <p className="text-xs text-[var(--text-muted)]">
+              {t("pages.settings.offlineHint")}
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={settings.offlineMode}
+            onClick={() =>
+              void onUpdateSettings({ offlineMode: !settings.offlineMode })
+            }
+            className={`inline-flex items-center gap-2 rounded-[var(--radius-sm)] border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+              settings.offlineMode
+                ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
+                : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]"
+            }`}
+          >
+            <span>
+              {settings.offlineMode
+                ? t("pages.settings.offlineEnabled")
+                : t("pages.settings.offlineDisabled")}
+            </span>
+          </button>
+        </div>
+      </section>
+
+      <section className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6">
+        <h2 className="font-display text-base font-semibold text-[var(--text-primary)]">
+          {t("pages.settings.appInfoTitle")}
+        </h2>
+        <dl className="mt-4 grid grid-cols-1 gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+          <div>
+            <dt className="text-xs text-[var(--text-muted)]">
+              {t("pages.settings.versionLabel")}
+            </dt>
+            <dd className="mt-1 font-mono text-[var(--text-primary)]">
+              {appInfo?.version ?? "0.1.0"}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs text-[var(--text-muted)]">
+              {t("pages.settings.stageLabel")}
+            </dt>
+            <dd className="mt-1 font-mono text-[var(--text-primary)]">
+              {appInfo?.stage ?? "stage-0-foundation"}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs text-[var(--text-muted)]">
+              {t("pages.settings.platformLabel")}
+            </dt>
+            <dd className="mt-1 font-mono text-[var(--text-primary)]">
+              {appInfo ? `${appInfo.platform} (${appInfo.arch})` : "—"}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs text-[var(--text-muted)]">
+              {t("pages.settings.licenseLabel")}
+            </dt>
+            <dd className="mt-1 font-mono text-[var(--text-primary)]">
+              Apache-2.0
+            </dd>
+          </div>
+        </dl>
+      </section>
+    </div>
+  );
+}

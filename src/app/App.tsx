@@ -1,0 +1,409 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  Activity,
+  Box,
+  Compass,
+  Cpu,
+  Download,
+  Globe,
+  Moon,
+  Server,
+  Sun,
+  Terminal,
+  WifiOff,
+} from "lucide-react";
+import { useTranslation } from "react-i18next";
+
+import { NAV_ITEMS, type NavRouteId } from "@/app/navigation";
+import { EmptyState } from "@/components/EmptyState";
+import { OverviewPage } from "@/features/overview/OverviewPage";
+import { SettingsPage } from "@/features/settings/SettingsPage";
+import { detectDefaultLanguage } from "@/lib/i18n";
+import { ipcClient, isTauriRuntime, normalizeIpcError } from "@/lib/ipc/client";
+import type {
+  AppError,
+  AppInfo,
+  Settings,
+  SettingsPatch,
+  ThemeMode,
+} from "@/lib/ipc/types";
+
+function resolveTheme(mode: ThemeMode): "dark" | "light" {
+  if (mode === "dark" || mode === "light") {
+    return mode;
+  }
+  if (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function"
+  ) {
+    return window.matchMedia("(prefers-color-scheme: light)").matches
+      ? "light"
+      : "dark";
+  }
+  return "dark";
+}
+
+export function App() {
+  const { t, i18n } = useTranslation();
+  const [activeRoute, setActiveRoute] = useState<NavRouteId>("overview");
+  const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
+  const [installedCount, setInstalledCount] = useState<number>(0);
+  const [ipcError, setIpcError] = useState<AppError | null>(null);
+  const [settings, setSettings] = useState<Settings>(() => ({
+    schemaVersion: 1,
+    language: detectDefaultLanguage(),
+    theme: "dark",
+    offlineMode: false,
+    modelsDir: null,
+  }));
+  const userModifiedSettingsRef = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+
+    async function bootstrap() {
+      try {
+        const [info, loadedSettings, models] = await Promise.all([
+          ipcClient.appInfo(),
+          ipcClient.settingsGet(),
+          ipcClient.modelsList(),
+        ]);
+
+        if (!active) return;
+
+        setAppInfo(info);
+        setInstalledCount(models.length);
+
+        if (!userModifiedSettingsRef.current) {
+          const initialLanguage = isTauriRuntime()
+            ? loadedSettings.language
+            : detectDefaultLanguage();
+          setSettings({ ...loadedSettings, language: initialLanguage });
+          void i18n.changeLanguage(initialLanguage);
+        }
+      } catch (err) {
+        if (!active) return;
+        setIpcError(normalizeIpcError(err));
+      }
+    }
+
+    void bootstrap();
+    return () => {
+      active = false;
+    };
+  }, [i18n]);
+
+  useEffect(() => {
+    const resolved = resolveTheme(settings.theme);
+    document.documentElement.dataset.theme = resolved;
+  }, [settings.theme]);
+
+  useEffect(() => {
+    document.documentElement.lang = settings.language;
+  }, [settings.language]);
+
+  const handleUpdateSettings = useCallback(
+    async (patch: SettingsPatch) => {
+      userModifiedSettingsRef.current = true;
+      setIpcError(null);
+      try {
+        const updated = await ipcClient.settingsUpdate(patch);
+        setSettings(updated);
+        if (patch.language) {
+          await i18n.changeLanguage(patch.language);
+        }
+      } catch (err) {
+        setIpcError(normalizeIpcError(err));
+      }
+    },
+    [i18n],
+  );
+
+  const resolvedTheme = resolveTheme(settings.theme);
+  const coreItems = NAV_ITEMS.filter((item) => item.section === "core");
+  const systemItems = NAV_ITEMS.filter((item) => item.section === "system");
+
+  const renderPage = () => {
+    switch (activeRoute) {
+      case "overview":
+        return (
+          <OverviewPage
+            installedCount={installedCount}
+            onNavigate={setActiveRoute}
+          />
+        );
+      case "discover":
+        return (
+          <EmptyState
+            icon={Compass}
+            title={t("pages.discover.emptyTitle")}
+            description={t("pages.discover.emptyBody")}
+            stageTag={t("pages.discover.stageTag")}
+          />
+        );
+      case "models":
+        return (
+          <EmptyState
+            icon={Box}
+            title={t("pages.models.emptyTitle")}
+            description={t("pages.models.emptyBody")}
+            stageTag={t("pages.models.stageTag")}
+          />
+        );
+      case "downloads":
+        return (
+          <EmptyState
+            icon={Download}
+            title={t("pages.downloads.emptyTitle")}
+            description={t("pages.downloads.emptyBody")}
+            stageTag={t("pages.downloads.stageTag")}
+          />
+        );
+      case "playground":
+        return (
+          <EmptyState
+            icon={Terminal}
+            title={t("pages.playground.emptyTitle")}
+            description={t("pages.playground.emptyBody")}
+            stageTag={t("pages.playground.stageTag")}
+          />
+        );
+      case "hardware":
+        return (
+          <EmptyState
+            icon={Cpu}
+            title={t("pages.hardware.emptyTitle")}
+            description={t("pages.hardware.emptyBody")}
+            stageTag={t("pages.hardware.stageTag")}
+          />
+        );
+      case "benchmark":
+        return (
+          <EmptyState
+            icon={Activity}
+            title={t("pages.benchmark.emptyTitle")}
+            description={t("pages.benchmark.emptyBody")}
+            stageTag={t("pages.benchmark.stageTag")}
+          />
+        );
+      case "apiServer":
+        return (
+          <EmptyState
+            icon={Server}
+            title={t("pages.apiServer.emptyTitle")}
+            description={t("pages.apiServer.emptyBody")}
+            stageTag={t("pages.apiServer.stageTag")}
+          />
+        );
+      case "settings":
+        return (
+          <SettingsPage
+            settings={settings}
+            appInfo={appInfo}
+            onUpdateSettings={handleUpdateSettings}
+          />
+        );
+    }
+  };
+
+  return (
+    <div className="flex h-full w-full overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      {/* Sidebar */}
+      <aside className="flex w-64 shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)]">
+        <div className="border-b border-[var(--border-subtle)] px-5 py-4">
+          <div className="flex items-center gap-3">
+            <img
+              src="/brand/mark-light.svg"
+              alt={t("brand.name")}
+              className="h-9 w-9 shrink-0 object-contain"
+            />
+            <div className="min-w-0">
+              <div className="font-display text-base font-bold tracking-tight text-[var(--text-primary)]">
+                Nidus
+                <span className="text-[var(--accent-primary)]">Byte</span>
+              </div>
+              <p className="truncate text-[11px] text-[var(--text-muted)]">
+                {t("brand.motto")}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <nav
+          aria-label={t("nav.ariaLabel")}
+          className="flex-1 space-y-5 overflow-y-auto px-3 py-4"
+        >
+          <div>
+            <p className="mb-1.5 px-2.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+              {t("nav.sectionCore")}
+            </p>
+            <ul className="space-y-0.5">
+              {coreItems.map((item) => {
+                const Icon = item.icon;
+                const active = activeRoute === item.id;
+                return (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      aria-current={active ? "page" : undefined}
+                      onClick={() => setActiveRoute(item.id)}
+                      className={`flex w-full items-center justify-between rounded-[var(--radius-sm)] px-2.5 py-2 text-left text-sm font-medium transition-colors ${
+                        active
+                          ? "bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
+                          : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span>{t(item.labelKey)}</span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+
+          <div>
+            <p className="mb-1.5 px-2.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+              {t("nav.sectionSystem")}
+            </p>
+            <ul className="space-y-0.5">
+              {systemItems.map((item) => {
+                const Icon = item.icon;
+                const active = activeRoute === item.id;
+                return (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      aria-current={active ? "page" : undefined}
+                      onClick={() => setActiveRoute(item.id)}
+                      className={`flex w-full items-center justify-between rounded-[var(--radius-sm)] px-2.5 py-2 text-left text-sm font-medium transition-colors ${
+                        active
+                          ? "bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
+                          : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span>{t(item.labelKey)}</span>
+                      </span>
+                      {item.planned ? (
+                        <span className="rounded bg-[var(--status-muted-bg)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]">
+                          {t("nav.plannedBadge")}
+                        </span>
+                      ) : null}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </nav>
+
+        <div className="border-t border-[var(--border-subtle)] px-4 py-3">
+          <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+            <span className="font-mono">{t("brand.stageBadge")}</span>
+            <span className="font-mono">v{appInfo?.version ?? "0.1.0"}</span>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-6">
+          <div className="flex items-center gap-2.5">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${
+                settings.offlineMode
+                  ? "border-[var(--status-warn-fg)] bg-[var(--status-warn-bg)] text-[var(--status-warn-fg)]"
+                  : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]"
+              }`}
+            >
+              {settings.offlineMode ? (
+                <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : null}
+              <span>
+                {settings.offlineMode
+                  ? t("status.offlineOn")
+                  : t("status.offlineOff")}
+              </span>
+            </span>
+
+            <span className="hidden font-mono text-[11px] text-[var(--text-muted)] md:inline">
+              {isTauriRuntime()
+                ? t("status.backendConnected")
+                : t("status.backendPreview")}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              aria-label={t("actions.switchLanguage")}
+              onClick={() =>
+                void handleUpdateSettings({
+                  language: settings.language === "tr" ? "en" : "tr",
+                })
+              }
+              className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 font-mono text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+            >
+              <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{settings.language.toUpperCase()}</span>
+            </button>
+
+            <button
+              type="button"
+              aria-label={t("actions.switchTheme")}
+              onClick={() =>
+                void handleUpdateSettings({
+                  theme: resolvedTheme === "dark" ? "light" : "dark",
+                })
+              }
+              className="inline-flex items-center justify-center rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1.5 text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+            >
+              {resolvedTheme === "dark" ? (
+                <Sun className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Moon className="h-4 w-4" aria-hidden="true" />
+              )}
+            </button>
+          </div>
+        </header>
+
+        <main className="flex-1 overflow-y-auto px-6 py-6">
+          <div className="mx-auto max-w-5xl space-y-6">
+            <div>
+              <h1 className="font-display text-2xl font-bold text-[var(--text-primary)]">
+                {t(`pages.${activeRoute}.title`)}
+              </h1>
+              <p className="mt-1 text-sm text-[var(--text-secondary)]">
+                {t(`pages.${activeRoute}.subtitle`)}
+              </p>
+            </div>
+
+            {ipcError ? (
+              <div
+                role="alert"
+                className="rounded-[var(--radius-md)] border border-[var(--status-error-fg)] bg-[var(--status-error-bg)] px-4 py-3 text-sm text-[var(--status-error-fg)]"
+              >
+                <p className="font-semibold">{t("errors.ipcTitle")}</p>
+                <p className="mt-0.5 font-mono text-xs">
+                  [{ipcError.code}] {ipcError.message}
+                </p>
+              </div>
+            ) : null}
+
+            {renderPage()}
+          </div>
+        </main>
+
+        <footer className="border-t border-[var(--border-subtle)] px-6 py-2.5 text-[11px] text-[var(--text-muted)]">
+          {t("status.privacyNote")}
+        </footer>
+      </div>
+    </div>
+  );
+}
+
+export default App;

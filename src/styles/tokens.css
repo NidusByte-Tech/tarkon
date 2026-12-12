@@ -1,0 +1,85 @@
+:root {
+  /* Approved NidusByte Brand Palette */
+  --brand-turquoise: #30d5c8;
+  --brand-olive: #a4ad80;
+  --brand-deep-turquoise: #0d9488;
+  --brand-deep-olive: #626d43;
+  --brand-carbon: #0d1117;
+  --brand-graphite: #1c242e;
+  --brand-ivory: #f3f5ef;
+  --brand-titanium: #94a3b8;
+
+  /* Typography */
+  --font-display: "Space Grotesk", system-ui, -apple-system, sans-serif;
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Radii & Motion */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --transition-fast: 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-canvas: #0d1117;
+  --bg-sidebar: #111720;
+  --bg-surface: #1c242e;
+  --bg-surface-elevated: #232d3a;
+  --border-subtle: rgba(148, 163, 184, 0.16);
+  --border-strong: rgba(148, 163, 184, 0.3);
+
+  --text-primary: #f3f5ef;
+  --text-secondary: #b6c2d1;
+  --text-muted: #94a3b8;
+
+  --accent-primary: #30d5c8;
+  --accent-primary-hover: #4be0d4;
+  --accent-primary-fg: #0d1117;
+  --accent-primary-soft: rgba(48, 213, 200, 0.12);
+
+  --accent-secondary: #a4ad80;
+  --accent-secondary-soft: rgba(164, 173, 128, 0.14);
+
+  --status-info-fg: #30d5c8;
+  --status-muted-bg: rgba(148, 163, 184, 0.12);
+  --status-warn-fg: #e2b969;
+  --status-warn-bg: rgba(226, 185, 105, 0.14);
+  --status-error-fg: #f87171;
+  --status-error-bg: rgba(248, 113, 113, 0.14);
+
+  --focus-ring: #30d5c8;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg-canvas: #f3f5ef;
+  --bg-sidebar: #eaece4;
+  --bg-surface: #ffffff;
+  --bg-surface-elevated: #f8f9f5;
+  --border-subtle: rgba(13, 17, 23, 0.11);
+  --border-strong: rgba(13, 17, 23, 0.24);
+
+  --text-primary: #0d1117;
+  --text-secondary: #334155;
+  --text-muted: #475569;
+
+  /* WCAG 2.2 AA accessible deep brand variants on light backgrounds */
+  --accent-primary: #0d9488;
+  --accent-primary-hover: #0f766e;
+  --accent-primary-fg: #ffffff;
+  --accent-primary-soft: rgba(13, 148, 136, 0.11);
+
+  --accent-secondary: #626d43;
+  --accent-secondary-soft: rgba(98, 109, 67, 0.12);
+
+  --status-info-fg: #0f766e;
+  --status-muted-bg: rgba(13, 17, 23, 0.06);
+  --status-warn-fg: #92400e;
+  --status-warn-bg: rgba(146, 64, 14, 0.1);
+  --status-error-fg: #b91c1c;
+  --status-error-bg: rgba(185, 28, 28, 0.1);
+
+  --focus-ring: #0d9488;
+}

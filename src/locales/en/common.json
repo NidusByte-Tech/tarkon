@@ -1,0 +1,131 @@
+{
+  "brand": {
+    "name": "NidusByte",
+    "motto": "Native by Nature. Intelligent by Design.",
+    "stageBadge": "Stage 0 — Foundation"
+  },
+  "nav": {
+    "ariaLabel": "Primary navigation",
+    "overview": "Overview",
+    "discover": "Discover",
+    "models": "My Models",
+    "downloads": "Downloads",
+    "playground": "Playground",
+    "hardware": "Hardware",
+    "benchmark": "Benchmark",
+    "apiServer": "API Server",
+    "settings": "Settings",
+    "sectionCore": "Workspace",
+    "sectionSystem": "System",
+    "plannedBadge": "Planned"
+  },
+  "status": {
+    "offlineOn": "Offline Mode",
+    "offlineOff": "Local First",
+    "backendConnected": "Rust Core Ready",
+    "backendPreview": "Browser Preview Mode",
+    "privacyNote": "No telemetry • No mandatory account • Local-first execution"
+  },
+  "actions": {
+    "openSettings": "Open Settings",
+    "openHardware": "Inspect Hardware",
+    "retry": "Retry",
+    "switchLanguage": "Language",
+    "switchTheme": "Theme"
+  },
+  "theme": {
+    "dark": "Dark",
+    "light": "Light",
+    "system": "System"
+  },
+  "language": {
+    "tr": "Türkçe",
+    "en": "English"
+  },
+  "pages": {
+    "overview": {
+      "title": "Overview",
+      "subtitle": "Central status view for your local AI workspace.",
+      "hardwareCardTitle": "Hardware Profile",
+      "hardwareCardEmpty": "No hardware scan has been run yet. Real CPU, GPU, RAM/VRAM, and disk probing will arrive in Stage 1.",
+      "modelsCardTitle": "Installed Models",
+      "modelsCardEmpty": "No local models installed. Hugging Face discovery and the download manager will be enabled in upcoming stages.",
+      "downloadsCardTitle": "Download Queue",
+      "downloadsCardEmpty": "No active or queued downloads.",
+      "nextStepTitle": "Next Development Milestone",
+      "nextStepBody": "Stage 0 foundation, typed IPC contract, brand tokens, and TR/EN localization are ready. Next milestone: Stage 1 — Real Hardware Scanner."
+    },
+    "discover": {
+      "title": "Discover Models",
+      "subtitle": "Dynamic model discovery exclusively via the official Hugging Face Hub API.",
+      "emptyTitle": "Hugging Face Catalog Integration Pending",
+      "emptyBody": "Dynamic search, filtering, and hardware compatibility scoring will be built in Stages 2 and 3. No hardcoded or fake model lists are shown.",
+      "stageTag": "Stage 2 — Catalog"
+    },
+    "models": {
+      "title": "My Models",
+      "subtitle": "Installed local GGUF models, revisions, and storage management.",
+      "emptyTitle": "No Models Installed Yet",
+      "emptyBody": "Installed models, pinned revisions, and local GGUF import controls will appear here in Stage 4.",
+      "stageTag": "Stage 4 — Model Store"
+    },
+    "downloads": {
+      "title": "Downloads",
+      "subtitle": "Resumable, integrity-verified, atomic model downloads.",
+      "emptyTitle": "No Active Downloads",
+      "emptyBody": "Download queue, pause/resume, and SHA-256 verification will be implemented in Stage 4.",
+      "stageTag": "Stage 4 — Download Manager"
+    },
+    "playground": {
+      "title": "Playground",
+      "subtitle": "Test your installed models locally and offline.",
+      "emptyTitle": "No Local Model Running",
+      "emptyBody": "The local llama.cpp runtime supervisor and streaming chat verification view will be built in Stage 5.",
+      "stageTag": "Stage 5 — Local Execution"
+    },
+    "hardware": {
+      "title": "Hardware",
+      "subtitle": "CPU, GPU, RAM, VRAM/unified memory, and target model storage capacity.",
+      "emptyTitle": "Hardware Scanner Not Yet Active",
+      "emptyBody": "NidusByte never displays fake hardware readings. Native OS hardware probing and accelerator detection will arrive in Stage 1.",
+      "stageTag": "Stage 1 — Hardware Scan"
+    },
+    "benchmark": {
+      "title": "Benchmark",
+      "subtitle": "Reproducible TTFT, prompt throughput, and generation speed measurements.",
+      "emptyTitle": "Planned for v1.0",
+      "emptyBody": "Local benchmarking with cold/warm runs and resource metrics is scheduled for Stage 7.",
+      "stageTag": "Stage 7 — v1.0"
+    },
+    "apiServer": {
+      "title": "Local API Server",
+      "subtitle": "Opt-in loopback-only (127.0.0.1) authenticated local gateway.",
+      "emptyTitle": "Disabled by Default (v1.0)",
+      "emptyBody": "External local API access is disabled by default and will be introduced as an opt-in authenticated gateway in Stage 7.",
+      "stageTag": "Stage 7 — v1.0"
+    },
+    "settings": {
+      "title": "Settings",
+      "subtitle": "Language, theme, offline mode, and application preferences.",
+      "appearanceTitle": "Appearance & Language",
+      "languageLabel": "Interface Language",
+      "languageHint": "All interface strings switch immediately to the selected language.",
+      "themeLabel": "Color Theme",
+      "themeHint": "Dark theme (Carbon Black) or WCAG-accessible light theme (Soft Ivory).",
+      "privacyTitle": "Privacy & Network",
+      "offlineLabel": "Offline Mode",
+      "offlineHint": "When enabled, all catalog and download network requests are blocked.",
+      "offlineEnabled": "Enabled",
+      "offlineDisabled": "Disabled",
+      "appInfoTitle": "Application Info",
+      "versionLabel": "Version",
+      "stageLabel": "Stage",
+      "platformLabel": "Platform",
+      "licenseLabel": "License"
+    }
+  },
+  "errors": {
+    "ipcTitle": "Operation Could Not Complete",
+    "unknown": "An unexpected error occurred."
+  }
+}

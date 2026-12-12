@@ -1,0 +1,131 @@
+{
+  "brand": {
+    "name": "NidusByte",
+    "motto": "Native by Nature. Intelligent by Design.",
+    "stageBadge": "Aşama 0 — Temel"
+  },
+  "nav": {
+    "ariaLabel": "Ana gezinme",
+    "overview": "Genel Bakış",
+    "discover": "Keşfet",
+    "models": "Modellerim",
+    "downloads": "İndirmeler",
+    "playground": "Playground",
+    "hardware": "Donanım",
+    "benchmark": "Benchmark",
+    "apiServer": "Yerel API",
+    "settings": "Ayarlar",
+    "sectionCore": "Çalışma Alanı",
+    "sectionSystem": "Sistem",
+    "plannedBadge": "Planlandı"
+  },
+  "status": {
+    "offlineOn": "Çevrimdışı Mod",
+    "offlineOff": "Yerel Öncelikli",
+    "backendConnected": "Rust Çekirdeği Hazır",
+    "backendPreview": "Tarayıcı Önizleme Modu",
+    "privacyNote": "Telemetri yok • Zorunlu hesap yok • Yalnızca yerel çalışma"
+  },
+  "actions": {
+    "openSettings": "Ayarları Aç",
+    "openHardware": "Donanımı İncele",
+    "retry": "Tekrar Dene",
+    "switchLanguage": "Dil",
+    "switchTheme": "Tema"
+  },
+  "theme": {
+    "dark": "Koyu",
+    "light": "Açık",
+    "system": "Sistem"
+  },
+  "language": {
+    "tr": "Türkçe",
+    "en": "English"
+  },
+  "pages": {
+    "overview": {
+      "title": "Genel Bakış",
+      "subtitle": "Yerel yapay zekâ çalışma alanınız için merkezi durum ekranı.",
+      "hardwareCardTitle": "Donanım Profili",
+      "hardwareCardEmpty": "Henüz donanım taraması yapılmadı. Gerçek CPU, GPU, RAM/VRAM ve disk ölçümü Aşama 1 ile eklenecektir.",
+      "modelsCardTitle": "Kurulu Modeller",
+      "modelsCardEmpty": "Kurulu yerel model bulunmuyor. Hugging Face keşfi ve indirme yöneticisi sonraki aşamalarda etkinleştirilecektir.",
+      "downloadsCardTitle": "İndirme Kuyruğu",
+      "downloadsCardEmpty": "Etkin veya bekleyen indirme yok.",
+      "nextStepTitle": "Sıradaki Geliştirme Adımı",
+      "nextStepBody": "Aşama 0 çekirdek iskeleti, tipli IPC sözleşmesi, marka tokenları ve TR/EN arayüz hazır. Sıradaki adım: Aşama 1 — Gerçek Donanım Tarayıcı."
+    },
+    "discover": {
+      "title": "Model Keşfet",
+      "subtitle": "Yalnızca resmî Hugging Face Hub API üzerinden dinamik model keşfi.",
+      "emptyTitle": "Hugging Face Katalog Bağlantısı Bekleniyor",
+      "emptyBody": "Dinamik arama, filtreleme ve uyumluluk değerlendirmesi Aşama 2 ve Aşama 3'te eklenecektir. Sabit/sahte model listesi gösterilmez.",
+      "stageTag": "Aşama 2 — Katalog"
+    },
+    "models": {
+      "title": "Modellerim",
+      "subtitle": "Cihazınızda kurulu GGUF modelleri, sürümler ve depolama yönetimi.",
+      "emptyTitle": "Henüz Kurulu Model Yok",
+      "emptyBody": "Kurulu modelleriniz, revision bilgileri ve yerel GGUF içe aktarma araçları Aşama 4 ile burada listelenecektir.",
+      "stageTag": "Aşama 4 — Model Deposu"
+    },
+    "downloads": {
+      "title": "İndirmeler",
+      "subtitle": "Devam ettirilebilir, SHA-256 doğrulamalı ve atomik model indirmeleri.",
+      "emptyTitle": "Etkin İndirme Yok",
+      "emptyBody": "İndirme kuyruğu, duraklatma/devam ve bütünlük doğrulama işlevleri Aşama 4'te etkinleştirilecektir.",
+      "stageTag": "Aşama 4 — İndirme Yöneticisi"
+    },
+    "playground": {
+      "title": "Playground",
+      "subtitle": "Kurulu modellerinizi yerel ve çevrimdışı olarak test edin.",
+      "emptyTitle": "Çalışan Yerel Model Yok",
+      "emptyBody": "Yerel llama.cpp runtime denetleyicisi ve akışlı (streaming) sohbet doğrulama ekranı Aşama 5'te eklenecektir.",
+      "stageTag": "Aşama 5 — Yerel Çalıştırma"
+    },
+    "hardware": {
+      "title": "Donanım",
+      "subtitle": "CPU, GPU, RAM, VRAM/birleşik bellek ve model diski kapasitesi.",
+      "emptyTitle": "Donanım Tarayıcı Henüz Etkin Değil",
+      "emptyBody": "NidusByte sahte donanım verisi üretmez. Platforma özgü gerçek donanım taraması ve hızlandırıcı yoklaması Aşama 1'de eklenecektir.",
+      "stageTag": "Aşama 1 — Donanım Tarama"
+    },
+    "benchmark": {
+      "title": "Benchmark",
+      "subtitle": "Tekrarlanabilir TTFT, prompt ve üretim hızı ölçümleri.",
+      "emptyTitle": "v1.0 İçin Planlandı",
+      "emptyBody": "Soğuk/sıcak ayrımı ve kaynak ölçümleri içeren yerel benchmark modülü Aşama 7'de eklenecektir.",
+      "stageTag": "Aşama 7 — v1.0"
+    },
+    "apiServer": {
+      "title": "Yerel API Sunucusu",
+      "subtitle": "İsteğe bağlı, yalnızca 127.0.0.1 loopback üzerinde çalışan korumalı geçit.",
+      "emptyTitle": "Varsayılan Olarak Kapalı (v1.0)",
+      "emptyBody": "Dış uygulamalara yerel API sunumu varsayılan olarak kapalıdır ve Aşama 7'de API anahtarı ile isteğe bağlı olarak eklenecektir.",
+      "stageTag": "Aşama 7 — v1.0"
+    },
+    "settings": {
+      "title": "Ayarlar",
+      "subtitle": "Dil, tema, çevrimdışı mod ve uygulama tercihleri.",
+      "appearanceTitle": "Görünüm ve Dil",
+      "languageLabel": "Arayüz Dili",
+      "languageHint": "Tüm arayüz metinleri anında seçilen dile geçer.",
+      "themeLabel": "Renk Teması",
+      "themeHint": "Koyu tema (Carbon Black) veya erişilebilir açık tema (Soft Ivory).",
+      "privacyTitle": "Gizlilik ve Ağ",
+      "offlineLabel": "Çevrimdışı Mod",
+      "offlineHint": "Etkinleştirildiğinde tüm katalog ve indirme ağ istekleri engellenir.",
+      "offlineEnabled": "Etkin",
+      "offlineDisabled": "Kapalı",
+      "appInfoTitle": "Uygulama Bilgisi",
+      "versionLabel": "Sürüm",
+      "stageLabel": "Aşama",
+      "platformLabel": "Platform",
+      "licenseLabel": "Lisans"
+    }
+  },
+  "errors": {
+    "ipcTitle": "İşlem Tamamlanamadı",
+    "unknown": "Beklenmeyen bir hata oluştu."
+  }
+}

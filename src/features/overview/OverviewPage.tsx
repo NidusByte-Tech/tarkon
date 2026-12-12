@@ -1,0 +1,115 @@
+import { ArrowRight, Box, Cpu, Download, ShieldCheck } from "lucide-react";
+import { useTranslation } from "react-i18next";
+
+import type { NavRouteId } from "@/app/navigation";
+
+interface OverviewPageProps {
+  installedCount: number;
+  onNavigate: (route: NavRouteId) => void;
+}
+
+export function OverviewPage({
+  installedCount,
+  onNavigate,
+}: OverviewPageProps) {
+  const { t } = useTranslation();
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <article className="flex flex-col justify-between rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+          <div>
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
+                {t("pages.overview.hardwareCardTitle")}
+              </span>
+              <Cpu
+                className="h-4 w-4 text-[var(--accent-primary)]"
+                aria-hidden="true"
+              />
+            </div>
+            <p className="mt-3 text-sm text-[var(--text-secondary)]">
+              {t("pages.overview.hardwareCardEmpty")}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate("hardware")}
+            className="mt-4 inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent-primary)] transition-colors hover:underline"
+          >
+            <span>{t("actions.openHardware")}</span>
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </article>
+
+        <article className="flex flex-col justify-between rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+          <div>
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
+                {t("pages.overview.modelsCardTitle")}
+              </span>
+              <Box
+                className="h-4 w-4 text-[var(--accent-secondary)]"
+                aria-hidden="true"
+              />
+            </div>
+            <p className="mt-2 font-mono text-2xl font-semibold text-[var(--text-primary)]">
+              {installedCount}
+            </p>
+            <p className="mt-1 text-sm text-[var(--text-secondary)]">
+              {t("pages.overview.modelsCardEmpty")}
+            </p>
+          </div>
+        </article>
+
+        <article className="flex flex-col justify-between rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+          <div>
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
+                {t("pages.overview.downloadsCardTitle")}
+              </span>
+              <Download
+                className="h-4 w-4 text-[var(--text-muted)]"
+                aria-hidden="true"
+              />
+            </div>
+            <p className="mt-2 font-mono text-2xl font-semibold text-[var(--text-primary)]">
+              0
+            </p>
+            <p className="mt-1 text-sm text-[var(--text-secondary)]">
+              {t("pages.overview.downloadsCardEmpty")}
+            </p>
+          </div>
+        </article>
+      </div>
+
+      <section className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6">
+        <div className="flex items-start gap-3">
+          <div
+            className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-md)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
+            aria-hidden="true"
+          >
+            <ShieldCheck className="h-5 w-5" />
+          </div>
+          <div className="space-y-1.5">
+            <h2 className="font-display text-base font-semibold text-[var(--text-primary)]">
+              {t("pages.overview.nextStepTitle")}
+            </h2>
+            <p className="text-sm text-[var(--text-secondary)]">
+              {t("pages.overview.nextStepBody")}
+            </p>
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={() => onNavigate("settings")}
+                className="inline-flex items-center gap-2 rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-primary-fg)] transition-colors hover:bg-[var(--accent-primary-hover)]"
+              >
+                {t("actions.openSettings")}
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}

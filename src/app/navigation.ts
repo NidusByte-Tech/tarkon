@@ -1,0 +1,90 @@
+import type { LucideIcon } from "lucide-react";
+import {
+  Activity,
+  Box,
+  Compass,
+  Cpu,
+  Download,
+  LayoutDashboard,
+  Server,
+  Settings,
+  Terminal,
+} from "lucide-react";
+
+export type NavRouteId =
+  | "overview"
+  | "discover"
+  | "models"
+  | "downloads"
+  | "playground"
+  | "hardware"
+  | "benchmark"
+  | "apiServer"
+  | "settings";
+
+export interface NavItem {
+  id: NavRouteId;
+  labelKey: string;
+  section: "core" | "system";
+  icon: LucideIcon;
+  planned?: boolean;
+}
+
+export const NAV_ITEMS: readonly NavItem[] = [
+  {
+    id: "overview",
+    labelKey: "nav.overview",
+    section: "core",
+    icon: LayoutDashboard,
+  },
+  {
+    id: "discover",
+    labelKey: "nav.discover",
+    section: "core",
+    icon: Compass,
+  },
+  {
+    id: "models",
+    labelKey: "nav.models",
+    section: "core",
+    icon: Box,
+  },
+  {
+    id: "downloads",
+    labelKey: "nav.downloads",
+    section: "core",
+    icon: Download,
+  },
+  {
+    id: "playground",
+    labelKey: "nav.playground",
+    section: "core",
+    icon: Terminal,
+  },
+  {
+    id: "hardware",
+    labelKey: "nav.hardware",
+    section: "system",
+    icon: Cpu,
+  },
+  {
+    id: "benchmark",
+    labelKey: "nav.benchmark",
+    section: "system",
+    icon: Activity,
+    planned: true,
+  },
+  {
+    id: "apiServer",
+    labelKey: "nav.apiServer",
+    section: "system",
+    icon: Server,
+    planned: true,
+  },
+  {
+    id: "settings",
+    labelKey: "nav.settings",
+    section: "system",
+    icon: Settings,
+  },
+] as const;
