@@ -33,6 +33,7 @@ export interface SettingsPatch {
   language?: Language;
   theme?: ThemeMode;
   offlineMode?: boolean;
+  modelsDir?: string;
 }
 
 export interface AppInfo {

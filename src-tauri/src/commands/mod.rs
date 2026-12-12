@@ -32,7 +32,7 @@ pub fn app_info() -> Result<AppInfo, AppError> {
     Ok(AppInfo {
         name: "NidusByte".to_string(),
         version: env!("CARGO_PKG_VERSION").to_string(),
-        stage: "stage-5-execute".to_string(),
+        stage: "stage-6-mvp".to_string(),
         platform: std::env::consts::OS.to_string(),
         arch: std::env::consts::ARCH.to_string(),
     })
@@ -48,18 +48,32 @@ pub fn settings_get(state: State<'_, AppState>) -> Result<Settings, AppError> {
     Ok(guard.clone())
 }
 
-/// Applies a typed settings patch and returns the updated settings.
+/// Applies a typed settings patch, persists atomically to `settings.json`, and returns updated settings.
 #[tauri::command]
 pub fn settings_update(
     state: State<'_, AppState>,
     patch: SettingsPatch,
 ) -> Result<Settings, AppError> {
-    let mut guard = state
-        .settings
-        .lock()
-        .map_err(|_| AppError::state_lock_failed())?;
-    guard.apply_patch(patch);
-    Ok(guard.clone())
+    if let Some(ref custom_dir) = patch.models_dir {
+        let trimmed = custom_dir.trim();
+        if !trimmed.is_empty() && trimmed.contains("..") {
+            return Err(AppError::invalid_input(
+                "Custom models directory path cannot contain parent traversal segments.",
+            ));
+        }
+    }
+
+    let updated = {
+        let mut guard = state
+            .settings
+            .lock()
+            .map_err(|_| AppError::state_lock_failed())?;
+        guard.apply_patch(patch);
+        guard.clone()
+    };
+
+    state.storage.save_settings_atomic(&updated)?;
+    Ok(updated)
 }
 
 /// Scans local hardware (CPU, GPU, RAM/VRAM, target disk) and emits `hardware.updated`.
@@ -186,6 +200,13 @@ fn get_or_scan_hardware(state: &State<'_, AppState>) -> Result<HardwareSnapshot,
         *cached = Some(snapshot.clone());
     }
     Ok(snapshot)
+}
+
+/// Clears all cached Hugging Face catalog search and detail entries.
+#[tauri::command]
+pub fn catalog_clear_cache(state: State<'_, AppState>) -> Result<bool, AppError> {
+    state.catalog.clear_all_cache();
+    Ok(true)
 }
 
 /// Evaluates all executable artifact groups in a repository against local hardware.
@@ -388,13 +409,19 @@ pub fn models_import_local(
     import_local_gguf(&models_dir, &source_path)
 }
 
-/// Deletes an installed model record (requires explicit `confirm: true`).
+/// Deletes an installed model record (requires explicit `confirm: true` and model must not be running).
 #[tauri::command]
 pub fn models_delete(
     state: State<'_, AppState>,
     model_id: String,
     confirm: bool,
 ) -> Result<bool, AppError> {
+    if state.runtime.status().active_model_id.as_deref() == Some(model_id.as_str()) {
+        return Err(AppError::invalid_input(
+            "Stop the currently running model in Playground before deleting it.",
+        ));
+    }
+
     let models_dir = {
         let settings = state
             .settings
@@ -560,11 +587,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn app_info_returns_package_version_and_stage_5() {
+    fn app_info_returns_package_version_and_stage_6() {
         let info = app_info().expect("app_info should succeed");
         assert_eq!(info.name, "NidusByte");
         assert_eq!(info.version, env!("CARGO_PKG_VERSION"));
-        assert_eq!(info.stage, "stage-5-execute");
+        assert_eq!(info.stage, "stage-6-mvp");
     }
 
     #[test]

@@ -28,10 +28,11 @@ pub struct AppState {
 impl Default for AppState {
     fn default() -> Self {
         let storage = AppStoragePaths::platform_default();
+        let initial_settings = storage.load_settings();
         let downloads = Arc::new(DownloadManager::default_hub(storage.clone()));
         let runtime = Arc::new(RuntimeSupervisor::new(storage.root.join("runtimes")));
         Self {
-            settings: Mutex::new(Settings::default()),
+            settings: Mutex::new(initial_settings),
             last_hardware_snapshot: Mutex::new(None),
             hardware_event_seq: AtomicU64::new(0),
             catalog: CatalogService::default_hub(),
@@ -52,6 +53,7 @@ pub fn run() {
             commands::hardware_scan,
             commands::catalog_search,
             commands::catalog_details,
+            commands::catalog_clear_cache,
             commands::compatibility_evaluate,
             commands::installation_plan,
             commands::installation_start,

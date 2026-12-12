@@ -2,7 +2,7 @@
   "brand": {
     "name": "NidusByte",
     "motto": "Native by Nature. Intelligent by Design.",
-    "stageBadge": "Stage 5 — Execute"
+    "stageBadge": "MVP (Stages 0–6)"
   },
   "common": {
     "unknown": "Unknown"
@@ -32,6 +32,11 @@
   "actions": {
     "openSettings": "Open Settings",
     "openHardware": "Inspect Hardware",
+    "openModels": "Open My Models",
+    "openDownloads": "View Downloads",
+    "openPlayground": "Open Playground",
+    "skipToContent": "Skip to main content",
+    "dismiss": "Dismiss",
     "retry": "Retry",
     "switchLanguage": "Language",
     "switchTheme": "Theme"
@@ -52,11 +57,13 @@
       "hardwareCardTitle": "Hardware Profile",
       "hardwareCardEmpty": "No hardware scan has been run yet. Open the Hardware screen to measure real CPU, GPU, RAM/VRAM, and disk capacity.",
       "modelsCardTitle": "Installed Models",
-      "modelsCardEmpty": "No local models installed. Hugging Face discovery and the download manager will be enabled in upcoming stages.",
+      "modelsCardEmpty": "No local models installed. Download from Discover or import a local GGUF.",
+      "runningModelNotice": "Active running model: {{model}}",
       "downloadsCardTitle": "Download Queue",
       "downloadsCardEmpty": "No active or queued downloads.",
-      "nextStepTitle": "Next Development Milestone",
-      "nextStepBody": "Stage 5 local llama.cpp supervisor, auto configuration, and streaming Playground are active. Next milestone: Stage 6 — MVP Polish & Final QA."
+      "downloadsActiveNotice": "{{count}} active download(s) in progress.",
+      "nextStepTitle": "MVP Core Ready (Stages 0–6)",
+      "nextStepBody": "Hardware Scanner, Hugging Face Catalog, Compatibility Engine, Resumable Downloads, Local Model Store, and llama.cpp Playground are complete. Next v1.0 milestone: Stage 7 — Benchmark & Local API."
     },
     "discover": {
       "title": "Discover Models",
@@ -269,6 +276,14 @@
       "hfTokenRemove": "Remove",
       "hfTokenConfigured": "Configured",
       "hfTokenNotConfigured": "Not configured",
+      "storageTitle": "Model Storage & Cache",
+      "modelsDirHint": "Choose a custom directory for downloaded models (leave blank to use the standard platform app-data directory).",
+      "modelsDirPlaceholder": "Default platform app-data directory",
+      "resetDefault": "Reset Default",
+      "cacheLabel": "Catalog Cache",
+      "cacheHint": "Clears cached Hugging Face search and model detail responses.",
+      "clearCache": "Clear Cache",
+      "cacheCleared": "Cleared",
       "appInfoTitle": "Application Info",
       "versionLabel": "Version",
       "stageLabel": "Stage",

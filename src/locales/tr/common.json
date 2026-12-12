@@ -2,7 +2,7 @@
   "brand": {
     "name": "NidusByte",
     "motto": "Native by Nature. Intelligent by Design.",
-    "stageBadge": "Aşama 5 — Çalıştırma"
+    "stageBadge": "MVP (Aşama 0–6)"
   },
   "common": {
     "unknown": "Bilinmiyor"
@@ -32,6 +32,11 @@
   "actions": {
     "openSettings": "Ayarları Aç",
     "openHardware": "Donanımı İncele",
+    "openModels": "Modellerime Git",
+    "openDownloads": "İndirmeleri Gör",
+    "openPlayground": "Playground'u Aç",
+    "skipToContent": "Ana içeriğe atla",
+    "dismiss": "Kapat",
     "retry": "Tekrar Dene",
     "switchLanguage": "Dil",
     "switchTheme": "Tema"
@@ -52,11 +57,13 @@
       "hardwareCardTitle": "Donanım Profili",
       "hardwareCardEmpty": "Henüz donanım taraması yapılmadı. Gerçek CPU, GPU, RAM/VRAM ve disk ölçümü için Donanım ekranını açın.",
       "modelsCardTitle": "Kurulu Modeller",
-      "modelsCardEmpty": "Kurulu yerel model bulunmuyor. Hugging Face keşfi ve indirme yöneticisi sonraki aşamalarda etkinleştirilecektir.",
+      "modelsCardEmpty": "Kurulu yerel model bulunmuyor. Keşfet ekranından indirin veya yerel GGUF içe aktarın.",
+      "runningModelNotice": "Aktif çalışan model: {{model}}",
       "downloadsCardTitle": "İndirme Kuyruğu",
       "downloadsCardEmpty": "Etkin veya bekleyen indirme yok.",
-      "nextStepTitle": "Sıradaki Geliştirme Adımı",
-      "nextStepBody": "Aşama 5 ile yerel llama.cpp süreç yöneticisi, otomatik yapılandırma ve akışlı Playground sohbet ekranı eklendi. Sıradaki adım: Aşama 6 — MVP Cilalama ve Son Doğrulamalar."
+      "downloadsActiveNotice": "{{count}} etkin indirme sürüyor.",
+      "nextStepTitle": "MVP Çekirdeği Hazır (Aşama 0–6)",
+      "nextStepBody": "Donanım tarama, Hugging Face katalog keşfi, uyumluluk değerlendirme, devam ettirilebilir indirme, yerel model deposu ve llama.cpp Playground tamamlandı. Sıradaki v1.0 adımı: Aşama 7 — Benchmark & Yerel API."
     },
     "discover": {
       "title": "Model Keşfet",
@@ -269,6 +276,14 @@
       "hfTokenRemove": "Kaldır",
       "hfTokenConfigured": "Yapılandırıldı",
       "hfTokenNotConfigured": "Yapılandırılmadı",
+      "storageTitle": "Model Depolama ve Önbellek",
+      "modelsDirHint": "İndirilen modellerin kaydedileceği özel dizini belirleyin (boş bırakılırsa standart uygulama verisi dizini kullanılır).",
+      "modelsDirPlaceholder": "Varsayılan sistem uygulama dizini",
+      "resetDefault": "Varsayılana Sıfırla",
+      "cacheLabel": "Katalog Önbelleği",
+      "cacheHint": "Yerel Hugging Face arama ve model detay önbelleğini temizler.",
+      "clearCache": "Önbelleği Temizle",
+      "cacheCleared": "Temizlendi",
       "appInfoTitle": "Uygulama Bilgisi",
       "versionLabel": "Sürüm",
       "stageLabel": "Aşama",

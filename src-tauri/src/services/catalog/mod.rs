@@ -54,6 +54,16 @@ impl CatalogService {
         }
     }
 
+    /// Clears all local catalog search and details caches on user request.
+    pub fn clear_all_cache(&self) {
+        if let Ok(mut guard) = self.search_cache.lock() {
+            guard.clear();
+        }
+        if let Ok(mut guard) = self.details_cache.lock() {
+            guard.clear();
+        }
+    }
+
     pub async fn search(
         &self,
         request: &CatalogSearchRequest,

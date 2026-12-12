@@ -3,16 +3,20 @@ import { useTranslation } from "react-i18next";
 
 import type { NavRouteId } from "@/app/navigation";
 import { formatBytes } from "@/lib/format/bytes";
-import type { HardwareSnapshot } from "@/lib/ipc/types";
+import type { HardwareSnapshot, RuntimeStatusSnapshot } from "@/lib/ipc/types";
 
 interface OverviewPageProps {
   installedCount: number;
+  activeDownloadsCount: number;
+  runtimeStatus: RuntimeStatusSnapshot;
   hardwareSnapshot: HardwareSnapshot | null;
   onNavigate: (route: NavRouteId) => void;
 }
 
 export function OverviewPage({
   installedCount,
+  activeDownloadsCount,
+  runtimeStatus,
   hardwareSnapshot,
   onNavigate,
 }: OverviewPageProps) {
@@ -91,9 +95,29 @@ export function OverviewPage({
               {installedCount}
             </p>
             <p className="mt-1 text-sm text-[var(--text-secondary)]">
-              {t("pages.overview.modelsCardEmpty")}
+              {runtimeStatus.state === "running" && runtimeStatus.activeModelId
+                ? t("pages.overview.runningModelNotice", {
+                    model: runtimeStatus.activeModelId,
+                  })
+                : t("pages.overview.modelsCardEmpty")}
             </p>
           </div>
+          <button
+            type="button"
+            onClick={() =>
+              onNavigate(
+                runtimeStatus.state === "running" ? "playground" : "models",
+              )
+            }
+            className="mt-4 inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent-primary)] transition-colors hover:underline"
+          >
+            <span>
+              {runtimeStatus.state === "running"
+                ? t("actions.openPlayground")
+                : t("actions.openModels")}
+            </span>
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
         </article>
 
         <article className="flex flex-col justify-between rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
@@ -108,12 +132,24 @@ export function OverviewPage({
               />
             </div>
             <p className="mt-2 font-mono text-2xl font-semibold text-[var(--text-primary)]">
-              0
+              {activeDownloadsCount}
             </p>
             <p className="mt-1 text-sm text-[var(--text-secondary)]">
-              {t("pages.overview.downloadsCardEmpty")}
+              {activeDownloadsCount > 0
+                ? t("pages.overview.downloadsActiveNotice", {
+                    count: activeDownloadsCount,
+                  })
+                : t("pages.overview.downloadsCardEmpty")}
             </p>
           </div>
+          <button
+            type="button"
+            onClick={() => onNavigate("downloads")}
+            className="mt-4 inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent-primary)] transition-colors hover:underline"
+          >
+            <span>{t("actions.openDownloads")}</span>
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
         </article>
       </div>
 

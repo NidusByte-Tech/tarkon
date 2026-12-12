@@ -409,6 +409,24 @@ export function App() {
     }
   }, [activeRequestId]);
 
+  const handleClearCatalogCache = useCallback(async () => {
+    setIpcError(null);
+    try {
+      await ipcClient.catalogClearCache();
+    } catch (err) {
+      setIpcError(normalizeIpcError(err));
+    }
+  }, []);
+
+  const activeDownloadsCount = downloadJobs.filter(
+    (j) =>
+      j.state === "queued" ||
+      j.state === "resolving" ||
+      j.state === "downloading" ||
+      j.state === "verifying" ||
+      j.state === "installing",
+  ).length;
+
   const resolvedTheme = resolveTheme(settings.theme);
   const coreItems = NAV_ITEMS.filter((item) => item.section === "core");
   const systemItems = NAV_ITEMS.filter((item) => item.section === "system");
@@ -419,6 +437,8 @@ export function App() {
         return (
           <OverviewPage
             installedCount={installedModels.length}
+            activeDownloadsCount={activeDownloadsCount}
+            runtimeStatus={runtimeStatus}
             hardwareSnapshot={hardwareSnapshot}
             onNavigate={setActiveRoute}
           />
@@ -501,6 +521,7 @@ export function App() {
             onUpdateSettings={handleUpdateSettings}
             onSaveHfToken={handleSaveHfToken}
             onRemoveHfToken={handleRemoveHfToken}
+            onClearCatalogCache={handleClearCatalogCache}
           />
         );
     }
@@ -508,6 +529,12 @@ export function App() {
 
   return (
     <div className="flex h-full w-full overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-[var(--accent-primary)] focus:px-3 focus:py-1.5 focus:text-xs focus:font-semibold focus:text-[var(--accent-primary-fg)]"
+      >
+        {t("actions.skipToContent")}
+      </a>
       {/* Sidebar */}
       <aside className="flex w-64 shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)]">
         <div className="border-b border-[var(--border-subtle)] px-5 py-4">
@@ -671,7 +698,7 @@ export function App() {
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto px-6 py-6">
+        <main id="main-content" className="flex-1 overflow-y-auto px-6 py-6">
           <div className="mx-auto max-w-5xl space-y-6">
             <div>
               <h1 className="font-display text-2xl font-bold text-[var(--text-primary)]">
@@ -685,12 +712,21 @@ export function App() {
             {ipcError ? (
               <div
                 role="alert"
-                className="rounded-[var(--radius-md)] border border-[var(--status-error-fg)] bg-[var(--status-error-bg)] px-4 py-3 text-sm text-[var(--status-error-fg)]"
+                className="flex items-start justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--status-error-fg)] bg-[var(--status-error-bg)] px-4 py-3 text-sm text-[var(--status-error-fg)]"
               >
-                <p className="font-semibold">{t("errors.ipcTitle")}</p>
-                <p className="mt-0.5 font-mono text-xs">
-                  [{ipcError.code}] {ipcError.message}
-                </p>
+                <div>
+                  <p className="font-semibold">{t("errors.ipcTitle")}</p>
+                  <p className="mt-0.5 font-mono text-xs">
+                    [{ipcError.code}] {ipcError.message}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIpcError(null)}
+                  className="shrink-0 rounded border border-current px-2 py-0.5 text-xs"
+                >
+                  {t("actions.dismiss")}
+                </button>
               </div>
             ) : null}
 

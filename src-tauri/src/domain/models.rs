@@ -45,6 +45,8 @@ pub struct SettingsPatch {
     pub language: Option<Language>,
     pub theme: Option<ThemeMode>,
     pub offline_mode: Option<bool>,
+    /// `Some("")` clears custom directory back to default; `Some("/path")` sets custom directory.
+    pub models_dir: Option<String>,
 }
 
 impl Settings {
@@ -57,6 +59,14 @@ impl Settings {
         }
         if let Some(offline_mode) = patch.offline_mode {
             self.offline_mode = offline_mode;
+        }
+        if let Some(models_dir) = patch.models_dir {
+            let trimmed = models_dir.trim();
+            self.models_dir = if trimmed.is_empty() {
+                None
+            } else {
+                Some(trimmed.to_string())
+            };
         }
     }
 }
@@ -96,11 +106,13 @@ mod tests {
             language: Some(Language::Tr),
             theme: None,
             offline_mode: Some(true),
+            models_dir: Some("D:\\Models".to_string()),
         });
 
         assert_eq!(settings.language, Language::Tr);
         assert_eq!(settings.theme, ThemeMode::Dark);
         assert!(settings.offline_mode);
+        assert_eq!(settings.models_dir.as_deref(), Some("D:\\Models"));
         assert_eq!(settings.schema_version, SETTINGS_SCHEMA_VERSION);
     }
 }

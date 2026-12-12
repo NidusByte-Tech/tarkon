@@ -83,7 +83,7 @@ export const ipcClient = {
       return {
         name: "NidusByte",
         version: "0.1.0",
-        stage: "stage-5-execute",
+        stage: "stage-6-mvp",
         platform: "browser-preview",
         arch: "unknown",
       };
@@ -106,6 +106,9 @@ export const ipcClient = {
         ...(patch.theme !== undefined ? { theme: patch.theme } : {}),
         ...(patch.offlineMode !== undefined
           ? { offlineMode: patch.offlineMode }
+          : {}),
+        ...(patch.modelsDir !== undefined
+          ? { modelsDir: patch.modelsDir.trim() || null }
           : {}),
       };
       return { ...previewSettings };
@@ -142,6 +145,13 @@ export const ipcClient = {
       revision,
       forceRefresh,
     });
+  },
+
+  async catalogClearCache(): Promise<boolean> {
+    if (!isTauriRuntime()) {
+      return true;
+    }
+    return invokeTyped<boolean>("catalog_clear_cache");
   },
 
   async compatibilityEvaluate(

@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-0D9488?style=flat-square" alt="License: Apache-2.0" /></a>
-  <img src="https://img.shields.io/badge/Stage-5%20Runtime%20%26%20Playground-626D43?style=flat-square" alt="Stage 5 Runtime & Playground" />
+  <img src="https://img.shields.io/badge/Stage-MVP%20(Stages%200--6)-0D9488?style=flat-square" alt="MVP Stages 0-6 Complete" />
   <img src="https://img.shields.io/badge/Platforms-Windows%20x64%20%7C%20Linux%20x64%20%7C%20macOS%20Apple%20Silicon-1C242E?style=flat-square" alt="Target Platforms" />
   <img src="https://img.shields.io/badge/Models-Hugging%20Face%20Hub-30D5C8?style=flat-square&logoColor=0D1117" alt="Hugging Face Hub" />
 </p>
@@ -28,7 +28,7 @@
 - **Nidus** *(Latin)*: *Nest* — **Byte**: *Unit of digital information*. Together, they symbolize intelligence finding a home directly on the user's device.
 - The **Anatolian Wild Sheep** emblem represents adaptability, resilience, and a grounded connection to one's native environment.
 
-> **Project Status:** Under active staged development (**Stages 0–5**: Foundation, Hardware Scanner, Hugging Face Catalog, Compatibility Engine, Download & Model Store, and Local Runtime & Playground complete). All remaining modules below are being delivered incrementally according to [`docs/PROJECT_SPEC.md`](docs/PROJECT_SPEC.md).
+> **Project Status:** **MVP Core Complete (Stages 0–6)** — Foundation, Hardware Scanner, Hugging Face Catalog, Compatibility Engine, Download & Model Store, Local Runtime & Playground, and Settings Persistence are implemented and tested. Upcoming **v1.0** milestones: Stages 7–9 (Benchmark, Local API, Offline Bundles, OS Packaging & QA).
 
 ---
 

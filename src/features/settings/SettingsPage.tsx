@@ -17,6 +17,7 @@ interface SettingsPageProps {
   onUpdateSettings: (patch: SettingsPatch) => Promise<void>;
   onSaveHfToken: (token: string) => Promise<void>;
   onRemoveHfToken: () => Promise<void>;
+  onClearCatalogCache: () => Promise<void>;
 }
 
 const LANGUAGES: readonly Language[] = ["tr", "en"];
@@ -29,10 +30,15 @@ export function SettingsPage({
   onUpdateSettings,
   onSaveHfToken,
   onRemoveHfToken,
+  onClearCatalogCache,
 }: SettingsPageProps) {
   const { t } = useTranslation();
   const [tokenInput, setTokenInput] = useState("");
   const [isSavingToken, setIsSavingToken] = useState(false);
+  const [modelsDirInput, setModelsDirInput] = useState(
+    settings.modelsDir ?? "",
+  );
+  const [cacheCleared, setCacheCleared] = useState(false);
 
   async function handleTokenSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -215,6 +221,72 @@ export function SettingsPage({
             </button>
           ) : null}
         </form>
+      </section>
+
+      <section className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6">
+        <h2 className="font-display text-base font-semibold text-[var(--text-primary)]">
+          {t("pages.settings.storageTitle")}
+        </h2>
+        <p className="mt-1 text-xs text-[var(--text-muted)]">
+          {t("pages.settings.modelsDirHint")}
+        </p>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void onUpdateSettings({ modelsDir: modelsDirInput.trim() });
+          }}
+          className="mt-3 flex flex-col gap-2 sm:flex-row"
+        >
+          <input
+            type="text"
+            value={modelsDirInput}
+            onChange={(e) => setModelsDirInput(e.target.value)}
+            placeholder={t("pages.settings.modelsDirPlaceholder")}
+            aria-label={t("pages.settings.storageTitle")}
+            className="flex-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
+          />
+          <button
+            type="submit"
+            className="rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-primary-fg)] hover:bg-[var(--accent-primary-hover)]"
+          >
+            {t("pages.settings.hfTokenSave")}
+          </button>
+          {settings.modelsDir ? (
+            <button
+              type="button"
+              onClick={() => {
+                setModelsDirInput("");
+                void onUpdateSettings({ modelsDir: "" });
+              }}
+              className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] px-3 py-2 text-xs text-[var(--text-secondary)] hover:border-[var(--border-strong)]"
+            >
+              {t("pages.settings.resetDefault")}
+            </button>
+          ) : null}
+        </form>
+
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-4">
+          <div>
+            <p className="text-sm font-medium text-[var(--text-primary)]">
+              {t("pages.settings.cacheLabel")}
+            </p>
+            <p className="text-xs text-[var(--text-muted)]">
+              {t("pages.settings.cacheHint")}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              void onClearCatalogCache().then(() => setCacheCleared(true));
+            }}
+            className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)]"
+          >
+            {cacheCleared
+              ? t("pages.settings.cacheCleared")
+              : t("pages.settings.clearCache")}
+          </button>
+        </div>
       </section>
 
       <section className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6">
