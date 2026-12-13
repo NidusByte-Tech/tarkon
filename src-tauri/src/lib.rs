@@ -9,6 +9,7 @@ use std::sync::atomic::AtomicU64;
 use std::sync::{Arc, Mutex};
 
 use domain::{HardwareSnapshot, Settings};
+use services::api_server::LocalApiGateway;
 use services::catalog::CatalogService;
 use services::downloads::DownloadManager;
 use services::runtime::RuntimeSupervisor;
@@ -23,6 +24,7 @@ pub struct AppState {
     pub storage: AppStoragePaths,
     pub downloads: Arc<DownloadManager>,
     pub runtime: Arc<RuntimeSupervisor>,
+    pub api_gateway: LocalApiGateway,
 }
 
 impl Default for AppState {
@@ -39,6 +41,7 @@ impl Default for AppState {
             storage,
             downloads,
             runtime,
+            api_gateway: LocalApiGateway::new(),
         }
     }
 }
@@ -72,6 +75,12 @@ pub fn run() {
             commands::runtime_stop,
             commands::inference_generate,
             commands::inference_cancel,
+            commands::benchmark_run,
+            commands::benchmark_list,
+            commands::api_server_status,
+            commands::api_server_start,
+            commands::api_server_stop,
+            commands::api_server_rotate_key,
         ])
         .run(tauri::generate_context!())
         .expect("error while running NidusByte application");

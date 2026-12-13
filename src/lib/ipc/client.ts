@@ -1,8 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
 
 import type {
+  ApiServerStartConfig,
+  ApiServerStatus,
   AppError,
   AppInfo,
+  BenchmarkResult,
   CatalogArtifactFile,
   CatalogModelDetails,
   CatalogSearchRequest,
@@ -83,7 +86,7 @@ export const ipcClient = {
       return {
         name: "NidusByte",
         version: "0.1.0",
-        stage: "stage-6-mvp",
+        stage: "stage-7-benchmark-api",
         platform: "browser-preview",
         arch: "unknown",
       };
@@ -336,5 +339,71 @@ export const ipcClient = {
       return false;
     }
     return invokeTyped<boolean>("inference_cancel", { requestId });
+  },
+
+  async benchmarkRun(
+    warmupRuns = 1,
+    measuredRuns = 3,
+    maxTokens = 64,
+  ): Promise<BenchmarkResult> {
+    if (!isTauriRuntime()) {
+      throw desktopRuntimeRequiredError("Local benchmarking");
+    }
+    return invokeTyped<BenchmarkResult>("benchmark_run", {
+      warmupRuns,
+      measuredRuns,
+      maxTokens,
+    });
+  },
+
+  async benchmarkList(): Promise<BenchmarkResult[]> {
+    if (!isTauriRuntime()) {
+      return [];
+    }
+    return invokeTyped<BenchmarkResult[]>("benchmark_list");
+  },
+
+  async apiServerStatus(): Promise<ApiServerStatus> {
+    if (!isTauriRuntime()) {
+      return {
+        running: false,
+        host: "127.0.0.1",
+        port: 11435,
+        apiKey: "nb-preview-only",
+        allowedOrigins: [],
+        rateLimitPerMin: 60,
+      };
+    }
+    return invokeTyped<ApiServerStatus>("api_server_status");
+  },
+
+  async apiServerStart(
+    config?: ApiServerStartConfig,
+  ): Promise<ApiServerStatus> {
+    if (!isTauriRuntime()) {
+      throw desktopRuntimeRequiredError("Loopback Local API server");
+    }
+    return invokeTyped<ApiServerStatus>("api_server_start", { config });
+  },
+
+  async apiServerStop(): Promise<ApiServerStatus> {
+    if (!isTauriRuntime()) {
+      return {
+        running: false,
+        host: "127.0.0.1",
+        port: 11435,
+        apiKey: "nb-preview-only",
+        allowedOrigins: [],
+        rateLimitPerMin: 60,
+      };
+    }
+    return invokeTyped<ApiServerStatus>("api_server_stop");
+  },
+
+  async apiServerRotateKey(): Promise<ApiServerStatus> {
+    if (!isTauriRuntime()) {
+      throw desktopRuntimeRequiredError("API key rotation");
+    }
+    return invokeTyped<ApiServerStatus>("api_server_rotate_key");
   },
 };

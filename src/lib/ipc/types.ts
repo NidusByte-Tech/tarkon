@@ -381,3 +381,44 @@ export interface InferenceDoneEvent {
   cancelled: boolean;
   error: string | null;
 }
+
+export interface BenchmarkRunSample {
+  runIndex: number;
+  isWarmup: boolean;
+  ttftMs: number;
+  totalDurationMs: number;
+  generatedTokens: number;
+  tokensPerSec: number;
+}
+
+export interface BenchmarkResult {
+  id: string;
+  timestamp: string;
+  modelId: string;
+  backend: AccelerationBackend;
+  contextSize: number;
+  gpuLayers: number;
+  hardwareSnapshotId: string | null;
+  warmupRuns: number;
+  measuredRuns: number;
+  maxTokens: number;
+  medianTtftMs: number;
+  medianTokensPerSec: number;
+  tokenCountEstimated: boolean;
+  samples: BenchmarkRunSample[];
+}
+
+export interface ApiServerStatus {
+  running: boolean;
+  host: string;
+  port: number;
+  apiKey: string;
+  allowedOrigins: string[];
+  rateLimitPerMin: number;
+}
+
+export interface ApiServerStartConfig {
+  port?: number;
+  allowedOrigins?: string[];
+  rateLimitPerMin?: number;
+}

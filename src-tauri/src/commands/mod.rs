@@ -7,11 +7,16 @@ use tauri::{AppHandle, Emitter, State};
 use crate::adapters::credentials;
 use crate::domain::runtime::build_auto_config;
 use crate::domain::{
-    AccelerationBackend, AppError, AppInfo, CatalogArtifactFile, CatalogModelDetails,
-    CatalogSearchRequest, CatalogSearchResponse, ChatMessage, CompatibilityReport, DownloadJob,
-    ErrorCode, HardwareSnapshot, HfTokenStatus, InferenceDeltaEvent, InferenceDoneEvent,
-    InferenceOptions, InferenceStartResult, InstallationPlan, InstalledModelManifest,
-    RuntimeProfile, RuntimeStatusSnapshot, Settings, SettingsPatch,
+    AccelerationBackend, AppError, AppInfo, BenchmarkResult, CatalogArtifactFile,
+    CatalogModelDetails, CatalogSearchRequest, CatalogSearchResponse, ChatMessage,
+    CompatibilityReport, DownloadJob, ErrorCode, HardwareSnapshot, HfTokenStatus,
+    InferenceDeltaEvent, InferenceDoneEvent, InferenceOptions, InferenceStartResult,
+    InstallationPlan, InstalledModelManifest, RuntimeProfile, RuntimeStatusSnapshot, Settings,
+    SettingsPatch,
+};
+use crate::services::api_server::{ApiServerStartConfig, ApiServerStatus};
+use crate::services::benchmark::{
+    load_benchmarks, run_local_benchmark, save_benchmark_atomic, BenchmarkRunParams,
 };
 use crate::services::compatibility::{create_installation_plan, evaluate_repo_compatibility};
 use crate::services::downloads::StartDownloadParams;
@@ -32,7 +37,7 @@ pub fn app_info() -> Result<AppInfo, AppError> {
     Ok(AppInfo {
         name: "NidusByte".to_string(),
         version: env!("CARGO_PKG_VERSION").to_string(),
-        stage: "stage-6-mvp".to_string(),
+        stage: "stage-7-benchmark-api".to_string(),
         platform: std::env::consts::OS.to_string(),
         arch: std::env::consts::ARCH.to_string(),
     })
@@ -582,16 +587,96 @@ pub fn inference_cancel(state: State<'_, AppState>, request_id: String) -> Resul
     Ok(state.runtime.cancel_inference(&request_id))
 }
 
+/// Runs a local standardized benchmark (warmup + measured runs) against the active model.
+#[tauri::command]
+pub async fn benchmark_run(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    warmup_runs: Option<u32>,
+    measured_runs: Option<u32>,
+    max_tokens: Option<u32>,
+) -> Result<BenchmarkResult, AppError> {
+    let rt = state.runtime.status();
+    let (Some(port), Some(model_id), Some(config)) = (rt.port, rt.active_model_id, rt.config)
+    else {
+        return Err(AppError::invalid_input(
+            "Start a model in Playground before running a local benchmark.",
+        ));
+    };
+
+    let snapshot_id = state
+        .last_hardware_snapshot
+        .lock()
+        .ok()
+        .and_then(|g| g.as_ref().map(|s| s.id.clone()));
+
+    let params = BenchmarkRunParams {
+        port,
+        model_id,
+        backend: rt.backend,
+        context_size: config.context_size,
+        gpu_layers: config.gpu_layers,
+        hardware_snapshot_id: snapshot_id,
+        warmup_runs: warmup_runs.unwrap_or(1),
+        measured_runs: measured_runs.unwrap_or(3),
+        max_tokens: max_tokens.unwrap_or(64),
+    };
+
+    let result = run_local_benchmark(&params, |progress| {
+        let _ = app.emit("benchmark.progress", &progress);
+    })
+    .await?;
+
+    save_benchmark_atomic(&state.storage.root, &result)?;
+    Ok(result)
+}
+
+/// Lists saved local benchmark results.
+#[tauri::command]
+pub fn benchmark_list(state: State<'_, AppState>) -> Result<Vec<BenchmarkResult>, AppError> {
+    Ok(load_benchmarks(&state.storage.root))
+}
+
+/// Returns the current opt-in Local API gateway status (disabled by default).
+#[tauri::command]
+pub fn api_server_status(state: State<'_, AppState>) -> Result<ApiServerStatus, AppError> {
+    Ok(state.api_gateway.status())
+}
+
+/// Starts the loopback-only (127.0.0.1) Local API gateway with Bearer auth and rate limiting.
+#[tauri::command]
+pub async fn api_server_start(
+    state: State<'_, AppState>,
+    config: Option<ApiServerStartConfig>,
+) -> Result<ApiServerStatus, AppError> {
+    state
+        .api_gateway
+        .start(config.unwrap_or_default(), Arc::clone(&state.runtime))
+        .await
+}
+
+/// Stops the Local API gateway.
+#[tauri::command]
+pub fn api_server_stop(state: State<'_, AppState>) -> Result<ApiServerStatus, AppError> {
+    state.api_gateway.stop()
+}
+
+/// Rotates the Local API Bearer key.
+#[tauri::command]
+pub fn api_server_rotate_key(state: State<'_, AppState>) -> Result<ApiServerStatus, AppError> {
+    state.api_gateway.rotate_key()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn app_info_returns_package_version_and_stage_6() {
+    fn app_info_returns_package_version_and_stage_7() {
         let info = app_info().expect("app_info should succeed");
         assert_eq!(info.name, "NidusByte");
         assert_eq!(info.version, env!("CARGO_PKG_VERSION"));
-        assert_eq!(info.stage, "stage-6-mvp");
+        assert_eq!(info.stage, "stage-7-benchmark-api");
     }
 
     #[test]

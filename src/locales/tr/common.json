@@ -2,7 +2,7 @@
   "brand": {
     "name": "NidusByte",
     "motto": "Native by Nature. Intelligent by Design.",
-    "stageBadge": "MVP (Aşama 0–6)"
+    "stageBadge": "Aşama 7 — Benchmark & API"
   },
   "common": {
     "unknown": "Bilinmiyor"
@@ -245,16 +245,37 @@
     "benchmark": {
       "title": "Benchmark",
       "subtitle": "Tekrarlanabilir TTFT, prompt ve üretim hızı ölçümleri.",
-      "emptyTitle": "v1.0 İçin Planlandı",
-      "emptyBody": "Soğuk/sıcak ayrımı ve kaynak ölçümleri içeren yerel benchmark modülü Aşama 7'de eklenecektir.",
-      "stageTag": "Aşama 7 — v1.0"
+      "emptyTitle": "Henüz Benchmark Sonucu Yok",
+      "emptyBody": "Playground'da bir model başlattıktan sonra yukarıdaki butondan 1 warmup + 3 ölçüm koşusu çalıştırabilirsiniz. Sonuçlar yalnızca cihazınızda saklanır.",
+      "stageTag": "Aşama 7 — Benchmark",
+      "runnerTitle": "Standart Yerel Benchmark (1 Warmup + 3 Ölçüm)",
+      "readyDesc": "Aktif model ({{model}}) üzerinde tekrarlanabilir TTFT ve üretim hızı ölçümü çalıştırmaya hazır.",
+      "needModelDesc": "Benchmark çalıştırmak için önce Playground ekranında bir yerel model başlatın.",
+      "runAction": "Benchmark Başlat",
+      "running": "Ölçülüyor...",
+      "medianTtft": "Medyan TTFT",
+      "medianSpeed": "Medyan Hız",
+      "estimatedNote": "Akış parçalarından tahmin edilen token sayısı",
+      "conditions": "Koşullar",
+      "historyTitle": "Yerel Benchmark Geçmişi"
     },
     "apiServer": {
       "title": "Yerel API Sunucusu",
       "subtitle": "İsteğe bağlı, yalnızca 127.0.0.1 loopback üzerinde çalışan korumalı geçit.",
-      "emptyTitle": "Varsayılan Olarak Kapalı (v1.0)",
-      "emptyBody": "Dış uygulamalara yerel API sunumu varsayılan olarak kapalıdır ve Aşama 7'de API anahtarı ile isteğe bağlı olarak eklenecektir.",
-      "stageTag": "Aşama 7 — v1.0"
+      "gatewayTitle": "Loopback Yerel API Geçidi",
+      "loopbackNotice": "Varsayılan olarak kapalıdır. Etkinleştirildiğinde yalnızca 127.0.0.1 üzerinde dinler (LAN / 0.0.0.0 erişimi yasaktır) ve Bearer anahtarı gerektirir.",
+      "running": "Çalışıyor",
+      "stopped": "Kapalı",
+      "startAction": "Sunucuyu Başlat",
+      "stopAction": "Sunucuyu Durdur",
+      "portLabel": "Port",
+      "rateLimitLabel": "Hız Sınırı (istek/dk)",
+      "corsLabel": "İzinli CORS Origin (virgülle)",
+      "apiKeyTitle": "Yerel Bearer API Anahtarı",
+      "showKey": "Göster",
+      "hideKey": "Gizle",
+      "rotateKey": "Anahtarı Yenile",
+      "exampleTitle": "Örnek İstek (/v1/models ve /v1/chat/completions)"
     },
     "settings": {
       "title": "Ayarlar",

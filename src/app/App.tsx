@@ -1,17 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import {
-  Activity,
-  Globe,
-  Moon,
-  Server,
-  Sun,
-  WifiOff,
-} from "lucide-react";
+import { Globe, Moon, Sun, WifiOff } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { NAV_ITEMS, type NavRouteId } from "@/app/navigation";
-import { EmptyState } from "@/components/EmptyState";
+import { ApiServerPage } from "@/features/api-server/ApiServerPage";
+import { BenchmarkPage } from "@/features/benchmark/BenchmarkPage";
 import { DiscoverPage } from "@/features/discover/DiscoverPage";
 import { DownloadsPage } from "@/features/downloads/DownloadsPage";
 import { HardwarePage } from "@/features/hardware/HardwarePage";
@@ -22,8 +16,11 @@ import { SettingsPage } from "@/features/settings/SettingsPage";
 import { detectDefaultLanguage } from "@/lib/i18n";
 import { ipcClient, isTauriRuntime, normalizeIpcError } from "@/lib/ipc/client";
 import type {
+  ApiServerStartConfig,
+  ApiServerStatus,
   AppError,
   AppInfo,
+  BenchmarkResult,
   ChatMessage,
   DownloadJob,
   HardwareSnapshot,
@@ -76,6 +73,16 @@ export function App() {
   const [isStartingRuntime, setIsStartingRuntime] = useState(false);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [activeRequestId, setActiveRequestId] = useState<string | null>(null);
+  const [benchmarks, setBenchmarks] = useState<BenchmarkResult[]>([]);
+  const [isRunningBenchmark, setIsRunningBenchmark] = useState(false);
+  const [apiServerStatus, setApiServerStatus] = useState<ApiServerStatus>({
+    running: false,
+    host: "127.0.0.1",
+    port: 11435,
+    apiKey: "nb-preview-only",
+    allowedOrigins: [],
+    rateLimitPerMin: 60,
+  });
   const [hardwareSnapshot, setHardwareSnapshot] =
     useState<HardwareSnapshot | null>(null);
   const [isScanningHardware, setIsScanningHardware] = useState<boolean>(false);
@@ -96,15 +103,25 @@ export function App() {
 
     async function bootstrap() {
       try {
-        const [info, loadedSettings, models, jobs, rtStatus, tokenStatus] =
-          await Promise.all([
-            ipcClient.appInfo(),
-            ipcClient.settingsGet(),
-            ipcClient.modelsList(),
-            ipcClient.downloadsList(),
-            ipcClient.runtimeStatus(),
-            ipcClient.hfTokenStatus(),
-          ]);
+        const [
+          info,
+          loadedSettings,
+          models,
+          jobs,
+          rtStatus,
+          savedBenchmarks,
+          apiStatus,
+          tokenStatus,
+        ] = await Promise.all([
+          ipcClient.appInfo(),
+          ipcClient.settingsGet(),
+          ipcClient.modelsList(),
+          ipcClient.downloadsList(),
+          ipcClient.runtimeStatus(),
+          ipcClient.benchmarkList(),
+          ipcClient.apiServerStatus(),
+          ipcClient.hfTokenStatus(),
+        ]);
 
         if (!active) return;
 
@@ -112,6 +129,8 @@ export function App() {
         setInstalledModels(models);
         setDownloadJobs(jobs);
         setRuntimeStatus(rtStatus);
+        setBenchmarks(savedBenchmarks);
+        setApiServerStatus(apiStatus);
         setHfTokenConfigured(tokenStatus.configured);
 
         if (!userModifiedSettingsRef.current) {
@@ -418,6 +437,52 @@ export function App() {
     }
   }, []);
 
+  const handleRunBenchmark = useCallback(async () => {
+    setIsRunningBenchmark(true);
+    setIpcError(null);
+    try {
+      const result = await ipcClient.benchmarkRun(1, 3, 64);
+      setBenchmarks((prev) => [result, ...prev]);
+    } catch (err) {
+      setIpcError(normalizeIpcError(err));
+    } finally {
+      setIsRunningBenchmark(false);
+    }
+  }, []);
+
+  const handleStartApiServer = useCallback(
+    async (config: ApiServerStartConfig) => {
+      setIpcError(null);
+      try {
+        const next = await ipcClient.apiServerStart(config);
+        setApiServerStatus(next);
+      } catch (err) {
+        setIpcError(normalizeIpcError(err));
+      }
+    },
+    [],
+  );
+
+  const handleStopApiServer = useCallback(async () => {
+    setIpcError(null);
+    try {
+      const next = await ipcClient.apiServerStop();
+      setApiServerStatus(next);
+    } catch (err) {
+      setIpcError(normalizeIpcError(err));
+    }
+  }, []);
+
+  const handleRotateApiKey = useCallback(async () => {
+    setIpcError(null);
+    try {
+      const next = await ipcClient.apiServerRotateKey();
+      setApiServerStatus(next);
+    } catch (err) {
+      setIpcError(normalizeIpcError(err));
+    }
+  }, []);
+
   const activeDownloadsCount = downloadJobs.filter(
     (j) =>
       j.state === "queued" ||
@@ -496,20 +561,21 @@ export function App() {
         );
       case "benchmark":
         return (
-          <EmptyState
-            icon={Activity}
-            title={t("pages.benchmark.emptyTitle")}
-            description={t("pages.benchmark.emptyBody")}
-            stageTag={t("pages.benchmark.stageTag")}
+          <BenchmarkPage
+            runtimeStatus={runtimeStatus}
+            results={benchmarks}
+            isRunning={isRunningBenchmark}
+            onRunBenchmark={handleRunBenchmark}
+            onGoToPlayground={() => setActiveRoute("playground")}
           />
         );
       case "apiServer":
         return (
-          <EmptyState
-            icon={Server}
-            title={t("pages.apiServer.emptyTitle")}
-            description={t("pages.apiServer.emptyBody")}
-            stageTag={t("pages.apiServer.stageTag")}
+          <ApiServerPage
+            status={apiServerStatus}
+            onStart={handleStartApiServer}
+            onStop={handleStopApiServer}
+            onRotateKey={handleRotateApiKey}
           />
         );
       case "settings":

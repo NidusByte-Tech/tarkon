@@ -2,7 +2,7 @@
   "brand": {
     "name": "NidusByte",
     "motto": "Native by Nature. Intelligent by Design.",
-    "stageBadge": "MVP (Stages 0–6)"
+    "stageBadge": "Stage 7 — Benchmark & API"
   },
   "common": {
     "unknown": "Unknown"
@@ -245,16 +245,37 @@
     "benchmark": {
       "title": "Benchmark",
       "subtitle": "Reproducible TTFT, prompt throughput, and generation speed measurements.",
-      "emptyTitle": "Planned for v1.0",
-      "emptyBody": "Local benchmarking with cold/warm runs and resource metrics is scheduled for Stage 7.",
-      "stageTag": "Stage 7 — v1.0"
+      "emptyTitle": "No Benchmark Results Yet",
+      "emptyBody": "Start a model in Playground and run the standardized 1 warmup + 3 measured runs benchmark above. Results stay strictly on your device.",
+      "stageTag": "Stage 7 — Benchmark",
+      "runnerTitle": "Standard Local Benchmark (1 Warmup + 3 Measured Runs)",
+      "readyDesc": "Ready to measure reproducible TTFT and generation speed on active model ({{model}}).",
+      "needModelDesc": "Start a local model in Playground first to run a benchmark.",
+      "runAction": "Run Benchmark",
+      "running": "Measuring...",
+      "medianTtft": "Median TTFT",
+      "medianSpeed": "Median Speed",
+      "estimatedNote": "Token count estimated from stream deltas",
+      "conditions": "Conditions",
+      "historyTitle": "Local Benchmark History"
     },
     "apiServer": {
       "title": "Local API Server",
       "subtitle": "Opt-in loopback-only (127.0.0.1) authenticated local gateway.",
-      "emptyTitle": "Disabled by Default (v1.0)",
-      "emptyBody": "External local API access is disabled by default and will be introduced as an opt-in authenticated gateway in Stage 7.",
-      "stageTag": "Stage 7 — v1.0"
+      "gatewayTitle": "Loopback Local API Gateway",
+      "loopbackNotice": "Disabled by default. When started, binds strictly to 127.0.0.1 (LAN / 0.0.0.0 is prohibited) and requires Bearer authentication.",
+      "running": "Running",
+      "stopped": "Stopped",
+      "startAction": "Start Server",
+      "stopAction": "Stop Server",
+      "portLabel": "Port",
+      "rateLimitLabel": "Rate Limit (req/min)",
+      "corsLabel": "Allowed CORS Origins (comma-separated)",
+      "apiKeyTitle": "Local Bearer API Key",
+      "showKey": "Show",
+      "hideKey": "Hide",
+      "rotateKey": "Rotate Key",
+      "exampleTitle": "Example Request (/v1/models and /v1/chat/completions)"
     },
     "settings": {
       "title": "Settings",

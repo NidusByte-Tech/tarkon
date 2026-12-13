@@ -72,14 +72,12 @@ export const NAV_ITEMS: readonly NavItem[] = [
     labelKey: "nav.benchmark",
     section: "system",
     icon: Activity,
-    planned: true,
   },
   {
     id: "apiServer",
     labelKey: "nav.apiServer",
     section: "system",
     icon: Server,
-    planned: true,
   },
   {
     id: "settings",

@@ -1,3 +1,4 @@
+pub mod benchmark;
 pub mod catalog;
 pub mod compatibility;
 pub mod downloads;
@@ -5,6 +6,8 @@ pub mod error;
 pub mod hardware;
 pub mod models;
 pub mod runtime;
+
+pub use benchmark::{BenchmarkProgressEvent, BenchmarkResult, BenchmarkRunSample};
 
 pub use catalog::{
     ArtifactFormat, CatalogArtifactFile, CatalogModelDetails, CatalogModelSummary,
