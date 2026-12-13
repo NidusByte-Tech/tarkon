@@ -86,7 +86,7 @@ describe("PlaygroundPage", () => {
     expect(onSend).toHaveBeenCalledWith("Hello local AI", {
       temperature: 0.7,
       topP: 0.9,
-      maxTokens: 512,
+      maxTokens: 1024,
     });
 
     await user.click(screen.getByRole("button", { name: "Stop Model" }));

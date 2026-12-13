@@ -67,7 +67,8 @@ pub fn build_llama_server_args(
     ]
 }
 
-/// Locates `llama-server` (`llama-server.exe` on Windows) inside NidusByte's managed runtimes dir or PATH.
+/// Locates `llama-server` (`llama-server.exe` on Windows) inside NidusByte's managed runtimes dir,
+/// system PATH, or well-known package manager directories (WinGet, Scoop, Homebrew, etc.).
 pub fn locate_llama_server_binary(runtimes_dir: &Path) -> Option<PathBuf> {
     let bin_name = if cfg!(windows) {
         "llama-server.exe"
@@ -85,6 +86,82 @@ pub fn locate_llama_server_binary(runtimes_dir: &Path) -> Option<PathBuf> {
             let candidate = dir.join(bin_name);
             if candidate.is_file() {
                 return Some(candidate);
+            }
+        }
+    }
+
+    // Check well-known package manager install locations directly so newly installed
+    // binaries (e.g. `winget install ggml.llamacpp` or `brew install llama.cpp`) are
+    // discovered immediately without restarting the running app to refresh PATH.
+    #[cfg(target_os = "windows")]
+    {
+        if let Ok(local_app_data) = std::env::var("LOCALAPPDATA") {
+            let winget_links = PathBuf::from(&local_app_data)
+                .join("Microsoft")
+                .join("WinGet")
+                .join("Links")
+                .join(bin_name);
+            if winget_links.is_file() {
+                return Some(winget_links);
+            }
+
+            let winget_packages = PathBuf::from(&local_app_data)
+                .join("Microsoft")
+                .join("WinGet")
+                .join("Packages");
+            if let Ok(entries) = std::fs::read_dir(&winget_packages) {
+                for entry in entries.flatten() {
+                    let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
+                    if name.contains("llama") {
+                        if let Some(found) = find_file_recursive(&entry.path(), bin_name, 0) {
+                            return Some(found);
+                        }
+                    }
+                }
+            }
+        }
+
+        if let Ok(user_profile) = std::env::var("USERPROFILE") {
+            let scoop_shim = PathBuf::from(user_profile)
+                .join("scoop")
+                .join("shims")
+                .join(bin_name);
+            if scoop_shim.is_file() {
+                return Some(scoop_shim);
+            }
+        }
+
+        let choco_bin = PathBuf::from(r"C:\ProgramData\chocolatey\bin").join(bin_name);
+        if choco_bin.is_file() {
+            return Some(choco_bin);
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        for dir in ["/opt/homebrew/bin", "/usr/local/bin"] {
+            let candidate = PathBuf::from(dir).join(bin_name);
+            if candidate.is_file() {
+                return Some(candidate);
+            }
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    {
+        for dir in ["/usr/local/bin", "/usr/bin"] {
+            let candidate = PathBuf::from(dir).join(bin_name);
+            if candidate.is_file() {
+                return Some(candidate);
+            }
+        }
+        if let Ok(home) = std::env::var("HOME") {
+            let local_bin = PathBuf::from(home)
+                .join(".local")
+                .join("bin")
+                .join(bin_name);
+            if local_bin.is_file() {
+                return Some(local_bin);
             }
         }
     }
@@ -130,22 +207,46 @@ pub async fn check_health(http: &Client, port: u16) -> HealthStatus {
     }
 }
 
+/// Extracts `(content, reasoning_content)` from a single SSE `data: ...` line.
+pub fn parse_sse_delta_parts(line: &str) -> (Option<String>, Option<String>) {
+    let trimmed = line.trim();
+    let Some(payload) = trimmed.strip_prefix("data:").map(str::trim) else {
+        return (None, None);
+    };
+    if payload.is_empty() || payload == "[DONE]" {
+        return (None, None);
+    }
+    let Ok(parsed) = serde_json::from_str::<serde_json::Value>(payload) else {
+        return (None, None);
+    };
+    let Some(delta) = parsed
+        .get("choices")
+        .and_then(|c| c.get(0))
+        .and_then(|c| c.get("delta"))
+    else {
+        return (None, None);
+    };
+
+    let content = delta
+        .get("content")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.is_empty())
+        .map(ToOwned::to_owned);
+
+    let reasoning = delta
+        .get("reasoning_content")
+        .or_else(|| delta.get("reasoning"))
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.is_empty())
+        .map(ToOwned::to_owned);
+
+    (content, reasoning)
+}
+
 /// Parses a single SSE `data: ...` line from `llama-server` `/v1/chat/completions` streaming output.
 pub fn parse_sse_delta_line(line: &str) -> Option<String> {
-    let trimmed = line.trim();
-    let payload = trimmed.strip_prefix("data:")?.trim();
-    if payload.is_empty() || payload == "[DONE]" {
-        return None;
-    }
-    let parsed: serde_json::Value = serde_json::from_str(payload).ok()?;
-    parsed
-        .get("choices")?
-        .get(0)?
-        .get("delta")?
-        .get("content")?
-        .as_str()
-        .filter(|s| !s.is_empty())
-        .map(ToOwned::to_owned)
+    let (content, reasoning) = parse_sse_delta_parts(line);
+    content.or(reasoning)
 }
 
 /// Streams chat completion deltas from a local loopback `llama-server` instance.
@@ -166,7 +267,10 @@ where
         "stream": true,
         "temperature": options.temperature.unwrap_or(0.7).clamp(0.0, 2.0),
         "top_p": options.top_p.unwrap_or(0.9).clamp(0.05, 1.0),
-        "max_tokens": options.max_tokens.unwrap_or(512).clamp(16, 8192),
+        "max_tokens": options.max_tokens.unwrap_or(1024).clamp(16, 8192),
+        "chat_template_kwargs": {
+            "enable_thinking": false
+        }
     });
 
     let response = http
@@ -195,6 +299,25 @@ where
 
     let mut buffer = String::new();
     let mut stream = response.bytes_stream();
+    let mut in_reasoning = false;
+
+    let mut emit_line = |line: &str| {
+        let (content, reasoning) = parse_sse_delta_parts(line);
+        if let Some(r) = reasoning {
+            if !in_reasoning {
+                in_reasoning = true;
+                on_delta("<think>\n".to_string());
+            }
+            on_delta(r);
+        }
+        if let Some(c) = content {
+            if in_reasoning {
+                in_reasoning = false;
+                on_delta("\n</think>\n\n".to_string());
+            }
+            on_delta(c);
+        }
+    };
 
     while let Some(chunk_res) = stream.next().await {
         if cancel_flag.load(Ordering::SeqCst) {
@@ -211,16 +334,15 @@ where
         while let Some(newline_pos) = buffer.find('\n') {
             let line = buffer[..newline_pos].to_string();
             buffer.drain(..=newline_pos);
-            if let Some(delta) = parse_sse_delta_line(&line) {
-                on_delta(delta);
-            }
+            emit_line(&line);
         }
     }
 
     if !buffer.trim().is_empty() {
-        if let Some(delta) = parse_sse_delta_line(&buffer) {
-            on_delta(delta);
-        }
+        emit_line(&buffer);
+    }
+    if in_reasoning {
+        on_delta("\n</think>\n".to_string());
     }
 
     Ok(cancel_flag.load(Ordering::SeqCst))
@@ -251,6 +373,11 @@ mod tests {
     fn parses_sse_token_deltas_and_ignores_done() {
         let line = r#"data: {"choices":[{"delta":{"content":"Merhaba"}}]}"#;
         assert_eq!(parse_sse_delta_line(line).as_deref(), Some("Merhaba"));
+        let reasoning_line = r#"data: {"choices":[{"delta":{"reasoning_content":"Thinking..."}}]}"#;
+        assert_eq!(
+            parse_sse_delta_parts(reasoning_line),
+            (None, Some("Thinking...".to_string()))
+        );
         assert_eq!(parse_sse_delta_line("data: [DONE]"), None);
         assert_eq!(parse_sse_delta_line(": keepalive"), None);
     }

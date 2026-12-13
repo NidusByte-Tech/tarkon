@@ -14,10 +14,12 @@
       {
         "label": "main",
         "title": "NidusByte",
-        "width": 1240,
-        "height": 800,
-        "minWidth": 960,
-        "minHeight": 640,
+        "width": 1120,
+        "height": 745,
+        "minWidth": 900,
+        "minHeight": 620,
+        "center": true,
+        "decorations": false,
         "resizable": true
       }
     ],

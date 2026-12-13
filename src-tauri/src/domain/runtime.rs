@@ -33,6 +33,8 @@ pub struct RuntimeStatusSnapshot {
     pub port: Option<u16>,
     pub backend: AccelerationBackend,
     pub binary_path: Option<String>,
+    #[serde(default)]
+    pub managed_runtime_dir: Option<String>,
     pub config: Option<RuntimeConfig>,
     pub last_error: Option<String>,
     pub oom_detected: bool,

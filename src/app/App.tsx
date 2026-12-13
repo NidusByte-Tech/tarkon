@@ -1,15 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { Globe, Moon, Sun, WifiOff } from "lucide-react";
+import {
+  Globe,
+  Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Sun,
+  Wifi,
+  WifiOff,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { NAV_ITEMS, type NavRouteId } from "@/app/navigation";
+import { WindowControls } from "@/components/WindowControls";
+import { AboutPage } from "@/features/about/AboutPage";
 import { ApiServerPage } from "@/features/api-server/ApiServerPage";
 import { BenchmarkPage } from "@/features/benchmark/BenchmarkPage";
 import { DiscoverPage } from "@/features/discover/DiscoverPage";
 import { DownloadsPage } from "@/features/downloads/DownloadsPage";
 import { HardwarePage } from "@/features/hardware/HardwarePage";
 import { MyModelsPage } from "@/features/models/MyModelsPage";
+import { OnboardingModal } from "@/features/onboarding/OnboardingModal";
 import { OverviewPage } from "@/features/overview/OverviewPage";
 import { PlaygroundPage } from "@/features/playground/PlaygroundPage";
 import { SettingsPage } from "@/features/settings/SettingsPage";
@@ -20,6 +31,7 @@ import type {
   ApiServerStatus,
   AppError,
   AppInfo,
+  AppUpdateInfo,
   BenchmarkResult,
   ChatMessage,
   DownloadJob,
@@ -56,6 +68,16 @@ function resolveTheme(mode: ThemeMode): "dark" | "light" {
 export function App() {
   const { t, i18n } = useTranslation();
   const [activeRoute, setActiveRoute] = useState<NavRouteId>("overview");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [discoverInitialQuery, setDiscoverInitialQuery] = useState<string>("");
+  const [showOnboarding, setShowOnboarding] = useState<boolean>(() => {
+    if (import.meta.env.MODE === "test") return false;
+    try {
+      return window.localStorage.getItem("nidusbyte.onboardingDone") !== "1";
+    } catch {
+      return false;
+    }
+  });
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
   const [installedModels, setInstalledModels] = useState<
     InstalledModelManifest[]
@@ -73,8 +95,10 @@ export function App() {
     suggestedFallback: null,
   });
   const [isStartingRuntime, setIsStartingRuntime] = useState(false);
+  const [isInstallingRuntime, setIsInstallingRuntime] = useState(false);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [activeRequestId, setActiveRequestId] = useState<string | null>(null);
+  const lastInferenceSeqRef = useRef<number>(0);
   const [benchmarks, setBenchmarks] = useState<BenchmarkResult[]>([]);
   const [isRunningBenchmark, setIsRunningBenchmark] = useState(false);
   const [apiServerStatus, setApiServerStatus] = useState<ApiServerStatus>({
@@ -182,6 +206,30 @@ export function App() {
     document.documentElement.lang = settings.language;
   }, [settings.language]);
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") {
+        e.preventDefault();
+        setSidebarCollapsed((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const finishOnboarding = useCallback((initialQuery?: string) => {
+    try {
+      window.localStorage.setItem("nidusbyte.onboardingDone", "1");
+    } catch {
+      // ignore storage errors
+    }
+    setShowOnboarding(false);
+    if (initialQuery) {
+      setDiscoverInitialQuery(initialQuery);
+      setActiveRoute("discover");
+    }
+  }, []);
+
   const handleUpdateSettings = useCallback(
     async (patch: SettingsPatch) => {
       userModifiedSettingsRef.current = true;
@@ -234,10 +282,24 @@ export function App() {
 
   useEffect(() => {
     if (!isTauriRuntime()) return;
+    let disposed = false;
     const unlisteners: Array<() => void> = [];
 
-    void listen<{ seq: number; job: DownloadJob }>(
-      "download.progress",
+    function register<T>(
+      eventName: string,
+      handler: (event: { payload: T }) => void,
+    ) {
+      void listen<T>(eventName, handler).then((unlisten) => {
+        if (disposed) {
+          unlisten();
+        } else {
+          unlisteners.push(unlisten);
+        }
+      });
+    }
+
+    register<{ seq: number; job: DownloadJob }>(
+      "download:progress",
       (event) => {
         const updated = event.payload.job;
         setDownloadJobs((prev) => {
@@ -250,14 +312,16 @@ export function App() {
           void ipcClient.modelsList().then(setInstalledModels);
         }
       },
-    ).then((fn) => unlisteners.push(fn));
+    );
 
-    void listen<RuntimeStatusSnapshot>("runtime.state", (event) => {
+    register<RuntimeStatusSnapshot>("runtime:state", (event) => {
       setRuntimeStatus(event.payload);
-    }).then((fn) => unlisteners.push(fn));
+    });
 
-    void listen<InferenceDeltaEvent>("inference.delta", (event) => {
-      const { delta } = event.payload;
+    register<InferenceDeltaEvent>("inference:delta", (event) => {
+      const { seq, delta } = event.payload;
+      if (seq <= lastInferenceSeqRef.current) return;
+      lastInferenceSeqRef.current = seq;
       setChatMessages((prev) => {
         if (prev.length === 0) return prev;
         const last = prev[prev.length - 1];
@@ -269,9 +333,9 @@ export function App() {
         }
         return [...prev, { role: "assistant", content: delta }];
       });
-    }).then((fn) => unlisteners.push(fn));
+    });
 
-    void listen<InferenceDoneEvent>("inference.done", (event) => {
+    register<InferenceDoneEvent>("inference:done", (event) => {
       setActiveRequestId(null);
       if (event.payload.error) {
         setIpcError({
@@ -280,14 +344,42 @@ export function App() {
           retryable: false,
         });
       }
-    }).then((fn) => unlisteners.push(fn));
+    });
 
     return () => {
+      disposed = true;
       for (const fn of unlisteners) {
         fn();
       }
     };
   }, []);
+
+  const hasActiveDownloads = downloadJobs.some(
+    (j) =>
+      j.state === "queued" ||
+      j.state === "resolving" ||
+      j.state === "downloading" ||
+      j.state === "verifying" ||
+      j.state === "installing",
+  );
+
+  useEffect(() => {
+    if (!isTauriRuntime() || !hasActiveDownloads) return;
+    const timer = window.setInterval(() => {
+      void ipcClient
+        .downloadsList()
+        .then((jobs) => {
+          setDownloadJobs(jobs);
+          if (jobs.some((j) => j.state === "completed")) {
+            void ipcClient.modelsList().then(setInstalledModels);
+          }
+        })
+        .catch(() => {
+          // ignore transient poll errors; live events continue updating
+        });
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [hasActiveDownloads]);
 
   const handleStartDownload = useCallback(async (plan: InstallationPlan) => {
     setIpcError(null);
@@ -457,6 +549,29 @@ export function App() {
     }
   }, []);
 
+  const handleInstallRuntime = useCallback(async () => {
+    setIpcError(null);
+    setIsInstallingRuntime(true);
+    try {
+      const status = await ipcClient.runtimeInstallLlamaCpp();
+      setRuntimeStatus(status);
+    } catch (err) {
+      setIpcError(normalizeIpcError(err));
+    } finally {
+      setIsInstallingRuntime(false);
+    }
+  }, []);
+
+  const handleRescanRuntime = useCallback(async () => {
+    setIpcError(null);
+    try {
+      const status = await ipcClient.runtimeRescan();
+      setRuntimeStatus(status);
+    } catch (err) {
+      setIpcError(normalizeIpcError(err));
+    }
+  }, []);
+
   const handleSendMessage = useCallback(
     async (content: string, options: InferenceOptions) => {
       setIpcError(null);
@@ -464,10 +579,26 @@ export function App() {
         ...chatMessages,
         { role: "user", content },
       ];
+      // Strip <think>...</think> reasoning blocks from prior assistant turns before sending
+      // history to llama-server so multi-turn chats don't pollute or overflow the context window.
+      const payloadHistory: ChatMessage[] = nextHistory
+        .map((msg) =>
+          msg.role === "assistant"
+            ? {
+                ...msg,
+                content: msg.content
+                  .replace(/<think>[\s\S]*?(?:<\/think>|$)/g, "")
+                  .trim(),
+              }
+            : msg,
+        )
+        .filter((msg) => msg.content.length > 0);
+
       setChatMessages([...nextHistory, { role: "assistant", content: "" }]);
+      setActiveRequestId("pending");
       try {
         const { requestId } = await ipcClient.inferenceGenerate(
-          nextHistory,
+          payloadHistory,
           options,
         );
         setActiveRequestId(requestId);
@@ -494,6 +625,16 @@ export function App() {
       await ipcClient.catalogClearCache();
     } catch (err) {
       setIpcError(normalizeIpcError(err));
+    }
+  }, []);
+
+  const handleCheckAppUpdate = useCallback(async (): Promise<AppUpdateInfo | null> => {
+    setIpcError(null);
+    try {
+      return await ipcClient.appCheckUpdate();
+    } catch (err) {
+      setIpcError(normalizeIpcError(err));
+      return null;
     }
   }, []);
 
@@ -564,14 +705,19 @@ export function App() {
             installedCount={installedModels.length}
             activeDownloadsCount={activeDownloadsCount}
             runtimeStatus={runtimeStatus}
+            apiServerStatus={apiServerStatus}
             hardwareSnapshot={hardwareSnapshot}
             onNavigate={setActiveRoute}
+            onOpenOnboarding={() => setShowOnboarding(true)}
           />
         );
       case "discover":
         return (
           <DiscoverPage
+            key={discoverInitialQuery}
             offlineMode={settings.offlineMode}
+            initialQuery={discoverInitialQuery}
+            hardwareSnapshot={hardwareSnapshot}
             onOpenSettings={() => setActiveRoute("settings")}
             onStartDownload={handleStartDownload}
           />
@@ -606,9 +752,13 @@ export function App() {
             runtimeStatus={runtimeStatus}
             messages={chatMessages}
             isStarting={isStartingRuntime}
+            isInstallingRuntime={isInstallingRuntime}
+            offlineMode={settings.offlineMode}
             isGenerating={activeRequestId !== null}
             onStartModel={handleStartModel}
             onStopModel={handleStopModel}
+            onInstallRuntime={handleInstallRuntime}
+            onRescanRuntime={handleRescanRuntime}
             onSendMessage={handleSendMessage}
             onCancelGeneration={handleCancelGeneration}
             onClearChat={() => setChatMessages([])}
@@ -647,12 +797,19 @@ export function App() {
         return (
           <SettingsPage
             settings={settings}
-            appInfo={appInfo}
             hfTokenConfigured={hfTokenConfigured}
             onUpdateSettings={handleUpdateSettings}
             onSaveHfToken={handleSaveHfToken}
             onRemoveHfToken={handleRemoveHfToken}
             onClearCatalogCache={handleClearCatalogCache}
+          />
+        );
+      case "about":
+        return (
+          <AboutPage
+            appInfo={appInfo}
+            offlineMode={settings.offlineMode}
+            onCheckAppUpdate={handleCheckAppUpdate}
           />
         );
     }
@@ -667,54 +824,92 @@ export function App() {
         {t("actions.skipToContent")}
       </a>
       {/* Sidebar */}
-      <aside className="flex w-64 shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)]">
-        <div className="border-b border-[var(--border-subtle)] px-5 py-4">
-          <div className="flex items-center gap-3">
+      <aside
+        className={`flex shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] transition-all duration-150 ${
+          sidebarCollapsed ? "w-[68px]" : "w-64"
+        }`}
+      >
+        <div
+          data-tauri-drag-region
+          className={`flex h-14 items-center border-b border-[var(--border-subtle)] ${
+            sidebarCollapsed ? "justify-center px-2" : "px-4"
+          }`}
+        >
+          <div className="flex min-w-0 items-center gap-3">
             <img
               src="/brand/mark-light.svg"
               alt={t("brand.name")}
-              className="h-9 w-9 shrink-0 object-contain"
+              className="h-8 w-8 shrink-0 object-contain"
             />
-            <div className="min-w-0">
-              <div className="font-display text-base font-bold tracking-tight text-[var(--text-primary)]">
-                Nidus
-                <span className="text-[var(--accent-primary)]">Byte</span>
+            {!sidebarCollapsed ? (
+              <div className="min-w-0">
+                <div className="font-display text-base font-bold tracking-tight text-[var(--text-primary)]">
+                  Nidus
+                  <span className="text-[var(--accent-primary)]">Byte</span>
+                </div>
+                <p className="whitespace-nowrap text-[10px] text-[var(--text-muted)]">
+                  {t("brand.motto")}
+                </p>
               </div>
-              <p className="truncate text-[11px] text-[var(--text-muted)]">
-                {t("brand.motto")}
-              </p>
-            </div>
+            ) : null}
           </div>
         </div>
 
         <nav
           aria-label={t("nav.ariaLabel")}
-          className="flex-1 space-y-5 overflow-y-auto px-3 py-4"
+          className="flex-1 space-y-5 overflow-y-auto px-2.5 py-4"
         >
           <div>
-            <p className="mb-1.5 px-2.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-              {t("nav.sectionCore")}
-            </p>
+            {!sidebarCollapsed ? (
+              <p className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                {t("nav.sectionCore")}
+              </p>
+            ) : null}
             <ul className="space-y-0.5">
               {coreItems.map((item) => {
                 const Icon = item.icon;
                 const active = activeRoute === item.id;
+                const badgeCount =
+                  item.id === "models" && installedModels.length > 0
+                    ? installedModels.length
+                    : item.id === "downloads" && activeDownloadsCount > 0
+                      ? activeDownloadsCount
+                      : null;
+                const showLiveDot =
+                  item.id === "playground" && runtimeStatus.state === "running";
                 return (
                   <li key={item.id}>
                     <button
                       type="button"
+                      title={sidebarCollapsed ? t(item.labelKey) : undefined}
+                      aria-label={t(item.labelKey)}
                       aria-current={active ? "page" : undefined}
                       onClick={() => setActiveRoute(item.id)}
-                      className={`flex w-full items-center justify-between rounded-[var(--radius-sm)] px-2.5 py-2 text-left text-sm font-medium transition-colors ${
+                      className={`flex h-9 w-full items-center rounded-[var(--radius-sm)] px-2.5 text-left text-sm font-medium whitespace-nowrap transition-colors ${
+                        sidebarCollapsed ? "justify-center" : "justify-between"
+                      } ${
                         active
                           ? "bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
                           : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
                       }`}
                     >
-                      <span className="flex items-center gap-2.5">
+                      <span className="flex min-w-0 items-center gap-2.5">
                         <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        <span>{t(item.labelKey)}</span>
+                        {!sidebarCollapsed ? (
+                          <span className="truncate">{t(item.labelKey)}</span>
+                        ) : null}
                       </span>
+                      {!sidebarCollapsed && badgeCount !== null ? (
+                        <span className="rounded-full bg-[var(--status-muted-bg)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]">
+                          {badgeCount}
+                        </span>
+                      ) : null}
+                      {!sidebarCollapsed && showLiveDot ? (
+                        <span
+                          className="h-2 w-2 rounded-full bg-[var(--accent-primary)]"
+                          aria-hidden="true"
+                        />
+                      ) : null}
                     </button>
                   </li>
                 );
@@ -723,9 +918,11 @@ export function App() {
           </div>
 
           <div>
-            <p className="mb-1.5 px-2.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-              {t("nav.sectionSystem")}
-            </p>
+            {!sidebarCollapsed ? (
+              <p className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                {t("nav.sectionSystem")}
+              </p>
+            ) : null}
             <ul className="space-y-0.5">
               {systemItems.map((item) => {
                 const Icon = item.icon;
@@ -734,23 +931,24 @@ export function App() {
                   <li key={item.id}>
                     <button
                       type="button"
+                      title={sidebarCollapsed ? t(item.labelKey) : undefined}
+                      aria-label={t(item.labelKey)}
                       aria-current={active ? "page" : undefined}
                       onClick={() => setActiveRoute(item.id)}
-                      className={`flex w-full items-center justify-between rounded-[var(--radius-sm)] px-2.5 py-2 text-left text-sm font-medium transition-colors ${
+                      className={`flex h-9 w-full items-center rounded-[var(--radius-sm)] px-2.5 text-left text-sm font-medium whitespace-nowrap transition-colors ${
+                        sidebarCollapsed ? "justify-center" : "justify-between"
+                      } ${
                         active
                           ? "bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
                           : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
                       }`}
                     >
-                      <span className="flex items-center gap-2.5">
+                      <span className="flex min-w-0 items-center gap-2.5">
                         <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        <span>{t(item.labelKey)}</span>
+                        {!sidebarCollapsed ? (
+                          <span className="truncate">{t(item.labelKey)}</span>
+                        ) : null}
                       </span>
-                      {item.planned ? (
-                        <span className="rounded bg-[var(--status-muted-bg)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]">
-                          {t("nav.plannedBadge")}
-                        </span>
-                      ) : null}
                     </button>
                   </li>
                 );
@@ -759,34 +957,65 @@ export function App() {
           </div>
         </nav>
 
-        <div className="border-t border-[var(--border-subtle)] px-4 py-3">
-          <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
-            <span className="font-mono">{t("brand.stageBadge")}</span>
-            <span className="font-mono">v{appInfo?.version ?? "0.1.0"}</span>
-          </div>
+        <div className="flex h-10 shrink-0 items-center border-t border-[var(--border-subtle)] px-3">
+          {sidebarCollapsed ? (
+            <button
+              type="button"
+              aria-label={t("actions.toggleSidebar")}
+              title="Ctrl+B"
+              onClick={() => setSidebarCollapsed(false)}
+              className="mx-auto flex rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
+            >
+              <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
+            </button>
+          ) : (
+            <div className="flex w-full items-center justify-between px-1 text-[11px] text-[var(--text-muted)]">
+              <span className="font-mono">{t("brand.stageBadge")}</span>
+              <button
+                type="button"
+                aria-label={t("actions.toggleSidebar")}
+                title="Ctrl+B"
+                onClick={() => setSidebarCollapsed(true)}
+                className="rounded p-1 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
+              >
+                <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          )}
         </div>
       </aside>
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-6">
+        <header
+          data-tauri-drag-region
+          className="flex h-14 shrink-0 select-none items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-4"
+        >
           <div className="flex items-center gap-2.5">
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${
+            <button
+              type="button"
+              onClick={() =>
+                void handleUpdateSettings({
+                  offlineMode: !settings.offlineMode,
+                })
+              }
+              className={`inline-flex h-7 w-36 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 text-xs font-medium transition-colors ${
                 settings.offlineMode
                   ? "border-[var(--status-warn-fg)] bg-[var(--status-warn-bg)] text-[var(--status-warn-fg)]"
-                  : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]"
+                  : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]"
               }`}
             >
               {settings.offlineMode ? (
                 <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
-              ) : null}
+              ) : (
+                <Wifi className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+              )}
               <span>
                 {settings.offlineMode
                   ? t("status.offlineOn")
                   : t("status.offlineOff")}
               </span>
-            </span>
+            </button>
 
             <span className="hidden font-mono text-[11px] text-[var(--text-muted)] md:inline">
               {isTauriRuntime()
@@ -804,7 +1033,7 @@ export function App() {
                   language: settings.language === "tr" ? "en" : "tr",
                 })
               }
-              className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 font-mono text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+              className="inline-flex h-7 w-14 items-center justify-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] font-mono text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
             >
               <Globe className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{settings.language.toUpperCase()}</span>
@@ -818,7 +1047,7 @@ export function App() {
                   theme: resolvedTheme === "dark" ? "light" : "dark",
                 })
               }
-              className="inline-flex items-center justify-center rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1.5 text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
             >
               {resolvedTheme === "dark" ? (
                 <Sun className="h-4 w-4" aria-hidden="true" />
@@ -826,16 +1055,18 @@ export function App() {
                 <Moon className="h-4 w-4" aria-hidden="true" />
               )}
             </button>
+
+            <WindowControls />
           </div>
         </header>
 
         <main id="main-content" className="flex-1 overflow-y-auto px-6 py-6">
           <div className="mx-auto max-w-5xl space-y-6">
-            <div>
-              <h1 className="font-display text-2xl font-bold text-[var(--text-primary)]">
+            <div className="min-h-[54px]">
+              <h1 className="truncate font-display text-2xl leading-tight font-bold text-[var(--text-primary)]">
                 {t(`pages.${activeRoute}.title`)}
               </h1>
-              <p className="mt-1 text-sm text-[var(--text-secondary)]">
+              <p className="mt-1 truncate text-sm text-[var(--text-secondary)]">
                 {t(`pages.${activeRoute}.subtitle`)}
               </p>
             </div>
@@ -865,10 +1096,23 @@ export function App() {
           </div>
         </main>
 
-        <footer className="border-t border-[var(--border-subtle)] px-6 py-2.5 text-[11px] text-[var(--text-muted)]">
+        <footer className="flex h-10 shrink-0 items-center border-t border-[var(--border-subtle)] px-6 text-[11px] text-[var(--text-muted)]">
           {t("status.privacyNote")}
         </footer>
       </div>
+
+      {showOnboarding ? (
+        <OnboardingModal
+          settings={settings}
+          resolvedTheme={resolvedTheme}
+          hardwareSnapshot={hardwareSnapshot}
+          isScanningHardware={isScanningHardware}
+          onUpdateSettings={handleUpdateSettings}
+          onScanHardware={handleHardwareScan}
+          onComplete={finishOnboarding}
+          onSkip={() => finishOnboarding(undefined)}
+        />
+      ) : null}
     </div>
   );
 }

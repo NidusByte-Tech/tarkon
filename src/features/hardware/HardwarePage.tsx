@@ -390,6 +390,41 @@ export function HardwarePage({
               </dd>
             </div>
           </dl>
+          {snapshot.targetDisk.totalBytes &&
+          snapshot.targetDisk.availableBytes !== null ? (
+            <div className="mt-4">
+              <div className="flex justify-between text-xs text-[var(--text-muted)]">
+                <span>{t("pages.hardware.freeSpace")}</span>
+                <span className="font-mono">
+                  {Math.round(
+                    (snapshot.targetDisk.availableBytes /
+                      snapshot.targetDisk.totalBytes) *
+                      100,
+                  )}
+                  %
+                </span>
+              </div>
+              <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[var(--bg-canvas)]">
+                <div
+                  className="h-full rounded-full bg-[var(--accent-secondary)] transition-all"
+                  style={{
+                    width: `${Math.min(
+                      100,
+                      Math.max(
+                        0,
+                        Math.round(
+                          ((snapshot.targetDisk.totalBytes -
+                            snapshot.targetDisk.availableBytes) /
+                            snapshot.targetDisk.totalBytes) *
+                            100,
+                        ),
+                      ),
+                    )}%`,
+                  }}
+                />
+              </div>
+            </div>
+          ) : null}
         </section>
 
         <section className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">

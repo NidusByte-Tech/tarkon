@@ -348,6 +348,7 @@ export interface RuntimeStatusSnapshot {
   port: number | null;
   backend: AccelerationBackend;
   binaryPath: string | null;
+  managedRuntimeDir?: string | null;
   config: RuntimeConfig | null;
   lastError: string | null;
   oomDetected: boolean;
@@ -438,4 +439,15 @@ export interface ModelUpdateCheckResult {
   latestCommitSha: string | null;
   hasUpdate: boolean;
   matchingFiles: CatalogArtifactFile[];
+}
+
+export interface AppUpdateInfo {
+  currentVersion: string;
+  latestVersion: string | null;
+  updateAvailable: boolean;
+  releaseName: string | null;
+  releaseNotes: string | null;
+  releaseUrl: string;
+  publishedAt: string | null;
+  assetDownloadUrl: string | null;
 }

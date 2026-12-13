@@ -2,8 +2,9 @@ import { useState } from "react";
 import { KeyRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { SegmentedControl } from "@/components/SegmentedControl";
+
 import type {
-  AppInfo,
   Language,
   Settings,
   SettingsPatch,
@@ -12,7 +13,6 @@ import type {
 
 interface SettingsPageProps {
   settings: Settings;
-  appInfo: AppInfo | null;
   hfTokenConfigured: boolean;
   onUpdateSettings: (patch: SettingsPatch) => Promise<void>;
   onSaveHfToken: (token: string) => Promise<void>;
@@ -25,7 +25,6 @@ const THEMES: readonly ThemeMode[] = ["dark", "light", "system"];
 
 export function SettingsPage({
   settings,
-  appInfo,
   hfTokenConfigured,
   onUpdateSettings,
   onSaveHfToken,
@@ -69,30 +68,17 @@ export function SettingsPage({
                 {t("pages.settings.languageHint")}
               </p>
             </div>
-            <div
-              role="group"
-              aria-label={t("pages.settings.languageLabel")}
-              className="inline-flex rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-1"
-            >
-              {LANGUAGES.map((lang) => {
-                const active = settings.language === lang;
-                return (
-                  <button
-                    key={lang}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => void onUpdateSettings({ language: lang })}
-                    className={`rounded-[4px] px-3 py-1.5 text-xs font-medium transition-colors ${
-                      active
-                        ? "bg-[var(--accent-primary)] text-[var(--accent-primary-fg)]"
-                        : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                    }`}
-                  >
-                    {t(`language.${lang}`)}
-                  </button>
-                );
-              })}
-            </div>
+            <SegmentedControl
+              ariaLabel={t("pages.settings.languageLabel")}
+              value={settings.language}
+              onChange={(lang) => void onUpdateSettings({ language: lang })}
+              size="md"
+              className="w-[192px] shrink-0"
+              options={LANGUAGES.map((lang) => ({
+                value: lang,
+                label: t(`language.${lang}`),
+              }))}
+            />
           </div>
 
           <div className="flex flex-col justify-between gap-4 pt-5 sm:flex-row sm:items-center">
@@ -104,30 +90,17 @@ export function SettingsPage({
                 {t("pages.settings.themeHint")}
               </p>
             </div>
-            <div
-              role="group"
-              aria-label={t("pages.settings.themeLabel")}
-              className="inline-flex rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-1"
-            >
-              {THEMES.map((theme) => {
-                const active = settings.theme === theme;
-                return (
-                  <button
-                    key={theme}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => void onUpdateSettings({ theme })}
-                    className={`rounded-[4px] px-3 py-1.5 text-xs font-medium transition-colors ${
-                      active
-                        ? "bg-[var(--accent-primary)] text-[var(--accent-primary-fg)]"
-                        : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                    }`}
-                  >
-                    {t(`theme.${theme}`)}
-                  </button>
-                );
-              })}
-            </div>
+            <SegmentedControl
+              ariaLabel={t("pages.settings.themeLabel")}
+              value={settings.theme}
+              onChange={(theme) => void onUpdateSettings({ theme })}
+              size="md"
+              className="w-[264px] shrink-0"
+              options={THEMES.map((theme) => ({
+                value: theme,
+                label: t(`theme.${theme}`),
+              }))}
+            />
           </div>
         </div>
       </section>
@@ -287,46 +260,6 @@ export function SettingsPage({
               : t("pages.settings.clearCache")}
           </button>
         </div>
-      </section>
-
-      <section className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6">
-        <h2 className="font-display text-base font-semibold text-[var(--text-primary)]">
-          {t("pages.settings.appInfoTitle")}
-        </h2>
-        <dl className="mt-4 grid grid-cols-1 gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
-          <div>
-            <dt className="text-xs text-[var(--text-muted)]">
-              {t("pages.settings.versionLabel")}
-            </dt>
-            <dd className="mt-1 font-mono text-[var(--text-primary)]">
-              {appInfo?.version ?? "0.1.0"}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs text-[var(--text-muted)]">
-              {t("pages.settings.stageLabel")}
-            </dt>
-            <dd className="mt-1 font-mono text-[var(--text-primary)]">
-              {appInfo?.stage ?? "stage-0-foundation"}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs text-[var(--text-muted)]">
-              {t("pages.settings.platformLabel")}
-            </dt>
-            <dd className="mt-1 font-mono text-[var(--text-primary)]">
-              {appInfo ? `${appInfo.platform} (${appInfo.arch})` : "—"}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs text-[var(--text-muted)]">
-              {t("pages.settings.licenseLabel")}
-            </dt>
-            <dd className="mt-1 font-mono text-[var(--text-primary)]">
-              Apache-2.0
-            </dd>
-          </div>
-        </dl>
       </section>
     </div>
   );

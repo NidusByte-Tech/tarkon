@@ -5,6 +5,7 @@ import type {
   ApiServerStatus,
   AppError,
   AppInfo,
+  AppUpdateInfo,
   BenchmarkResult,
   CatalogArtifactFile,
   CatalogModelDetails,
@@ -94,6 +95,22 @@ export const ipcClient = {
       };
     }
     return invokeTyped<AppInfo>("app_info");
+  },
+
+  async appCheckUpdate(): Promise<AppUpdateInfo> {
+    if (!isTauriRuntime()) {
+      return {
+        currentVersion: "0.1.0",
+        latestVersion: null,
+        updateAvailable: false,
+        releaseName: null,
+        releaseNotes: null,
+        releaseUrl: "https://github.com/berksemerci/nidusbyte/releases",
+        publishedAt: null,
+        assetDownloadUrl: null,
+      };
+    }
+    return invokeTyped<AppUpdateInfo>("app_check_update");
   },
 
   async settingsGet(): Promise<Settings> {
@@ -352,6 +369,20 @@ export const ipcClient = {
       throw desktopRuntimeRequiredError("Local llama.cpp runtime control");
     }
     return invokeTyped<RuntimeStatusSnapshot>("runtime_stop");
+  },
+
+  async runtimeRescan(): Promise<RuntimeStatusSnapshot> {
+    if (!isTauriRuntime()) {
+      return this.runtimeStatus();
+    }
+    return invokeTyped<RuntimeStatusSnapshot>("runtime_rescan");
+  },
+
+  async runtimeInstallLlamaCpp(): Promise<RuntimeStatusSnapshot> {
+    if (!isTauriRuntime()) {
+      throw desktopRuntimeRequiredError("Automated llama.cpp installation");
+    }
+    return invokeTyped<RuntimeStatusSnapshot>("runtime_install_llama_cpp");
   },
 
   async inferenceGenerate(

@@ -23,6 +23,8 @@ use crate::services::downloads::StartDownloadParams;
 use crate::services::hardware::perform_hardware_scan;
 use crate::services::models::{delete_installed_model, import_local_gguf, list_installed_models};
 use crate::services::offline::{export_offline_bundle, import_offline_bundle, OfflineExportResult};
+use crate::services::runtime::installer::{install_llama_cpp_release, LLAMA_CPP_RELEASES_API};
+use crate::services::updater::{check_github_release, AppUpdateInfo, DEFAULT_GITHUB_API_BASE};
 use crate::AppState;
 
 #[derive(Debug, Clone, Serialize)]
@@ -132,7 +134,7 @@ pub fn hardware_scan(
 
     let seq = state.hardware_event_seq.fetch_add(1, Ordering::Relaxed) + 1;
     let _ = app.emit(
-        "hardware.updated",
+        "hardware:updated",
         HardwareUpdatedEvent {
             seq,
             snapshot: snapshot.clone(),
@@ -331,8 +333,8 @@ pub fn installation_start(
     tauri::async_runtime::spawn(async move {
         let _ = manager
             .run_job(&job_id, &models_dir, token.as_deref(), |payload| {
-                let _ = app.emit("download.progress", &payload);
-                let _ = app.emit("download.state", &payload);
+                let _ = app.emit("download:progress", &payload);
+                let _ = app.emit("download:state", &payload);
             })
             .await;
     });
@@ -376,8 +378,8 @@ pub fn download_resume(
     tauri::async_runtime::spawn(async move {
         let _ = manager
             .run_job(&job_id, &models_dir, token.as_deref(), |payload| {
-                let _ = app.emit("download.progress", &payload);
-                let _ = app.emit("download.state", &payload);
+                let _ = app.emit("download:progress", &payload);
+                let _ = app.emit("download:state", &payload);
             })
             .await;
     });
@@ -621,7 +623,7 @@ pub async fn runtime_start(
 
     let result = state.runtime.start_model(&manifest, config, backend).await;
     let status = state.runtime.status();
-    let _ = app.emit("runtime.state", &status);
+    let _ = app.emit("runtime:state", &status);
     result
 }
 
@@ -632,7 +634,54 @@ pub fn runtime_stop(
     state: State<'_, AppState>,
 ) -> Result<RuntimeStatusSnapshot, AppError> {
     let status = state.runtime.stop_model()?;
-    let _ = app.emit("runtime.state", &status);
+    let _ = app.emit("runtime:state", &status);
+    Ok(status)
+}
+
+/// Rescans `app-data/runtimes/llama_cpp` and system PATH for `llama-server`.
+#[tauri::command]
+pub fn runtime_rescan(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<RuntimeStatusSnapshot, AppError> {
+    let status = state.runtime.rescan();
+    let _ = app.emit("runtime:state", &status);
+    Ok(status)
+}
+
+/// Downloads and installs the latest official `llama.cpp` release into `app-data/runtimes/llama_cpp`.
+#[tauri::command]
+pub async fn runtime_install_llama_cpp(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<RuntimeStatusSnapshot, AppError> {
+    let offline_mode = {
+        let guard = state
+            .settings
+            .lock()
+            .map_err(|_| AppError::state_lock_failed())?;
+        guard.offline_mode
+    };
+    let prefer_gpu = {
+        let guard = state.last_hardware_snapshot.lock().ok();
+        guard
+            .as_deref()
+            .and_then(|s| s.as_ref())
+            .map(|s| !s.gpus.is_empty() || s.memory.is_unified_memory)
+            .unwrap_or(true)
+    };
+    let runtimes_dir = state.runtime.runtimes_dir().to_path_buf();
+
+    install_llama_cpp_release(
+        LLAMA_CPP_RELEASES_API,
+        &runtimes_dir,
+        prefer_gpu,
+        offline_mode,
+    )
+    .await?;
+
+    let status = state.runtime.rescan();
+    let _ = app.emit("runtime:state", &status);
     Ok(status)
 }
 
@@ -668,7 +717,7 @@ pub fn inference_generate(
             .run_streaming_inference(port, &messages, &opts, &cancel_flag, |delta| {
                 let seq = supervisor.next_seq();
                 let _ = app.emit(
-                    "inference.delta",
+                    "inference:delta",
                     InferenceDeltaEvent {
                         seq,
                         request_id: req_id_clone.clone(),
@@ -682,7 +731,7 @@ pub fn inference_generate(
         match res {
             Ok(cancelled) => {
                 let _ = app.emit(
-                    "inference.done",
+                    "inference:done",
                     InferenceDoneEvent {
                         seq,
                         request_id: req_id_clone.clone(),
@@ -693,7 +742,7 @@ pub fn inference_generate(
             }
             Err(err) => {
                 let _ = app.emit(
-                    "inference.done",
+                    "inference:done",
                     InferenceDoneEvent {
                         seq,
                         request_id: req_id_clone.clone(),
@@ -751,7 +800,7 @@ pub async fn benchmark_run(
     };
 
     let result = run_local_benchmark(&params, |progress| {
-        let _ = app.emit("benchmark.progress", &progress);
+        let _ = app.emit("benchmark:progress", &progress);
     })
     .await?;
 
@@ -793,6 +842,26 @@ pub fn api_server_stop(state: State<'_, AppState>) -> Result<ApiServerStatus, Ap
 #[tauri::command]
 pub fn api_server_rotate_key(state: State<'_, AppState>) -> Result<ApiServerStatus, AppError> {
     state.api_gateway.rotate_key()
+}
+
+/// Checks GitHub Releases (`berksemerci/nidusbyte`) for a newer NidusByte version.
+#[tauri::command]
+pub async fn app_check_update(state: State<'_, AppState>) -> Result<AppUpdateInfo, AppError> {
+    let offline_mode = {
+        let guard = state.settings.lock().map_err(|_| AppError {
+            code: ErrorCode::InternalError,
+            message: "Failed to acquire settings lock".to_string(),
+            details: None,
+            retryable: true,
+        })?;
+        guard.offline_mode
+    };
+    check_github_release(
+        DEFAULT_GITHUB_API_BASE,
+        env!("CARGO_PKG_VERSION"),
+        offline_mode,
+    )
+    .await
 }
 
 #[cfg(test)]

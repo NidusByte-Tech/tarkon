@@ -51,6 +51,7 @@ pub fn run() {
         .manage(AppState::default())
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
+            commands::app_check_update,
             commands::settings_get,
             commands::settings_update,
             commands::hardware_scan,
@@ -74,6 +75,8 @@ pub fn run() {
             commands::offline_export,
             commands::offline_import,
             commands::runtime_status,
+            commands::runtime_rescan,
+            commands::runtime_install_llama_cpp,
             commands::runtime_start,
             commands::runtime_stop,
             commands::inference_generate,

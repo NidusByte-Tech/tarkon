@@ -5,6 +5,7 @@ import {
   Compass,
   Cpu,
   Download,
+  Info,
   LayoutDashboard,
   Server,
   Settings,
@@ -20,7 +21,8 @@ export type NavRouteId =
   | "hardware"
   | "benchmark"
   | "apiServer"
-  | "settings";
+  | "settings"
+  | "about";
 
 export interface NavItem {
   id: NavRouteId;
@@ -84,5 +86,11 @@ export const NAV_ITEMS: readonly NavItem[] = [
     labelKey: "nav.settings",
     section: "system",
     icon: Settings,
+  },
+  {
+    id: "about",
+    labelKey: "nav.about",
+    section: "system",
+    icon: Info,
   },
 ] as const;

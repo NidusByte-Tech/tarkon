@@ -1,14 +1,18 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  AlertTriangle,
   CheckCircle2,
   Clock,
   Compass,
+  Cpu,
   Download,
   FileCode2,
+  HardDrive,
   Heart,
   Lock,
   RefreshCw,
   Search,
+  ShieldCheck,
   Sparkles,
   WifiOff,
   X,
@@ -16,6 +20,7 @@ import {
 import { useTranslation } from "react-i18next";
 
 import { EmptyState } from "@/components/EmptyState";
+import { SegmentedControl } from "@/components/SegmentedControl";
 import { formatBytes } from "@/lib/format/bytes";
 import { ipcClient, normalizeIpcError } from "@/lib/ipc/client";
 import type {
@@ -28,12 +33,82 @@ import type {
   CatalogSort,
   CompatibilityReport,
   CompatibilityStatus,
+  HardwareSnapshot,
   InstallationPlan,
   RuntimeProfile,
 } from "@/lib/ipc/types";
 
+type ModelCategory = "all" | "recommended" | "compatible" | "incompatible";
+type ClassifiedCategory = Exclude<ModelCategory, "all">;
+
+const CATEGORY_TABS: readonly ModelCategory[] = [
+  "all",
+  "recommended",
+  "compatible",
+  "incompatible",
+];
+
+function extractParamBillions(repoId: string, modelName: string): number | null {
+  const haystack = `${repoId} ${modelName}`;
+  const match = haystack.match(/(?:^|[-_\s/])(\d+(?:\.\d+)?)\s*[bB](?:$|[-_\s/.])/);
+  if (!match?.[1]) return null;
+  const parsed = Number.parseFloat(match[1]);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
+function classifyModel(
+  model: CatalogModelSummary,
+  hardwareSnapshot?: HardwareSnapshot | null,
+): ClassifiedCategory {
+  if (!model.hasGguf) {
+    return "incompatible";
+  }
+
+  const totalRamBytes = hardwareSnapshot?.memory.totalBytes ?? null;
+  const maxVramBytes =
+    hardwareSnapshot?.gpus.reduce(
+      (max, gpu) => Math.max(max, gpu.totalVramBytes ?? 0),
+      0,
+    ) ?? 0;
+
+  const ramGb = totalRamBytes ? totalRamBytes / 1024 ** 3 : 16;
+  const vramGb = maxVramBytes > 0 ? maxVramBytes / 1024 ** 3 : 0;
+  const effectiveBudgetGb = Math.max(vramGb, ramGb * 0.78);
+
+  const paramsB = extractParamBillions(model.repoId, model.modelName);
+  if (paramsB !== null) {
+    // Approximate Q4_K_M working set (weights + KV cache overhead)
+    const estimatedGb = paramsB * 0.72 + 1.2;
+    if (estimatedGb > effectiveBudgetGb) {
+      return "incompatible";
+    }
+    if (estimatedGb <= effectiveBudgetGb * 0.65 && !model.gated) {
+      return "recommended";
+    }
+    return "compatible";
+  }
+
+  if (!model.gated && (model.downloads ?? 0) >= 10_000) {
+    return "recommended";
+  }
+  return "compatible";
+}
+
+function categoryBadgeClass(category: ClassifiedCategory): string {
+  switch (category) {
+    case "recommended":
+      return "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]";
+    case "compatible":
+      return "border-[var(--border-subtle)] bg-[var(--accent-secondary-soft)] text-[var(--accent-secondary)]";
+    case "incompatible":
+      return "border-[var(--status-error-fg)] bg-[var(--status-error-bg)] text-[var(--status-error-fg)]";
+  }
+}
+
 interface DiscoverPageProps {
   offlineMode: boolean;
+  initialQuery?: string;
+  hardwareSnapshot?: HardwareSnapshot | null;
   onOpenSettings: () => void;
   onStartDownload?: (plan: InstallationPlan) => Promise<void>;
   searchFn?: (request: CatalogSearchRequest) => Promise<CatalogSearchResponse>;
@@ -99,8 +174,19 @@ function formatCompactNumber(
   return String(value);
 }
 
+const QUICK_TOPICS = [
+  "Qwen2.5",
+  "Llama",
+  "Mistral",
+  "Gemma",
+  "DeepSeek",
+  "Coder",
+] as const;
+
 export function DiscoverPage({
   offlineMode,
+  initialQuery = "",
+  hardwareSnapshot = null,
   onOpenSettings,
   onStartDownload,
   searchFn = ipcClient.catalogSearch,
@@ -111,9 +197,10 @@ export function DiscoverPage({
   const { t } = useTranslation();
   const unknown = t("common.unknown");
 
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [ggufOnly, setGgufOnly] = useState(true);
   const [sort, setSort] = useState<CatalogSort>("downloads");
+  const [categoryFilter, setCategoryFilter] = useState<ModelCategory>("all");
   const [profile, setProfile] = useState<RuntimeProfile>("balanced");
   const [result, setResult] = useState<CatalogSearchResponse | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -222,6 +309,59 @@ export function DiscoverPage({
     [details, planFn, profile],
   );
 
+  const closeInstallPlanModal = useCallback(() => {
+    setInstallPlan(null);
+  }, []);
+
+  const closeDetailsModal = useCallback(() => {
+    setSelectedRepoId(null);
+    setDetails(null);
+    setDetailsError(null);
+    setCompatibility(null);
+    setInstallPlan(null);
+  }, []);
+
+  useEffect(() => {
+    if (!selectedRepoId && !installPlan) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (installPlan) {
+          closeInstallPlanModal();
+        } else {
+          closeDetailsModal();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedRepoId, installPlan, closeInstallPlanModal, closeDetailsModal]);
+
+  const classifiedItems = useMemo(() => {
+    if (!result) return [];
+    return result.items.map((item) => ({
+      item,
+      category: classifyModel(item, hardwareSnapshot),
+    }));
+  }, [result, hardwareSnapshot]);
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<ModelCategory, number> = {
+      all: classifiedItems.length,
+      recommended: 0,
+      compatible: 0,
+      incompatible: 0,
+    };
+    for (const entry of classifiedItems) {
+      counts[entry.category] += 1;
+    }
+    return counts;
+  }, [classifiedItems]);
+
+  const filteredItems = useMemo(() => {
+    if (categoryFilter === "all") return classifiedItems;
+    return classifiedItems.filter((entry) => entry.category === categoryFilter);
+  }, [classifiedItems, categoryFilter]);
+
   useEffect(() => {
     const timer = window.setTimeout(() => {
       if (query.trim().length >= 2) {
@@ -284,6 +424,30 @@ export function DiscoverPage({
           </button>
         </div>
 
+        {/* Quick Search Chips */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 text-[11px] text-[var(--text-muted)]">
+            {t("pages.discover.quickTopics")}:
+          </span>
+          {QUICK_TOPICS.map((topic) => {
+            const active = query.trim().toLowerCase() === topic.toLowerCase();
+            return (
+              <button
+                key={topic}
+                type="button"
+                onClick={() => setQuery(topic)}
+                className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] transition-colors ${
+                  active
+                    ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
+                    : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                }`}
+              >
+                {topic}
+              </button>
+            );
+          })}
+        </div>
+
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-xs">
           <div className="flex flex-wrap items-center gap-3">
             <label className="inline-flex cursor-pointer items-center gap-2 text-[var(--text-secondary)]">
@@ -300,27 +464,17 @@ export function DiscoverPage({
               <span className="text-[var(--text-muted)]">
                 {t("pages.discover.sortLabel")}:
               </span>
-              <div
-                role="group"
-                aria-label={t("pages.discover.sortLabel")}
-                className="inline-flex rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-0.5"
-              >
-                {SORT_OPTIONS.map((opt) => (
-                  <button
-                    key={opt}
-                    type="button"
-                    aria-pressed={sort === opt}
-                    onClick={() => setSort(opt)}
-                    className={`rounded px-2 py-1 text-[11px] font-medium transition-colors ${
-                      sort === opt
-                        ? "bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
-                        : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                    }`}
-                  >
-                    {t(`pages.discover.sort.${opt}`)}
-                  </button>
-                ))}
-              </div>
+              <SegmentedControl
+                ariaLabel={t("pages.discover.sortLabel")}
+                value={sort}
+                onChange={setSort}
+                size="xs"
+                className="w-[216px]"
+                options={SORT_OPTIONS.map((opt) => ({
+                  value: opt,
+                  label: t(`pages.discover.sort.${opt}`),
+                }))}
+              />
             </div>
           </div>
 
@@ -420,139 +574,189 @@ export function DiscoverPage({
           description={t("pages.discover.noResultsBody")}
         />
       ) : (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div className="space-y-4">
+          {/* Category Filter Tabs */}
           <div
-            className={
-              selectedRepoId ? "space-y-3 lg:col-span-7" : "space-y-3 lg:col-span-12"
-            }
+            role="tablist"
+            aria-label={t("pages.discover.categories.ariaLabel")}
+            className="flex flex-wrap items-center gap-2"
           >
-            {result.items.map((item) => {
-              const isSelected = selectedRepoId === item.repoId;
+            {CATEGORY_TABS.map((cat) => {
+              const active = categoryFilter === cat;
               return (
-                <article
-                  key={item.repoId}
-                  className={`rounded-[var(--radius-lg)] border p-4 transition-colors ${
-                    isSelected
-                      ? "border-[var(--accent-primary)] bg-[var(--bg-surface-elevated)]"
-                      : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]"
+                <button
+                  key={cat}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setCategoryFilter(cat)}
+                  className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                    active
+                      ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
+                      : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
                   }`}
                 >
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="font-mono text-[11px] text-[var(--text-muted)]">
-                        {item.author ?? unknown}
-                      </p>
-                      <h2 className="truncate font-display text-base font-semibold text-[var(--text-primary)]">
-                        {item.modelName}
-                      </h2>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {item.hasGguf ? (
-                        <span className="rounded-full border border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--accent-primary)]">
-                          GGUF
-                        </span>
-                      ) : null}
-                      {item.gated ? (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-[var(--status-warn-fg)] bg-[var(--status-warn-bg)] px-2 py-0.5 font-mono text-[10px] text-[var(--status-warn-fg)]">
-                          <Lock className="h-2.5 w-2.5" aria-hidden="true" />
-                          <span>{t("pages.discover.gatedBadge")}</span>
-                        </span>
-                      ) : null}
-                    </div>
-                  </div>
-
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--text-secondary)]">
-                    <div className="flex flex-wrap items-center gap-3 font-mono">
-                      <span className="inline-flex items-center gap-1">
-                        <Download className="h-3.5 w-3.5 text-[var(--text-muted)]" />
-                        {formatCompactNumber(item.downloads, unknown)}
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <Heart className="h-3.5 w-3.5 text-[var(--text-muted)]" />
-                        {formatCompactNumber(item.likes, unknown)}
-                      </span>
-                      <span className="text-[var(--text-muted)]">
-                        {item.license ?? unknown}
-                      </span>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => void openDetails(item)}
-                      className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1 text-xs font-medium text-[var(--accent-primary)] transition-colors hover:border-[var(--accent-primary)]"
-                    >
-                      {t("pages.discover.inspectModel")}
-                    </button>
-                  </div>
-                </article>
+                  <span>{t(`pages.discover.categories.${cat}`)}</span>
+                  <span className="rounded-full bg-[var(--bg-canvas)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]">
+                    {categoryCounts[cat]}
+                  </span>
+                </button>
               );
             })}
-
-            {result.nextCursor ? (
-              <div className="pt-2">
-                <button
-                  type="button"
-                  disabled={isLoading}
-                  onClick={() => void runSearch({ cursor: result.nextCursor })}
-                  className="w-full rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-2 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] disabled:opacity-50"
-                >
-                  {t("pages.discover.nextPage")}
-                </button>
-              </div>
-            ) : null}
           </div>
 
-          {/* Model Details Side Panel */}
-          {selectedRepoId ? (
-            <aside
-              aria-label={selectedRepoId}
-              className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 lg:col-span-5"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="font-mono text-[11px] text-[var(--text-muted)]">
-                    {t("pages.discover.detailsTitle")}
-                  </p>
-                  <h3 className="truncate font-display text-base font-semibold text-[var(--text-primary)]">
-                    {selectedRepoId}
-                  </h3>
-                </div>
-                <button
-                  type="button"
-                  aria-label={t("pages.discover.closeDetails")}
-                  onClick={() => {
-                    setSelectedRepoId(null);
-                    setDetails(null);
-                    setDetailsError(null);
-                  }}
-                  className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-canvas)] hover:text-[var(--text-primary)]"
-                >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
+          {filteredItems.length === 0 ? (
+            <div className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-8 text-center text-xs text-[var(--text-muted)]">
+              {t("pages.discover.categories.emptyCategory")}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              {filteredItems.map(({ item, category }) => {
+                const isSelected = selectedRepoId === item.repoId;
+                return (
+                  <article
+                    key={item.repoId}
+                    className={`rounded-[var(--radius-lg)] border p-4 transition-colors ${
+                      isSelected
+                        ? "border-[var(--accent-primary)] bg-[var(--bg-surface-elevated)]"
+                        : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]"
+                    }`}
+                    style={{ boxShadow: "var(--shadow-card)" }}
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-mono text-[11px] text-[var(--text-muted)]">
+                          {item.author ?? unknown}
+                        </p>
+                        <h2 className="truncate font-display text-base font-semibold text-[var(--text-primary)]">
+                          {item.modelName}
+                        </h2>
+                      </div>
 
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-medium ${categoryBadgeClass(category)}`}
+                        >
+                          {t(`pages.discover.categories.${category}`)}
+                        </span>
+                        {item.hasGguf ? (
+                          <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--text-secondary)]">
+                            GGUF
+                          </span>
+                        ) : null}
+                        {item.gated ? (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-[var(--status-warn-fg)] bg-[var(--status-warn-bg)] px-2 py-0.5 font-mono text-[10px] text-[var(--status-warn-fg)]">
+                            <Lock className="h-2.5 w-2.5" aria-hidden="true" />
+                            <span>{t("pages.discover.gatedBadge")}</span>
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--text-secondary)]">
+                      <div className="flex flex-wrap items-center gap-3 font-mono">
+                        <span className="inline-flex items-center gap-1">
+                          <Download className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                          {formatCompactNumber(item.downloads, unknown)}
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Heart className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                          {formatCompactNumber(item.likes, unknown)}
+                        </span>
+                        <span className="text-[var(--text-muted)]">
+                          {item.license ?? unknown}
+                        </span>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => void openDetails(item)}
+                        className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1 text-xs font-medium text-[var(--accent-primary)] transition-colors hover:border-[var(--accent-primary)]"
+                      >
+                        {t("pages.discover.inspectModel")}
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+
+          {result.nextCursor ? (
+            <div className="pt-1">
+              <button
+                type="button"
+                disabled={isLoading}
+                onClick={() => void runSearch({ cursor: result.nextCursor })}
+                className="w-full rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-2 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] disabled:opacity-50"
+              >
+                {t("pages.discover.nextPage")}
+              </button>
+            </div>
+          ) : null}
+        </div>
+      )}
+
+      {/* Model Detail Modal */}
+      {selectedRepoId ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              closeDetailsModal();
+            }
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={selectedRepoId}
+            className="flex max-h-[86vh] w-full max-w-3xl flex-col overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border-strong)] bg-[var(--bg-surface)]"
+            style={{ boxShadow: "var(--shadow-card)" }}
+          >
+            {/* Modal Header */}
+            <div className="flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] px-5 py-4">
+              <div className="min-w-0">
+                <p className="font-mono text-[11px] uppercase tracking-wider text-[var(--accent-primary)]">
+                  {t("pages.discover.detailsTitle")}
+                </p>
+                <h3 className="truncate font-display text-lg font-bold text-[var(--text-primary)]">
+                  {selectedRepoId}
+                </h3>
+              </div>
+              <button
+                type="button"
+                aria-label={t("pages.discover.closeDetails")}
+                onClick={closeDetailsModal}
+                className="rounded-[var(--radius-sm)] p-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-canvas)] hover:text-[var(--text-primary)]"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
               {isLoadingDetails ? (
-                <p className="mt-4 text-xs text-[var(--text-muted)]">
+                <p className="py-8 text-center text-xs text-[var(--text-muted)]">
                   {t("pages.discover.loadingDetails")}
                 </p>
               ) : detailsError ? (
                 <div
                   role="alert"
-                  className="mt-4 rounded-[var(--radius-md)] border border-[var(--status-error-fg)] bg-[var(--status-error-bg)] p-3 text-xs text-[var(--status-error-fg)]"
+                  className="rounded-[var(--radius-md)] border border-[var(--status-error-fg)] bg-[var(--status-error-bg)] p-3 text-xs text-[var(--status-error-fg)]"
                 >
                   <p className="font-mono">
                     [{detailsError.code}] {detailsError.message}
                   </p>
                 </div>
               ) : details ? (
-                <div className="mt-4 space-y-4">
-                  <dl className="grid grid-cols-2 gap-2 text-xs">
+                <>
+                  <dl className="grid grid-cols-2 gap-3 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 text-xs sm:grid-cols-3">
                     <div>
                       <dt className="text-[var(--text-muted)]">
                         {t("pages.discover.revisionLabel")}
                       </dt>
-                      <dd className="truncate font-mono text-[var(--text-primary)]">
+                      <dd className="mt-0.5 truncate font-mono text-[var(--text-primary)]">
                         {details.commitSha
                           ? details.commitSha.slice(0, 12)
                           : unknown}
@@ -562,8 +766,16 @@ export function DiscoverPage({
                       <dt className="text-[var(--text-muted)]">
                         {t("pages.discover.licenseLabel")}
                       </dt>
-                      <dd className="font-mono text-[var(--text-primary)]">
+                      <dd className="mt-0.5 font-mono text-[var(--text-primary)]">
                         {details.summary.license ?? unknown}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-[var(--text-muted)]">
+                        {t("pages.discover.filesLabel")}
+                      </dt>
+                      <dd className="mt-0.5 font-mono text-[var(--text-primary)]">
+                        {details.files.length}
                       </dd>
                     </div>
                   </dl>
@@ -573,43 +785,33 @@ export function DiscoverPage({
                       <h4 className="text-xs font-semibold text-[var(--text-muted)]">
                         {t("pages.discover.modelCardLabel")}
                       </h4>
-                      <pre className="mt-1.5 max-h-40 overflow-y-auto whitespace-pre-wrap rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 font-sans text-xs leading-relaxed text-[var(--text-secondary)]">
+                      <pre className="mt-1.5 max-h-36 overflow-y-auto whitespace-pre-wrap rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 font-sans text-xs leading-relaxed text-[var(--text-secondary)]">
                         {details.sanitizedCardExcerpt}
                       </pre>
                     </div>
                   ) : null}
 
                   <div>
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <h4 className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-muted)]">
                         <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{t("pages.discover.compatibilityTitle")}</span>
                       </h4>
-                      <div
-                        role="group"
-                        aria-label={t("pages.discover.profileLabel")}
-                        className="inline-flex rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-0.5"
-                      >
-                        {PROFILE_OPTIONS.map((p) => (
-                          <button
-                            key={p}
-                            type="button"
-                            aria-pressed={profile === p}
-                            onClick={() => void handleProfileChange(p)}
-                            className={`rounded px-2 py-0.5 text-[10px] font-medium transition-colors ${
-                              profile === p
-                                ? "bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
-                                : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                            }`}
-                          >
-                            {t(`pages.discover.profiles.${p}`)}
-                          </button>
-                        ))}
-                      </div>
+                      <SegmentedControl
+                        ariaLabel={t("pages.discover.profileLabel")}
+                        value={profile}
+                        onChange={(p) => void handleProfileChange(p)}
+                        size="xs"
+                        className="w-[228px]"
+                        options={PROFILE_OPTIONS.map((p) => ({
+                          value: p,
+                          label: t(`pages.discover.profiles.${p}`),
+                        }))}
+                      />
                     </div>
 
                     {compatibility && compatibility.artifacts.length > 0 ? (
-                      <ul className="mt-2 max-h-72 space-y-2 overflow-y-auto">
+                      <ul className="mt-2.5 space-y-2">
                         {compatibility.artifacts.map((artifact) => (
                           <li
                             key={artifact.group.groupId}
@@ -634,6 +836,15 @@ export function DiscoverPage({
                                 ) : null}
                               </div>
                             </div>
+
+                            {artifact.score ? (
+                              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-surface)]">
+                                <div
+                                  className="h-full rounded-full bg-[var(--accent-primary)] transition-all"
+                                  style={{ width: `${artifact.score.total}%` }}
+                                />
+                              </div>
+                            ) : null}
 
                             <div className="mt-1.5 flex flex-wrap items-center gap-3 font-mono text-[10px] text-[var(--text-muted)]">
                               <span>
@@ -695,7 +906,7 @@ export function DiscoverPage({
                         ))}
                       </ul>
                     ) : (
-                      <ul className="mt-2 max-h-64 space-y-1.5 overflow-y-auto">
+                      <ul className="mt-2.5 space-y-1.5">
                         {details.files.map((file) => (
                           <li
                             key={file.path}
@@ -727,88 +938,219 @@ export function DiscoverPage({
                       </ul>
                     )}
                   </div>
-
-                  {installPlan ? (
-                    <section
-                      aria-label={t("pages.discover.installPlanTitle")}
-                      className="rounded-[var(--radius-md)] border border-[var(--accent-primary)] bg-[var(--bg-canvas)] p-3.5 text-xs"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <h4 className="flex items-center gap-1.5 font-display text-xs font-semibold text-[var(--accent-primary)]">
-                          <FileCode2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>{t("pages.discover.installPlanTitle")}</span>
-                        </h4>
-                        <span className="font-mono text-[10px] text-[var(--text-muted)]">
-                          {installPlan.runtimeName}
-                        </span>
-                      </div>
-                      <dl className="mt-2.5 space-y-1 font-mono text-[11px]">
-                        <div className="flex justify-between gap-2">
-                          <dt className="text-[var(--text-muted)]">
-                            {t("pages.discover.planDownloadSize")}
-                          </dt>
-                          <dd className="text-[var(--text-primary)]">
-                            {formatBytes(installPlan.downloadBytes, unknown)}
-                          </dd>
-                        </div>
-                        <div className="flex justify-between gap-2">
-                          <dt className="text-[var(--text-muted)]">
-                            {t("pages.discover.planRequiredDisk")}
-                          </dt>
-                          <dd className="text-[var(--text-primary)]">
-                            {formatBytes(
-                              installPlan.requiredDiskBytes,
-                              unknown,
-                            )}
-                          </dd>
-                        </div>
-                        <div className="flex justify-between gap-2">
-                          <dt className="text-[var(--text-muted)]">
-                            {t("pages.discover.planFreeDisk")}
-                          </dt>
-                          <dd className="text-[var(--text-primary)]">
-                            {formatBytes(
-                              installPlan.availableDiskBytes,
-                              unknown,
-                            )}
-                          </dd>
-                        </div>
-                        <div className="flex justify-between gap-2">
-                          <dt className="text-[var(--text-muted)]">
-                            {t("pages.discover.planBackendContext")}
-                          </dt>
-                          <dd className="uppercase text-[var(--text-primary)]">
-                            {installPlan.recommendedBackend} •{" "}
-                            {installPlan.recommendedContext} ctx
-                          </dd>
-                        </div>
-                      </dl>
-                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                        {installPlan.canProceed && onStartDownload ? (
-                          <button
-                            type="button"
-                            disabled={offlineMode}
-                            onClick={() => void onStartDownload(installPlan)}
-                            className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-primary-fg)] transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
-                          >
-                            <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>{t("pages.discover.startInstall")}</span>
-                          </button>
-                        ) : (
-                          <p className="text-[11px] text-[var(--status-warn-fg)]">
-                            {installPlan.blockingReasons[0] ??
-                              t("pages.discover.planStage4Note")}
-                          </p>
-                        )}
-                      </div>
-                    </section>
-                  ) : null}
-                </div>
+                </>
               ) : null}
-            </aside>
-          ) : null}
+            </div>
+          </div>
         </div>
-      )}
+      ) : null}
+
+      {/* Separate Installation Roadmap Modal */}
+      {installPlan ? (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 backdrop-blur-[2px]"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              closeInstallPlanModal();
+            }
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("pages.discover.installPlanTitle")}
+            className="flex max-h-[84vh] w-full max-w-2xl flex-col overflow-hidden rounded-[var(--radius-lg)] border border-[var(--accent-primary)] bg-[var(--bg-surface)]"
+            style={{ boxShadow: "var(--shadow-card)" }}
+          >
+            {/* Modal Header */}
+            <div className="flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] px-5 py-4">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <FileCode2
+                    className="h-4 w-4 text-[var(--accent-primary)]"
+                    aria-hidden="true"
+                  />
+                  <h3 className="font-display text-base font-bold text-[var(--text-primary)]">
+                    {t("pages.discover.installPlanTitle")}
+                  </h3>
+                  <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-0.5 font-mono text-[10px] text-[var(--text-secondary)]">
+                    {installPlan.runtimeName}
+                  </span>
+                </div>
+                <p className="mt-1 truncate font-mono text-[11px] text-[var(--text-muted)]">
+                  {installPlan.repoId}
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label={t("pages.discover.closeDetails")}
+                onClick={closeInstallPlanModal}
+                className="rounded-[var(--radius-sm)] p-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-canvas)] hover:text-[var(--text-primary)]"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            {/* Modal Body — 5-Step Installation Roadmap */}
+            <div className="flex-1 overflow-y-auto px-5 py-4 text-xs">
+              <p className="text-[11px] text-[var(--text-muted)]">
+                {t("pages.discover.roadmap.subtitle")}
+              </p>
+
+              <ol className="relative mt-4 space-y-4 border-l-2 border-[var(--border-subtle)] pl-5">
+                {/* Step 1: Prerequisites & Disk Check */}
+                <li className="relative">
+                  <span
+                    className={`absolute -left-[29px] top-0.5 flex h-5 w-5 items-center justify-center rounded-full border font-mono text-[10px] font-bold ${
+                      installPlan.canProceed
+                        ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
+                        : "border-[var(--status-warn-fg)] bg-[var(--status-warn-bg)] text-[var(--status-warn-fg)]"
+                    }`}
+                  >
+                    1
+                  </span>
+                  <div className="flex flex-wrap items-center justify-between gap-1">
+                    <p className="flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
+                      <HardDrive
+                        className="h-3.5 w-3.5 text-[var(--accent-primary)]"
+                        aria-hidden="true"
+                      />
+                      <span>{t("pages.discover.roadmap.step1Title")}</span>
+                    </p>
+                    <span className="font-mono text-[10px] text-[var(--text-muted)]">
+                      {t("pages.discover.planRequiredDisk")}:{" "}
+                      {formatBytes(installPlan.requiredDiskBytes, unknown)} /{" "}
+                      {t("pages.discover.planFreeDisk")}:{" "}
+                      {formatBytes(installPlan.availableDiskBytes, unknown)}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
+                    {t("pages.discover.roadmap.step1Desc")}
+                  </p>
+                </li>
+
+                {/* Step 2: Resumable Download */}
+                <li className="relative">
+                  <span className="absolute -left-[29px] top-0.5 flex h-5 w-5 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-canvas)] font-mono text-[10px] font-bold text-[var(--text-primary)]">
+                    2
+                  </span>
+                  <div className="flex flex-wrap items-center justify-between gap-1">
+                    <p className="flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
+                      <Download
+                        className="h-3.5 w-3.5 text-[var(--accent-primary)]"
+                        aria-hidden="true"
+                      />
+                      <span>{t("pages.discover.roadmap.step2Title")}</span>
+                    </p>
+                    <span className="font-mono text-[10px] text-[var(--text-muted)]">
+                      {installPlan.files.length}{" "}
+                      {t("pages.discover.roadmap.filesUnit")} •{" "}
+                      {formatBytes(installPlan.downloadBytes, unknown)}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
+                    {t("pages.discover.roadmap.step2Desc")}
+                  </p>
+                </li>
+
+                {/* Step 3: Integrity & GGUF Verification */}
+                <li className="relative">
+                  <span className="absolute -left-[29px] top-0.5 flex h-5 w-5 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-canvas)] font-mono text-[10px] font-bold text-[var(--text-primary)]">
+                    3
+                  </span>
+                  <p className="flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
+                    <ShieldCheck
+                      className="h-3.5 w-3.5 text-[var(--accent-primary)]"
+                      aria-hidden="true"
+                    />
+                    <span>{t("pages.discover.roadmap.step3Title")}</span>
+                  </p>
+                  <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
+                    {t("pages.discover.roadmap.step3Desc")}
+                  </p>
+                </li>
+
+                {/* Step 4: Runtime & Profile Setup */}
+                <li className="relative">
+                  <span className="absolute -left-[29px] top-0.5 flex h-5 w-5 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-canvas)] font-mono text-[10px] font-bold text-[var(--text-primary)]">
+                    4
+                  </span>
+                  <div className="flex flex-wrap items-center justify-between gap-1">
+                    <p className="flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
+                      <Cpu
+                        className="h-3.5 w-3.5 text-[var(--accent-primary)]"
+                        aria-hidden="true"
+                      />
+                      <span>{t("pages.discover.roadmap.step4Title")}</span>
+                    </p>
+                    <span className="font-mono text-[10px] uppercase text-[var(--text-muted)]">
+                      {installPlan.recommendedBackend} •{" "}
+                      {installPlan.recommendedContext} ctx
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
+                    {t("pages.discover.roadmap.step4Desc")}
+                  </p>
+                </li>
+
+                {/* Step 5: Local Health Check & Offline Ready */}
+                <li className="relative">
+                  <span className="absolute -left-[29px] top-0.5 flex h-5 w-5 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-canvas)] font-mono text-[10px] font-bold text-[var(--text-primary)]">
+                    5
+                  </span>
+                  <p className="flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
+                    <CheckCircle2
+                      className="h-3.5 w-3.5 text-[var(--accent-primary)]"
+                      aria-hidden="true"
+                    />
+                    <span>{t("pages.discover.roadmap.step5Title")}</span>
+                  </p>
+                  <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
+                    {t("pages.discover.roadmap.step5Desc")}
+                  </p>
+                </li>
+              </ol>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-5 py-3.5">
+              <button
+                type="button"
+                onClick={closeInstallPlanModal}
+                className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+              >
+                {t("actions.dismiss")}
+              </button>
+
+              {installPlan.canProceed && onStartDownload ? (
+                <button
+                  type="button"
+                  disabled={offlineMode}
+                  onClick={() => {
+                    void onStartDownload(installPlan);
+                    closeDetailsModal();
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-[var(--accent-primary-fg)] transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
+                >
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{t("pages.discover.startInstall")}</span>
+                </button>
+              ) : (
+                <p className="inline-flex items-center gap-1.5 text-[11px] text-[var(--status-warn-fg)]">
+                  <AlertTriangle
+                    className="h-3.5 w-3.5 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {installPlan.blockingReasons[0] ??
+                      t("pages.discover.planStage4Note")}
+                  </span>
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

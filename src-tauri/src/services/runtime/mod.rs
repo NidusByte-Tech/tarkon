@@ -1,5 +1,7 @@
 //! Local Runtime Supervisor managing the owned `llama-server` subprocess lifecycle and streaming inference.
 
+pub mod installer;
+
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -64,6 +66,26 @@ impl RuntimeSupervisor {
         self.seq.fetch_add(1, Ordering::Relaxed) + 1
     }
 
+    pub fn runtimes_dir(&self) -> &Path {
+        &self.runtimes_dir
+    }
+
+    pub fn rescan(&self) -> RuntimeStatusSnapshot {
+        let binary_path = locate_llama_server_binary(&self.runtimes_dir);
+        if binary_path.is_some() {
+            let current = self
+                .state
+                .lock()
+                .map(|g| *g)
+                .unwrap_or(RuntimeState::Stopped);
+            if current == RuntimeState::NotInstalled || current == RuntimeState::Error {
+                self.set_state(RuntimeState::Ready);
+                self.clear_errors();
+            }
+        }
+        self.status()
+    }
+
     pub fn status(&self) -> RuntimeStatusSnapshot {
         let binary_path = locate_llama_server_binary(&self.runtimes_dir);
         let active_guard = self.active.lock().ok();
@@ -85,6 +107,8 @@ impl RuntimeSupervisor {
 
         if binary_path.is_none() && active_model_id.is_none() {
             current_state = RuntimeState::NotInstalled;
+        } else if binary_path.is_some() && current_state == RuntimeState::NotInstalled {
+            current_state = RuntimeState::Ready;
         }
 
         RuntimeStatusSnapshot {
@@ -93,6 +117,12 @@ impl RuntimeSupervisor {
             port,
             backend,
             binary_path: binary_path.map(|p| p.to_string_lossy().to_string()),
+            managed_runtime_dir: Some(
+                self.runtimes_dir
+                    .join("llama_cpp")
+                    .to_string_lossy()
+                    .to_string(),
+            ),
             config,
             last_error: self.last_error.lock().ok().and_then(|g| g.clone()),
             oom_detected: self.oom_detected.load(Ordering::Relaxed),
