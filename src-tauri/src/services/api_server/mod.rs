@@ -5,20 +5,19 @@
 //!   and only emits CORS headers for explicitly allowed origins (never `*`).
 
 use std::collections::VecDeque;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 use futures_util::StreamExt;
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 use tokio::sync::watch;
 
 use crate::adapters::llama_cpp::LOOPBACK_HOST;
 use crate::domain::{AppError, ErrorCode};
+use crate::security::{constant_time_eq, csprng_hex_token};
 use crate::services::runtime::RuntimeSupervisor;
 
 pub const DEFAULT_API_PORT: u16 = 11435;
@@ -52,23 +51,8 @@ struct GatewayState {
     shutdown_tx: Option<watch::Sender<bool>>,
 }
 
-static KEY_COUNTER: AtomicU64 = AtomicU64::new(1);
-
 pub fn generate_local_api_key() -> String {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
-    let seq = KEY_COUNTER.fetch_add(1, Ordering::Relaxed);
-    let pid = std::process::id();
-
-    let mut hasher = Sha256::new();
-    hasher.update(nanos.to_le_bytes());
-    hasher.update(seq.to_le_bytes());
-    hasher.update(pid.to_le_bytes());
-    let digest = hasher.finalize();
-    let hex: String = digest.iter().take(16).map(|b| format!("{b:02x}")).collect();
-    format!("nb-{hex}")
+    csprng_hex_token("nb-", 24)
 }
 
 pub struct LocalApiGateway {
@@ -344,9 +328,13 @@ async fn handle_connection(
         return;
     }
 
-    // Bearer API key authentication.
+    // Bearer API key authentication (constant-time check).
     let expected_bearer = format!("Bearer {expected_key}");
-    if auth_header.as_deref() != Some(expected_bearer.as_str()) {
+    let auth_ok = auth_header
+        .as_deref()
+        .map(|h| constant_time_eq(h.as_bytes(), expected_bearer.as_bytes()))
+        .unwrap_or(false);
+    if !auth_ok {
         let _ = write_json_response(
             &mut socket,
             "401 Unauthorized",

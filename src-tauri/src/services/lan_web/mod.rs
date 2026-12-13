@@ -7,13 +7,11 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 use tokio::sync::watch;
@@ -21,6 +19,7 @@ use tokio::sync::watch;
 use crate::adapters::llama_cpp::LOOPBACK_HOST;
 use crate::adapters::platform::utc_now_iso8601;
 use crate::domain::{AppError, ErrorCode};
+use crate::security::{constant_time_eq, csprng_6digit_pin, csprng_hex_token};
 use crate::services::runtime::RuntimeSupervisor;
 
 pub const DEFAULT_LAN_WEB_PORT: u16 = 11436;
@@ -56,31 +55,8 @@ struct LanWebState {
     shutdown_tx: Option<watch::Sender<bool>>,
 }
 
-static PIN_COUNTER: AtomicU64 = AtomicU64::new(1);
-
 fn generate_pin_and_token() -> (String, String) {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
-    let seq = PIN_COUNTER.fetch_add(1, Ordering::Relaxed);
-    let pid = std::process::id();
-
-    let mut hasher = Sha256::new();
-    hasher.update(nanos.to_le_bytes());
-    hasher.update(seq.to_le_bytes());
-    hasher.update(pid.to_le_bytes());
-    let digest = hasher.finalize();
-
-    let num = u32::from_le_bytes([digest[0], digest[1], digest[2], digest[3]]) % 1_000_000;
-    let pin = format!("{num:06}");
-    let hex: String = digest
-        .iter()
-        .skip(4)
-        .take(16)
-        .map(|b| format!("{b:02x}"))
-        .collect();
-    (pin, format!("nb-lan-{hex}"))
+    (csprng_6digit_pin(), csprng_hex_token("nb-lan-", 24))
 }
 
 /// Detects the machine's active private RFC-1918 LAN IPv4 address without sending network packets.
@@ -383,7 +359,7 @@ async fn handle_lan_connection(
     if method == "POST" && path == "/api/auth" {
         let parsed: serde_json::Value = serde_json::from_slice(body_bytes).unwrap_or_default();
         let provided_pin = parsed.get("pin").and_then(|v| v.as_str()).unwrap_or("");
-        if provided_pin == expected_pin {
+        if constant_time_eq(provided_pin.as_bytes(), expected_pin.as_bytes()) {
             record_client(&state, &peer_ip);
             let resp = serde_json::json!({ "ok": true, "token": expected_token }).to_string();
             let _ = write_response(&mut stream, "200 OK", "application/json", &resp).await;
@@ -399,8 +375,9 @@ async fn handle_lan_connection(
         return;
     }
 
-    // All other /api/* routes require valid Bearer token
-    let valid_token = auth_header == format!("Bearer {expected_token}");
+    // All other /api/* routes require valid Bearer token (constant-time check)
+    let expected_bearer = format!("Bearer {expected_token}");
+    let valid_token = constant_time_eq(auth_header.as_bytes(), expected_bearer.as_bytes());
     if !valid_token {
         let _ = write_response(
             &mut stream,

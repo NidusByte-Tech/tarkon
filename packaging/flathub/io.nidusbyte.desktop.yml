@@ -25,8 +25,10 @@ modules:
       - install -Dm644 PRIVACY.md /app/share/licenses/nidusbyte/PRIVACY.md
       - install -Dm644 DISCLAIMER.md /app/share/licenses/nidusbyte/DISCLAIMER.md
       - install -Dm644 TRADEMARKS.md /app/share/licenses/nidusbyte/TRADEMARKS.md
-      - install -d /app/share/licenses/nidusbyte/fonts
+      - install -d /app/share/licenses/nidusbyte/fonts /app/share/licenses/nidusbyte/npm /app/share/licenses/nidusbyte/cargo
       - install -Dm644 licenses/fonts/*.txt /app/share/licenses/nidusbyte/fonts/
+      - install -Dm644 licenses/npm/*.txt /app/share/licenses/nidusbyte/npm/
+      - install -Dm644 licenses/cargo/*.txt /app/share/licenses/nidusbyte/cargo/
     sources:
       - type: file
         path: io.nidusbyte.desktop.metainfo.xml

@@ -2,6 +2,17 @@
 
 All notable changes to **NidusByte** are documented in this file.
 
+## [1.0.2] — Licensing, Distribution & Security Hardening (2026-12-13)
+
+### Distribution, Licensing & Security Hardening
+- **Strict Release Artifact Whitelist:** Restricted `.github/workflows/release.yml` to collect only official Tauri installer bundles (`release/bundle/{nsis,msi,dmg,deb,appimage}`) with an explicit fail-fast check blocking `build_script*`, `linuxdeploy*`, and raw unbundled binaries.
+- **Standalone CLI Legal Packaging:** Packaged `nidusbyte-cli` as platform archives (`zip` / `tar.gz`) bundling `LICENSE`, `NOTICE`, `THIRD_PARTY_NOTICES.md`, `sbom.cdx.json`, and `licenses/`.
+- **Verbatim Third-Party License Collection:** Generated and bundled `licenses/npm/NPM_THIRD_PARTY_LICENSES.txt` and `licenses/cargo/CARGO_THIRD_PARTY_LICENSES.txt` alongside `licenses/fonts/OFL-1.1-*.txt` into all installers, plus version-pinned `crates.io` source links for all `MPL-2.0` crates.
+- **SPDX Precedence Fix:** Fixed `scripts/audit-licenses.mjs` to evaluate `OR` outside `AND` with an automated SPDX self-test.
+- **Granular `ModelLicensePolicy` & Offline Bundle `legal/`:** Added structured `ModelLicensePolicy` (commercial/personal/redistribution/modification/fine-tuning/ShareAlike/AUP/gated) and embedded `legal/MODEL_LICENSE.txt`, `legal/ATTRIBUTION.md`, and upstream model legal files into exported offline bundles.
+- **CSPRNG & Runtime Security Hardening:** Replaced timestamp/PID-based PIN/token generation in LAN Web Studio and Local API with OS CSPRNG (`getrandom`) and constant-time comparison (`constant_time_eq`); hardened `llama.cpp` installer with trusted HTTPS host validation, streaming SHA-256 verification, and Zip-Slip/Tar-Slip archive path checks.
+- **Automated Release Checksum & Legal Verification:** Added `scripts/verify-release-checksums.mjs` and post-build `.deb`/CLI legal content verification in CI.
+
 ## [1.0.1] — Licensing, Distribution & Legal Compliance (2026-12-13)
 
 ### Compliance & Security Updates

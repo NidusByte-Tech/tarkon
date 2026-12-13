@@ -22,6 +22,35 @@ pub enum RedistributionPolicy {
     Unknown,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LicensePermission {
+    Allowed,
+    Conditional,
+    Prohibited,
+    Unknown,
+}
+
+/// Structured legal classification of a model's upstream license, kept distinct from
+/// NidusByte's conservative product export policy.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelLicensePolicy {
+    pub commercial_use: LicensePermission,
+    pub personal_use: LicensePermission,
+    pub redistribution: LicensePermission,
+    pub modification: LicensePermission,
+    pub fine_tuning: LicensePermission,
+    pub attribution_required: bool,
+    pub share_alike_required: bool,
+    pub acceptable_use_policy_required: bool,
+    pub gated_access: bool,
+    pub license_id: String,
+    pub license_url: String,
+    pub model_revision: String,
+    pub license_text_sha256: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LicenseAcceptanceRecord {
@@ -112,21 +141,64 @@ pub fn compute_license_hash(
         .collect()
 }
 
-/// Classifies whether a model's upstream license permits offline bundle redistribution.
-/// Gated models, unspecified (`unknown`) licenses, non-commercial licenses, and restricted
-/// family/custom licenses are strictly blocked from offline export.
-pub fn classify_redistribution_policy(license_type: &str, gated: bool) -> RedistributionPolicy {
-    if gated {
-        return RedistributionPolicy::Restricted;
-    }
-    if is_unspecified_license(license_type) {
-        return RedistributionPolicy::Unknown;
+/// Builds a granular `ModelLicensePolicy` separating commercial use, personal use,
+/// redistribution, modification, fine-tuning, ShareAlike, AUP, and gated-access metadata.
+pub fn classify_model_license_policy(
+    license_type: &str,
+    license_url: &str,
+    model_revision: &str,
+    license_text_sha256: Option<String>,
+    gated: bool,
+) -> ModelLicensePolicy {
+    let norm = license_type.trim().to_ascii_lowercase();
+    let base = |commercial, personal, redist, modif, ft, attr, sa, aup| ModelLicensePolicy {
+        commercial_use: commercial,
+        personal_use: personal,
+        redistribution: redist,
+        modification: modif,
+        fine_tuning: ft,
+        attribution_required: attr,
+        share_alike_required: sa,
+        acceptable_use_policy_required: aup,
+        gated_access: gated,
+        license_id: license_type.trim().to_string(),
+        license_url: license_url.trim().to_string(),
+        model_revision: model_revision.trim().to_string(),
+        license_text_sha256,
+    };
+
+    if is_unspecified_license(&norm) {
+        return base(
+            LicensePermission::Unknown,
+            LicensePermission::Unknown,
+            LicensePermission::Unknown,
+            LicensePermission::Unknown,
+            LicensePermission::Unknown,
+            false,
+            false,
+            false,
+        );
     }
 
-    let norm = license_type.trim().to_ascii_lowercase();
-    // Explicitly allowlist known permissive open-source / open-data licenses that permit
-    // redistribution with attribution/notice preservation.
-    let allowed = matches!(
+    // Public-domain equivalent permissive licenses (no attribution required)
+    if matches!(
+        norm.as_str(),
+        "cc0-1.0" | "cc0" | "unlicense" | "0bsd" | "wtfpl"
+    ) {
+        return base(
+            LicensePermission::Allowed,
+            LicensePermission::Allowed,
+            LicensePermission::Allowed,
+            LicensePermission::Allowed,
+            LicensePermission::Allowed,
+            false,
+            false,
+            false,
+        );
+    }
+
+    // Standard permissive open-source / open-data licenses (attribution required, no ShareAlike/AUP)
+    if matches!(
         norm.as_str(),
         "apache-2.0"
             | "apache 2.0"
@@ -137,20 +209,77 @@ pub fn classify_redistribution_policy(license_type: &str, gated: bool) -> Redist
             | "bsd-3-clause-clear"
             | "bsd"
             | "isc"
-            | "cc0-1.0"
-            | "cc0"
-            | "unlicense"
-            | "0bsd"
-            | "wtfpl"
-            | "cc-by-4.0"
-            | "cc-by-3.0"
-            | "cc-by-sa-4.0"
-            | "mpl-2.0"
             | "zlib"
             | "bsl-1.0"
-    );
+            | "cc-by-4.0"
+            | "cc-by-3.0"
+    ) {
+        return base(
+            LicensePermission::Allowed,
+            LicensePermission::Allowed,
+            LicensePermission::Allowed,
+            LicensePermission::Allowed,
+            LicensePermission::Allowed,
+            true,
+            false,
+            false,
+        );
+    }
 
-    if allowed {
+    // ShareAlike / weak copyleft licenses (derivatives carry reciprocity obligations)
+    if matches!(norm.as_str(), "cc-by-sa-4.0" | "cc-by-sa-3.0" | "mpl-2.0") {
+        return base(
+            LicensePermission::Allowed,
+            LicensePermission::Allowed,
+            LicensePermission::Conditional,
+            LicensePermission::Conditional,
+            LicensePermission::Conditional,
+            true,
+            true,
+            false,
+        );
+    }
+
+    // Non-commercial / research-only licenses
+    if norm.contains("-nc") || norm.contains("non-commercial") || norm.contains("research") {
+        return base(
+            LicensePermission::Prohibited,
+            LicensePermission::Allowed,
+            LicensePermission::Conditional,
+            LicensePermission::Conditional,
+            LicensePermission::Conditional,
+            true,
+            norm.contains("-sa"),
+            true,
+        );
+    }
+
+    // Community / AUP-governed / custom / RAIL licenses (e.g. llama*, gemma*, openrail*, other)
+    base(
+        LicensePermission::Conditional,
+        LicensePermission::Allowed,
+        LicensePermission::Conditional,
+        LicensePermission::Conditional,
+        LicensePermission::Conditional,
+        true,
+        false,
+        true,
+    )
+}
+
+/// Classifies NidusByte's conservative product export policy from the structured legal policy.
+/// Only unconditionally redistributable, non-gated, non-ShareAlike, non-AUP licenses are allowed
+/// for offline bundle export.
+pub fn classify_redistribution_policy(license_type: &str, gated: bool) -> RedistributionPolicy {
+    let policy = classify_model_license_policy(license_type, "", "", None, gated);
+    if policy.redistribution == LicensePermission::Unknown {
+        return RedistributionPolicy::Unknown;
+    }
+    if !policy.gated_access
+        && policy.redistribution == LicensePermission::Allowed
+        && !policy.share_alike_required
+        && !policy.acceptable_use_policy_required
+    {
         RedistributionPolicy::Allowed
     } else {
         RedistributionPolicy::Restricted

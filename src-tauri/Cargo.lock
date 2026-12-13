@@ -2057,10 +2057,11 @@ checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
 
 [[package]]
 name = "nidusbyte"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "dirs 6.0.0",
  "futures-util",
+ "getrandom 0.3.4",
  "keyring",
  "reqwest 0.12.28",
  "serde",

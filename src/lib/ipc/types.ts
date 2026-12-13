@@ -585,6 +585,28 @@ export interface LicenseAcceptanceRecord {
   acceptanceTextVersion: string;
 }
 
+export type LicensePermission =
+  | "allowed"
+  | "conditional"
+  | "prohibited"
+  | "unknown";
+
+export interface ModelLicensePolicy {
+  commercialUse: LicensePermission;
+  personalUse: LicensePermission;
+  redistribution: LicensePermission;
+  modification: LicensePermission;
+  fineTuning: LicensePermission;
+  attributionRequired: boolean;
+  shareAlikeRequired: boolean;
+  acceptableUsePolicyRequired: boolean;
+  gatedAccess: boolean;
+  licenseId: string;
+  licenseUrl: string;
+  modelRevision: string;
+  licenseTextSha256: string | null;
+}
+
 export interface RecordLicenseAcceptanceInput {
   modelId: string;
   publisher: string | null;

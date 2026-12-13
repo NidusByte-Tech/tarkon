@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 /**
  * Audits all direct and transitive npm and Cargo dependencies for license compliance,
- * and verifies that every bundled `@fontsource/*` font has its verbatim OFL-1.1 license
- * file under `licenses/fonts/`.
+ * using proper SPDX operator precedence (parentheses > WITH > AND > OR),
+ * and verifies that every bundled `@fontsource/*` font and collected third-party
+ * verbatim license bundle exists under `licenses/`.
  *
- * Exits with code 1 if any disallowed copyleft/unknown license or missing font license is found.
+ * Exits with code 1 if any disallowed copyleft/unknown license or missing license text is found.
  */
 
 import { execFileSync } from "node:child_process";
@@ -35,32 +36,31 @@ const APPROVED_LICENSES = new Set([
 ]);
 
 /**
- * Evaluates an SPDX-like license expression supporting OR / AND / `/` separators.
- * An `OR` (or `/`) expression is compliant if ANY branch is compliant.
- * An `AND` expression is compliant if ALL branches are compliant.
+ * Strips matching outer parentheses only when the opening `(` at index 0 closes
+ * at the very last character of `str`.
  */
-function isLicenseCompliant(expr) {
-  if (!expr || typeof expr !== "string") return false;
-  const trimmed = expr.trim();
-  if (!trimmed) return false;
-  if (APPROVED_LICENSES.has(trimmed)) return true;
-
-  // Handle top-level AND first if no parentheses, or strip outer parens
-  const clean = trimmed.replace(/^\((.+)\)$/, "$1").trim();
-
-  // Split by AND outside parentheses
-  const andParts = splitTopLevel(clean, /\s+AND\s+/i);
-  if (andParts.length > 1) {
-    return andParts.every((part) => isLicenseCompliant(part));
+function stripMatchingOuterParens(str) {
+  let s = str.trim();
+  while (s.startsWith("(") && s.endsWith(")")) {
+    let depth = 0;
+    let closesAtEnd = true;
+    for (let i = 0; i < s.length; i++) {
+      if (s[i] === "(") depth++;
+      else if (s[i] === ")") {
+        depth--;
+        if (depth === 0 && i < s.length - 1) {
+          closesAtEnd = false;
+          break;
+        }
+      }
+    }
+    if (closesAtEnd && depth === 0) {
+      s = s.slice(1, -1).trim();
+    } else {
+      break;
+    }
   }
-
-  // Split by OR or `/` outside parentheses
-  const orParts = splitTopLevel(clean, /\s+OR\s+|\s*\/\s*/i);
-  if (orParts.length > 1) {
-    return orParts.some((part) => isLicenseCompliant(part));
-  }
-
-  return APPROVED_LICENSES.has(clean);
+  return s;
 }
 
 function splitTopLevel(str, regex) {
@@ -82,6 +82,56 @@ function splitTopLevel(str, regex) {
   }
   parts.push(str.slice(start).trim());
   return parts.filter(Boolean);
+}
+
+/**
+ * Evaluates an SPDX license expression following standard SPDX precedence:
+ *   1. Parentheses `(...)`
+ *   2. `WITH` (kept intact as `<id> WITH <exception>`)
+ *   3. `AND` (higher precedence — evaluated INSIDE `OR` branches)
+ *   4. `OR` / legacy `/` (lowest precedence — split FIRST)
+ *
+ * Example: `MIT OR GPL-3.0-only AND GPL-3.0-only` parses as
+ * `MIT OR (GPL-3.0-only AND GPL-3.0-only)` => compliant via the `MIT` branch.
+ * Example: `MIT AND GPL-3.0-only OR AGPL-3.0-only` parses as
+ * `(MIT AND GPL-3.0-only) OR AGPL-3.0-only` => NOT compliant.
+ */
+export function isLicenseCompliant(expr) {
+  if (!expr || typeof expr !== "string") return false;
+  const clean = stripMatchingOuterParens(expr);
+  if (!clean) return false;
+
+  // Lowest precedence: OR (and legacy Cargo `/` separator)
+  const orParts = splitTopLevel(clean, /\s+OR\s+|\s*\/\s*/i);
+  if (orParts.length > 1) {
+    return orParts.some((part) => isLicenseCompliant(part));
+  }
+
+  // Higher precedence: AND
+  const andParts = splitTopLevel(clean, /\s+AND\s+/i);
+  if (andParts.length > 1) {
+    return andParts.every((part) => isLicenseCompliant(part));
+  }
+
+  return APPROVED_LICENSES.has(clean);
+}
+
+function runSpdxSelfTest() {
+  const cases = [
+    ["MIT", true],
+    ["GPL-3.0-only", false],
+    ["MIT OR GPL-3.0-only AND GPL-3.0-only", true],
+    ["MIT AND GPL-3.0-only OR AGPL-3.0-only", false],
+    ["(MIT OR Apache-2.0) AND Unicode-3.0", true],
+    ["(MIT OR Apache-2.0) AND GPL-3.0-only", false],
+    ["Apache-2.0 WITH LLVM-exception OR MIT", true],
+  ];
+  for (const [expr, expected] of cases) {
+    const actual = isLicenseCompliant(expr);
+    if (actual !== expected) {
+      throw new Error(`SPDX self-test failed for "${expr}": expected ${expected}, got ${actual}`);
+    }
+  }
 }
 
 function scanNpmPackages(nodeModulesDir) {
@@ -116,10 +166,6 @@ function scanNpmPackages(nodeModulesDir) {
                 name: parsed.name,
                 version: parsed.version,
                 license,
-                repository:
-                  typeof parsed.repository === "string"
-                    ? parsed.repository
-                    : parsed.repository?.url || "",
               });
             }
           } catch {
@@ -148,12 +194,11 @@ function scanCargoPackages() {
       name: pkg.name,
       version: pkg.version,
       license: pkg.license || (pkg.license_file ? `FILE:${pkg.license_file}` : "MISSING"),
-      repository: pkg.repository || pkg.homepage || "",
     }))
     .sort((a, b) => `${a.name}@${a.version}`.localeCompare(`${b.name}@${b.version}`));
 }
 
-function verifyBundledFontLicenses() {
+function verifyLicenseArtifacts() {
   const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, "package.json"), "utf8"));
   const fontDeps = Object.keys(pkg.dependencies ?? {}).filter((d) =>
     d.startsWith("@fontsource/"),
@@ -164,9 +209,7 @@ function verifyBundledFontLicenses() {
 
   for (const dep of fontDeps) {
     const slug = dep.replace("@fontsource/", "").toLowerCase();
-    const matched = existing.find((f) =>
-      f.toLowerCase().includes(slug),
-    );
+    const matched = existing.find((f) => f.toLowerCase().includes(slug));
     if (!matched) {
       missing.push(dep);
     } else {
@@ -176,23 +219,37 @@ function verifyBundledFontLicenses() {
       }
     }
   }
+
+  for (const requiredFile of [
+    "licenses/npm/NPM_THIRD_PARTY_LICENSES.txt",
+    "licenses/cargo/CARGO_THIRD_PARTY_LICENSES.txt",
+  ]) {
+    const full = path.join(rootDir, requiredFile);
+    if (!fs.existsSync(full) || fs.statSync(full).size < 100) {
+      missing.push(requiredFile);
+    }
+  }
+
   return { fontDeps, missing };
 }
 
+runSpdxSelfTest();
+
 const npmPackages = scanNpmPackages(path.join(rootDir, "node_modules"));
 const cargoPackages = scanCargoPackages();
-const { fontDeps, missing: missingFontLicenses } = verifyBundledFontLicenses();
+const { fontDeps, missing: missingArtifacts } = verifyLicenseArtifacts();
 
 const npmViolations = npmPackages.filter((p) => !isLicenseCompliant(p.license));
 const cargoViolations = cargoPackages.filter((p) => !isLicenseCompliant(p.license));
 
 const summary = {
+  spdxSelfTest: "passed",
   npmTotal: npmPackages.length,
   cargoTotal: cargoPackages.length,
   bundledFonts: fontDeps.length,
   npmViolations: npmViolations.length,
   cargoViolations: cargoViolations.length,
-  missingFontLicenses: missingFontLicenses.length,
+  missingLicenseArtifacts: missingArtifacts.length,
 };
 
 console.log("NidusByte Transitive License Audit Summary:");
@@ -210,9 +267,9 @@ if (cargoViolations.length > 0) {
     console.error(`  - ${v.name}@${v.version}: ${v.license}`);
   }
 }
-if (missingFontLicenses.length > 0) {
-  console.error("\nMissing bundled font OFL-1.1 license files:");
-  for (const m of missingFontLicenses) {
+if (missingArtifacts.length > 0) {
+  console.error("\nMissing required verbatim license artifacts:");
+  for (const m of missingArtifacts) {
     console.error(`  - ${m}`);
   }
 }
@@ -220,9 +277,9 @@ if (missingFontLicenses.length > 0) {
 if (
   npmViolations.length > 0 ||
   cargoViolations.length > 0 ||
-  missingFontLicenses.length > 0
+  missingArtifacts.length > 0
 ) {
   process.exit(1);
 }
 
-console.log("\nAll direct and transitive dependencies and bundled font licenses passed compliance audit.");
+console.log("\nAll direct and transitive dependencies and verbatim license artifacts passed compliance audit.");

@@ -11,7 +11,9 @@ use futures_util::StreamExt;
 use reqwest::header::{ACCEPT, USER_AGENT};
 use reqwest::{Client, StatusCode};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use tokio::io::AsyncWriteExt;
+use url::Url;
 
 use crate::adapters::llama_cpp::locate_llama_server_binary;
 use crate::domain::{AppError, ErrorCode};
@@ -40,6 +42,97 @@ pub struct GithubRelease {
 pub struct GithubAsset {
     pub name: String,
     pub browser_download_url: String,
+    #[serde(default)]
+    pub digest: Option<String>,
+}
+
+/// Validates that a runtime download URL uses HTTPS on an official GitHub release host.
+pub fn validate_trusted_release_url(raw_url: &str) -> Result<Url, AppError> {
+    let parsed = Url::parse(raw_url.trim())
+        .map_err(|_| AppError::invalid_input("Invalid runtime release download URL."))?;
+    if parsed.scheme() != "https" {
+        return Err(AppError::invalid_input("Runtime downloads must use HTTPS."));
+    }
+    let host = parsed.host_str().unwrap_or("").to_ascii_lowercase();
+    let trusted = host == "github.com"
+        || host == "api.github.com"
+        || host == "objects.githubusercontent.com"
+        || host == "release-assets.githubusercontent.com"
+        || host == "github-releases.githubusercontent.com"
+        || host.ends_with(".githubusercontent.com");
+    if !trusted {
+        return Err(AppError::invalid_input(format!(
+            "Untrusted runtime download host rejected: '{host}'."
+        )));
+    }
+    Ok(parsed)
+}
+
+/// Extracts an expected 64-char hex SHA-256 digest from GitHub's `asset.digest` field
+/// (e.g. `"sha256:abcdef..."`) or from a `SHA256SUMS` / `.sha256` text file.
+pub fn parse_expected_sha256(
+    asset_name: &str,
+    asset_digest: Option<&str>,
+    checksum_file_body: Option<&str>,
+) -> Option<String> {
+    if let Some(d) = asset_digest {
+        let trimmed = d.trim();
+        let hex = trimmed
+            .strip_prefix("sha256:")
+            .or_else(|| trimmed.strip_prefix("SHA256:"))
+            .unwrap_or(trimmed)
+            .trim();
+        if hex.len() == 64 && hex.chars().all(|c| c.is_ascii_hexdigit()) {
+            return Some(hex.to_ascii_lowercase());
+        }
+    }
+
+    if let Some(body) = checksum_file_body {
+        for line in body.lines() {
+            let trimmed = line.trim();
+            if trimmed.is_empty() || trimmed.starts_with('#') {
+                continue;
+            }
+            let mut parts = trimmed.split_whitespace();
+            let Some(hash) = parts.next() else {
+                continue;
+            };
+            if hash.len() != 64 || !hash.chars().all(|c| c.is_ascii_hexdigit()) {
+                continue;
+            }
+            match parts.next() {
+                None => return Some(hash.to_ascii_lowercase()),
+                Some(file_token) => {
+                    let clean_name = file_token.trim_start_matches('*');
+                    if clean_name == asset_name || clean_name.ends_with(&format!("/{asset_name}")) {
+                        return Some(hash.to_ascii_lowercase());
+                    }
+                }
+            }
+        }
+    }
+
+    None
+}
+
+/// Rejects archive member paths that attempt zip-slip / tar-slip traversal or absolute writes.
+pub fn validate_archive_member_list(listing: &str) -> Result<(), AppError> {
+    for raw_line in listing.lines() {
+        let entry = raw_line.trim();
+        if entry.is_empty() {
+            continue;
+        }
+        if entry.starts_with('/')
+            || entry.starts_with('\\')
+            || entry.contains("..")
+            || (entry.len() >= 2 && entry.as_bytes()[1] == b':')
+        {
+            return Err(AppError::invalid_input(format!(
+                "Unsafe archive entry path rejected during runtime extraction: '{entry}'."
+            )));
+        }
+    }
+    Ok(())
 }
 
 /// Selects the best self-contained prebuilt `llama.cpp` archive for the given OS/arch/GPU preference.
@@ -203,7 +296,38 @@ pub async fn install_llama_cpp_release(
     };
     let archive_path = staging_root.join(format!("llama_cpp.{archive_ext}"));
 
-    // Download the archive stream to disk.
+    // Validate download URL is HTTPS on a trusted GitHub host before fetching.
+    validate_trusted_release_url(&asset.browser_download_url)?;
+
+    // Fetch optional companion checksum asset (`<asset>.sha256` or `SHA256SUMS*`) if published.
+    let checksum_asset = release.assets.iter().find(|a| {
+        let lower = a.name.to_ascii_lowercase();
+        lower == format!("{}.sha256", asset.name.to_ascii_lowercase())
+            || lower == "sha256sums"
+            || lower == "sha256sums.txt"
+    });
+    let mut checksum_body: Option<String> = None;
+    if let Some(cs_asset) = checksum_asset {
+        if validate_trusted_release_url(&cs_asset.browser_download_url).is_ok() {
+            if let Ok(cs_resp) = client
+                .get(&cs_asset.browser_download_url)
+                .header(USER_AGENT, &ua)
+                .send()
+                .await
+            {
+                if cs_resp.status().is_success() {
+                    checksum_body = cs_resp.text().await.ok();
+                }
+            }
+        }
+    }
+    let expected_sha256 = parse_expected_sha256(
+        &asset.name,
+        asset.digest.as_deref(),
+        checksum_body.as_deref(),
+    );
+
+    // Download the archive stream to disk while computing streaming SHA-256.
     let download_resp = client
         .get(&asset.browser_download_url)
         .header(USER_AGENT, &ua)
@@ -237,6 +361,7 @@ pub async fn install_llama_cpp_release(
             details: None,
         })?;
 
+    let mut hasher = Sha256::new();
     let mut stream = download_resp.bytes_stream();
     while let Some(chunk) = stream.next().await {
         let bytes = chunk.map_err(|e| AppError {
@@ -245,6 +370,7 @@ pub async fn install_llama_cpp_release(
             retryable: true,
             details: None,
         })?;
+        hasher.update(&bytes);
         file.write_all(&bytes).await.map_err(|e| AppError {
             code: ErrorCode::InternalError,
             message: format!("Disk write error while saving llama.cpp archive: {e}"),
@@ -259,6 +385,40 @@ pub async fn install_llama_cpp_release(
         details: None,
     })?;
     drop(file);
+
+    let actual_sha256: String = hasher
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    if let Some(expected) = expected_sha256 {
+        if !actual_sha256.eq_ignore_ascii_case(&expected) {
+            let _ = std::fs::remove_dir_all(&staging_root);
+            return Err(AppError::invalid_input(format!(
+                "Runtime archive '{}' failed SHA-256 integrity verification (expected {}, got {}).",
+                asset.name, expected, actual_sha256
+            )));
+        }
+    }
+
+    // Inspect archive entries before extraction to block zip-slip / path traversal attacks.
+    let mut list_cmd = Command::new("tar");
+    list_cmd.arg("-tf").arg(&archive_path);
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        list_cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    if let Ok(list_out) = list_cmd.output() {
+        if list_out.status.success() {
+            let listing = String::from_utf8_lossy(&list_out.stdout);
+            if let Err(err) = validate_archive_member_list(&listing) {
+                let _ = std::fs::remove_dir_all(&staging_root);
+                return Err(err);
+            }
+        }
+    }
 
     // Extract archive using OS `tar` with discrete arguments (no shell string interpolation).
     let mut tar_cmd = Command::new("tar");
@@ -361,25 +521,66 @@ mod tests {
         vec![
             GithubAsset {
                 name: "llama-b5000-bin-win-cpu-x64.zip".to_string(),
-                browser_download_url: "https://example.test/win-cpu.zip".to_string(),
+                browser_download_url:
+                    "https://github.com/ggml-org/llama.cpp/releases/download/b5000/win-cpu.zip"
+                        .to_string(),
+                digest: None,
             },
             GithubAsset {
                 name: "llama-b5000-bin-win-vulkan-x64.zip".to_string(),
-                browser_download_url: "https://example.test/win-vulkan.zip".to_string(),
+                browser_download_url:
+                    "https://github.com/ggml-org/llama.cpp/releases/download/b5000/win-vulkan.zip"
+                        .to_string(),
+                digest: None,
             },
             GithubAsset {
                 name: "cudart-llama-bin-win-cuda-12.4-x64.zip".to_string(),
-                browser_download_url: "https://example.test/cudart.zip".to_string(),
+                browser_download_url:
+                    "https://github.com/ggml-org/llama.cpp/releases/download/b5000/cudart.zip"
+                        .to_string(),
+                digest: None,
             },
             GithubAsset {
                 name: "llama-b5000-bin-macos-arm64.zip".to_string(),
-                browser_download_url: "https://example.test/macos-arm64.zip".to_string(),
+                browser_download_url:
+                    "https://github.com/ggml-org/llama.cpp/releases/download/b5000/macos-arm64.zip"
+                        .to_string(),
+                digest: None,
             },
             GithubAsset {
                 name: "llama-b5000-bin-ubuntu-vulkan-x64.zip".to_string(),
-                browser_download_url: "https://example.test/linux-vulkan.zip".to_string(),
+                browser_download_url:
+                    "https://github.com/ggml-org/llama.cpp/releases/download/b5000/linux-vulkan.zip"
+                        .to_string(),
+                digest: None,
             },
         ]
+    }
+
+    #[test]
+    fn validates_trusted_urls_checksums_and_archive_entries() {
+        assert!(validate_trusted_release_url(
+            "https://github.com/ggml-org/llama.cpp/releases/download/b5000/llama.zip"
+        )
+        .is_ok());
+        assert!(validate_trusted_release_url("http://github.com/evil.zip").is_err());
+        assert!(validate_trusted_release_url("https://evil.example.com/llama.zip").is_err());
+
+        let digest = "a".repeat(64);
+        assert_eq!(
+            parse_expected_sha256("llama.zip", Some(&format!("sha256:{digest}")), None).as_deref(),
+            Some(digest.as_str())
+        );
+        let sums = format!("{digest}  llama.zip\n");
+        assert_eq!(
+            parse_expected_sha256("llama.zip", None, Some(&sums)).as_deref(),
+            Some(digest.as_str())
+        );
+
+        assert!(validate_archive_member_list("llama-server.exe\nlib/ggml.dll\n").is_ok());
+        assert!(validate_archive_member_list("../escape.exe\n").is_err());
+        assert!(validate_archive_member_list("/etc/passwd\n").is_err());
+        assert!(validate_archive_member_list("C:\\Windows\\evil.dll\n").is_err());
     }
 
     #[test]

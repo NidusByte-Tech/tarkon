@@ -108,20 +108,54 @@ jobs:
         shell: bash
         run: cargo build --manifest-path src-tauri/Cargo.toml --release --bin nidusbyte-cli ${{ matrix.cli_target }}
 
-      - name: Collect artifacts & generate SHA-256 checksums
+      - name: Collect artifacts, archive standalone CLI with legal notices & verify SHA-256
         shell: bash
         run: |
           mkdir -p release-artifacts
-          find src-tauri/target -type f \( -name "*.exe" -o -name "*.msi" -o -name "*.dmg" -o -name "*.deb" -o -name "*.AppImage" \) ! -name "nidusbyte-cli.exe" -exec cp {} release-artifacts/ \;
+          # Strictly collect ONLY official Tauri installer bundles (never build scripts, raw binaries, or linuxdeploy tools)
+          find src-tauri/target -type f \( \
+            -path "*/release/bundle/nsis/*.exe" -o \
+            -path "*/release/bundle/msi/*.msi" -o \
+            -path "*/release/bundle/dmg/*.dmg" -o \
+            -path "*/release/bundle/deb/*.deb" -o \
+            -path "*/release/bundle/appimage/*.AppImage" \
+          \) ! -name "linuxdeploy*" -exec cp {} release-artifacts/ \;
           CLI_BIN=$(find src-tauri/target -type f \( -name "nidusbyte-cli" -o -name "nidusbyte-cli.exe" \) -path "*/release/*" | head -n 1)
           if [ -n "$CLI_BIN" ]; then
-            cp "$CLI_BIN" "release-artifacts/${{ matrix.cli_name }}"
+            mkdir -p cli-stage
+            cp "$CLI_BIN" "cli-stage/$(basename "$CLI_BIN")"
+            cp LICENSE NOTICE THIRD_PARTY_NOTICES.md MODEL_LICENSE_POLICY.md PRIVACY.md DISCLAIMER.md TRADEMARKS.md sbom.cdx.json cli-stage/
+            cp -R licenses cli-stage/licenses
+            if [ "${{ runner.os }}" = "Windows" ]; then
+              powershell -Command "Compress-Archive -Path 'cli-stage/*' -DestinationPath 'release-artifacts/nidusbyte-cli-windows-x64.zip' -Force"
+            elif [ "${{ runner.os }}" = "macOS" ]; then
+              tar -czf "release-artifacts/nidusbyte-cli-macos-arm64.tar.gz" -C cli-stage .
+            else
+              tar -czf "release-artifacts/nidusbyte-cli-linux-x64.tar.gz" -C cli-stage .
+            fi
+          fi
+          # Fail fast if any disallowed build script or third-party helper leaked into release-artifacts
+          if ls release-artifacts/build_script* release-artifacts/linuxdeploy* release-artifacts/nidusbyte.exe release-artifacts/nidusbyte_cli.exe 2>/dev/null; then
+            echo "ERROR: Disallowed build artifact detected in release-artifacts/"
+            exit 1
+          fi
+          # Verify legal documents landed inside Linux .deb installer and CLI archive
+          if [ "${{ runner.os }}" = "Linux" ]; then
+            DEB_FILE=$(ls release-artifacts/*.deb | head -n 1)
+            dpkg-deb -c "$DEB_FILE" | grep -q "legal/LICENSE"
+            dpkg-deb -c "$DEB_FILE" | grep -q "legal/NOTICE"
+            dpkg-deb -c "$DEB_FILE" | grep -q "legal/THIRD_PARTY_NOTICES.md"
+            tar -tzf release-artifacts/nidusbyte-cli-linux-x64.tar.gz | grep -q "THIRD_PARTY_NOTICES.md"
+          elif [ "${{ runner.os }}" = "macOS" ]; then
+            tar -tzf release-artifacts/nidusbyte-cli-macos-arm64.tar.gz | grep -q "THIRD_PARTY_NOTICES.md"
           fi
           cd release-artifacts
           if command -v sha256sum >/dev/null 2>&1; then
             sha256sum * > SHA256SUMS-${{ runner.os }}.txt
+            sha256sum -c SHA256SUMS-${{ runner.os }}.txt
           else
             shasum -a 256 * > SHA256SUMS-${{ runner.os }}.txt
+            shasum -a 256 -c SHA256SUMS-${{ runner.os }}.txt
           fi
 
       - uses: actions/upload-artifact@v4
@@ -144,6 +178,9 @@ jobs:
         with:
           path: dist-release
           merge-multiple: true
+
+      - name: Verify all release checksums & legal artifacts
+        run: node scripts/verify-release-checksums.mjs dist-release --require-legal
 
       - name: List release assets
         run: ls -la dist-release

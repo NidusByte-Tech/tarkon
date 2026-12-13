@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 /**
- * Generates a complete `THIRD_PARTY_NOTICES.md` from actual bundled fonts,
- * direct & transitive npm runtime packages, and resolved Cargo crates.
+ * Generates:
+ *  1. `THIRD_PARTY_NOTICES.md` (complete inventory + version-pinned MPL-2.0 source links + OFL-1.1 text)
+ *  2. `licenses/npm/NPM_THIRD_PARTY_LICENSES.txt` (verbatim LICENSE/COPYRIGHT/NOTICE texts for bundled npm runtime deps)
+ *  3. `licenses/cargo/CARGO_THIRD_PARTY_LICENSES.txt` (verbatim LICENSE/COPYRIGHT/NOTICE texts for all resolved Cargo crates)
  */
 
 import { execFileSync } from "node:child_process";
@@ -50,11 +52,35 @@ const FONT_META = [
   },
 ];
 
-function readNpmPackageInfo(name) {
-  const pkgPath = path.join(rootDir, "node_modules", ...name.split("/"), "package.json");
-  if (!fs.existsSync(pkgPath)) {
-    return { name, version: pkg.dependencies?.[name] ?? "unknown", license: "unknown", repository: "" };
+const LICENSE_FILE_REGEX = /^(LICENSE|LICENCE|COPYING|COPYRIGHT|NOTICE)(\.[A-Za-z0-9_-]+)?$/i;
+
+function readVerbatimLegalFiles(dir) {
+  if (!dir || !fs.existsSync(dir)) return [];
+  const entries = fs.readdirSync(dir, { withFileTypes: true });
+  const results = [];
+  for (const ent of entries) {
+    if (!ent.isFile()) continue;
+    if (LICENSE_FILE_REGEX.test(ent.name)) {
+      try {
+        const text = fs.readFileSync(path.join(dir, ent.name), "utf8").trim();
+        if (text) {
+          results.push({ filename: ent.name, text });
+        }
+      } catch {
+        // Ignore unreadable file
+      }
+    }
   }
+  return results.sort((a, b) => a.filename.localeCompare(b.filename));
+}
+
+function readNpmPackageInfo(name) {
+  const pkgDir = path.join(rootDir, "node_modules", ...name.split("/"));
+  const pkgPath = path.join(pkgDir, "package.json");
+  if (!fs.existsSync(pkgPath)) {
+    return { name, version: pkg.dependencies?.[name] ?? "unknown", license: "unknown", repository: "", dir: "" };
+  }
+  const realDir = fs.realpathSync(pkgDir);
   const j = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
   const repo = typeof j.repository === "string" ? j.repository : j.repository?.url || j.homepage || "";
   return {
@@ -62,7 +88,30 @@ function readNpmPackageInfo(name) {
     version: j.version,
     license: typeof j.license === "string" ? j.license : j.license?.type || "unknown",
     repository: repo.replace(/^git\+/, "").replace(/\.git$/, ""),
+    dir: realDir,
   };
+}
+
+function collectRuntimeNpmTree() {
+  const visited = new Map();
+  const queue = Object.keys(pkg.dependencies ?? {});
+  while (queue.length > 0) {
+    const depName = queue.shift();
+    if (!depName || visited.has(depName)) continue;
+    const info = readNpmPackageInfo(depName);
+    visited.set(depName, info);
+    if (info.dir) {
+      try {
+        const j = JSON.parse(fs.readFileSync(path.join(info.dir, "package.json"), "utf8"));
+        for (const sub of Object.keys(j.dependencies ?? {})) {
+          if (!visited.has(sub)) queue.push(sub);
+        }
+      } catch {
+        // Ignore
+      }
+    }
+  }
+  return [...visited.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
 function collectCargoCrates() {
@@ -79,6 +128,7 @@ function collectCargoCrates() {
       version: p.version,
       license: p.license || "unknown",
       repository: p.repository || p.homepage || "",
+      dir: p.manifest_path ? path.dirname(p.manifest_path) : "",
     }))
     .sort((a, b) => `${a.name}@${a.version}`.localeCompare(`${b.name}@${b.version}`));
 }
@@ -86,8 +136,73 @@ function collectCargoCrates() {
 const directNpm = Object.keys(pkg.dependencies ?? {})
   .sort()
   .map((name) => readNpmPackageInfo(name));
-
+const runtimeNpm = collectRuntimeNpmTree();
 const cargoCrates = collectCargoCrates();
+
+// 1. Write verbatim npm runtime license bundle
+const npmLicenseChunks = [
+  "NidusByte — Verbatim Third-Party Frontend Runtime Licenses (npm)\n" +
+    "=================================================================\n",
+];
+let npmTextCount = 0;
+for (const p of runtimeNpm) {
+  const files = readVerbatimLegalFiles(p.dir);
+  npmLicenseChunks.push(
+    `\n-----------------------------------------------------------------\n` +
+      `Package: ${p.name}@${p.version}\n` +
+      `License: ${p.license}\n` +
+      `Source:  ${p.repository || "https://www.npmjs.com/package/" + p.name}\n` +
+      `-----------------------------------------------------------------\n`,
+  );
+  if (files.length > 0) {
+    npmTextCount++;
+    for (const f of files) {
+      npmLicenseChunks.push(`[${f.filename}]\n${f.text}\n`);
+    }
+  } else {
+    npmLicenseChunks.push(`(No standalone LICENSE file included in package; declared SPDX: ${p.license})\n`);
+  }
+}
+fs.mkdirSync(path.join(rootDir, "licenses", "npm"), { recursive: true });
+fs.writeFileSync(
+  path.join(rootDir, "licenses", "npm", "NPM_THIRD_PARTY_LICENSES.txt"),
+  npmLicenseChunks.join("\n"),
+  "utf8",
+);
+
+// 2. Write verbatim Cargo crate license bundle
+const cargoLicenseChunks = [
+  "NidusByte — Verbatim Third-Party Rust Crate Licenses (Cargo)\n" +
+    "============================================================\n",
+];
+let cargoTextCount = 0;
+for (const c of cargoCrates) {
+  const files = readVerbatimLegalFiles(c.dir);
+  cargoLicenseChunks.push(
+    `\n------------------------------------------------------------\n` +
+      `Crate:   ${c.name}@${c.version}\n` +
+      `License: ${c.license}\n` +
+      `Crates:  https://crates.io/crates/${c.name}/${c.version}\n` +
+      `Source:  ${c.repository || "https://crates.io/crates/" + c.name + "/" + c.version}\n` +
+      `------------------------------------------------------------\n`,
+  );
+  if (files.length > 0) {
+    cargoTextCount++;
+    for (const f of files) {
+      cargoLicenseChunks.push(`[${f.filename}]\n${f.text}\n`);
+    }
+  } else {
+    cargoLicenseChunks.push(`(No standalone LICENSE file in crate tarball; declared SPDX: ${c.license})\n`);
+  }
+}
+fs.mkdirSync(path.join(rootDir, "licenses", "cargo"), { recursive: true });
+fs.writeFileSync(
+  path.join(rootDir, "licenses", "cargo", "CARGO_THIRD_PARTY_LICENSES.txt"),
+  cargoLicenseChunks.join("\n"),
+  "utf8",
+);
+
+// 3. Write THIRD_PARTY_NOTICES.md with version-specific MPL-2.0 source links
 const mplCrates = cargoCrates.filter((c) => /\bMPL-2\.0\b/i.test(c.license));
 const unicodeCrates = cargoCrates.filter((c) => /\bUnicode-3\.0\b/i.test(c.license));
 
@@ -113,26 +228,30 @@ const npmRows = directNpm.map(
 );
 
 const mplRows = mplCrates.map(
-  (c) => `| \`${c.name}\` | \`${c.version}\` | ${c.license} | ${c.repository || "—"} |`,
+  (c) =>
+    `| \`${c.name}\` | \`${c.version}\` | ${c.license} | https://crates.io/crates/${c.name}/${c.version} | ${c.repository || "—"} |`,
 );
 
 const cargoRows = cargoCrates.map(
-  (c) => `| \`${c.name}\` | \`${c.version}\` | ${c.license} | ${c.repository || "—"} |`,
+  (c) =>
+    `| \`${c.name}\` | \`${c.version}\` | ${c.license} | https://crates.io/crates/${c.name}/${c.version} |`,
 );
 
 const md = `# Third-Party Notices
 
 NidusByte is licensed under the **Apache License, Version 2.0** (see \`LICENSE\` and \`NOTICE\`).
-This document provides complete attribution, license notices, and source-availability disclosures for all third-party software, fonts, and runtimes bundled with or invoked by NidusByte.
+This document provides attribution, license notices, and version-pinned source-availability disclosures for all third-party software, fonts, and runtimes bundled with or invoked by NidusByte.
 
-A machine-readable CycloneDX 1.5 Software Bill of Materials (SBOM) covering these components is maintained in \`sbom.cdx.json\` (regenerated via \`pnpm generate:sbom\`), and transitive license compliance is audited via \`pnpm audit:licenses\`.
+Verbatim copyright headers and full upstream \`LICENSE\` / \`NOTICE\` texts for all distributed components are preserved in:
+
+- **Bundled Fonts:** \`licenses/fonts/OFL-1.1-*.txt\`
+- **Frontend Runtime Dependencies (npm):** \`licenses/npm/NPM_THIRD_PARTY_LICENSES.txt\` (${runtimeNpm.length} packages, ${npmTextCount} with verbatim license texts)
+- **Rust Crates (Cargo):** \`licenses/cargo/CARGO_THIRD_PARTY_LICENSES.txt\` (${cargoCrates.length} crates, ${cargoTextCount} with verbatim license texts)
+- **CycloneDX 1.5 SBOM:** \`sbom.cdx.json\` (regenerated via \`pnpm generate:sbom\`; audited via \`pnpm audit:licenses\`)
 
 ---
 
 ## 1. Locally Bundled Fonts (SIL Open Font License 1.1 — Zero CDN)
-
-All UI fonts are bundled locally inside the application package. None are loaded from external CDNs.
-The verbatim original copyright header and SIL OFL-1.1 license text for each font family are preserved under \`licenses/fonts/\` and distributed alongside every NidusByte installer package:
 
 | Font Family | Package | License | Verbatim License File | Copyright Notice |
 |---|---|---|---|---|
@@ -165,6 +284,8 @@ AI models discovered from **Hugging Face Hub** or imported locally are **not** c
 
 ## 4. Direct Frontend Runtime Dependencies (npm)
 
+Full verbatim license texts for all direct and transitive frontend runtime dependencies are bundled in \`licenses/npm/NPM_THIRD_PARTY_LICENSES.txt\`.
+
 | Package | Version | License | Upstream |
 |---|---|---|---|
 ${npmRows.join("\n")}
@@ -173,10 +294,10 @@ ${npmRows.join("\n")}
 
 ## 5. Weak Copyleft (MPL-2.0) & Unicode-3.0 Transitive Rust Crates
 
-The following transitive Rust crates are licensed under the **Mozilla Public License 2.0 (MPL-2.0)**. NidusByte uses these crates unmodified as dependencies. In accordance with MPL-2.0 §3.2, the source code of each crate is publicly available at its upstream repository and on [crates.io](https://crates.io):
+The following transitive Rust crates are licensed under the **Mozilla Public License 2.0 (MPL-2.0)**. NidusByte uses these crates unmodified as dependencies. In accordance with MPL-2.0 §3.2, the exact version-pinned source code of each crate is publicly available at the links below:
 
-| Crate | Version | License | Upstream |
-|---|---|---|---|
+| Crate | Version | License | Version-Pinned Source (crates.io) | Upstream Repository |
+|---|---|---|---|---|
 ${mplRows.join("\n")}
 
 Additionally, ${unicodeCrates.length} transitive ICU/Unicode Rust crates are licensed under **Unicode-3.0** (compatible with Apache-2.0; full list in Section 6 below).
@@ -185,13 +306,14 @@ Additionally, ${unicodeCrates.length} transitive ICU/Unicode Rust crates are lic
 
 ## 6. Complete Resolved Rust Crate Inventory (${cargoCrates.length} Crates)
 
-| Crate | Version | License | Upstream |
+Full verbatim \`LICENSE\` / \`NOTICE\` texts for these crates are bundled in \`licenses/cargo/CARGO_THIRD_PARTY_LICENSES.txt\`.
+
+| Crate | Version | License | Version-Pinned Source |
 |---|---|---|---|
 ${cargoRows.join("\n")}
 `;
 
-const outPath = path.join(rootDir, "THIRD_PARTY_NOTICES.md");
-fs.writeFileSync(outPath, md, "utf8");
+fs.writeFileSync(path.join(rootDir, "THIRD_PARTY_NOTICES.md"), md, "utf8");
 console.log(
-  `Generated THIRD_PARTY_NOTICES.md (${directNpm.length} direct npm deps, ${FONT_META.length} fonts, ${cargoCrates.length} Cargo crates).`,
+  `Generated THIRD_PARTY_NOTICES.md + verbatim bundles (npm: ${runtimeNpm.length} pkgs / ${npmTextCount} texts; cargo: ${cargoCrates.length} crates / ${cargoTextCount} texts).`,
 );

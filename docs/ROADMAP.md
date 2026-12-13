@@ -83,7 +83,22 @@
 
 ---
 
-## `v1.0.0` — General Availability, Code Signing & Package Managers *(Current)*
-- **OS Code Signing & Notarization:** Signed Windows installers (eliminating SmartScreen warnings) and notarized macOS Apple Silicon `.dmg` bundles.
-- **Official Package Manager Distribution:** Publish and automate manifests for `winget`, `Homebrew Cask`, and `Flathub`.
-- **Long-Term Support Baseline:** Frozen IPC/storage schema compatibility guarantees and complete end-to-end verification across all three Tier-1 platforms.
+## `v1.0.0` — General Availability, Code Signing & Package Managers *(Superseded by `v1.0.1`)*
+- **OS Code Signing & Notarization:** Optional Apple signing/notarization pipeline and Windows installer automation.
+- **Official Package Manager Distribution:** Manifests for `winget`, `Homebrew Cask`, and `Flathub`.
+- **Long-Term Support Baseline:** Frozen IPC/storage schema compatibility guarantees.
+
+---
+
+# Post-1.0 Roadmap (`v1.0.x` → `v2.0.0`)
+
+| Target Version | Planned Focus |
+|---|---|
+| **`v1.0.x`** | Bug fixes, licensing & distribution compliance (`v1.0.1`), CSPRNG & runtime security hardening, checksum verification, and OS code signing |
+| **`v1.1.0`** | **Enhanced Hardware Compatibility Engine** — accurate GGUF layer & KV-cache VRAM/RAM estimation, multi-GPU hybrid offload guidance, and benchmark feedback |
+| **`v1.2.0`** | **Multi-Backend Inference Execution** — native `RuntimeSupervisor` adapters for `ONNX Runtime GenAI` and Apple Silicon `MLX` alongside `llama.cpp` |
+| **`v1.3.0`** | **Local RAG, Document Indexing & Vector Search** — 100% offline local embeddings, SQLite vector index, semantic retrieval, and source citations |
+| **`v1.4.0`** | **Automated Model Optimization** — hardware-guided auto-tuning of GPU offload layers, context size, batching, and flash-attention profiles |
+| **`v1.5.0`** | **Integrated LoRA Training Management** — local training job supervision, memory guardrails, live loss telemetry, and adapter evaluation |
+| **`v1.6.0`** | **MCP & Local Tool Integration** — permission-gated local Model Context Protocol (MCP) tool execution adhering to `docs/security.md` boundaries |
+| **`v2.0.0`** | **Advanced Local AI Platform** — unified multi-backend, local RAG, MCP tool ecosystem, and modular plugin workflows |

@@ -14,7 +14,9 @@ use crate::domain::{
     AppError, ErrorCode, InstalledFileRecord, InstalledModelManifest, ModelProvenance,
 };
 use crate::security::safe_join;
-use crate::services::licenses::verify_offline_export_allowed;
+use crate::services::licenses::{
+    classify_model_license_policy, verify_offline_export_allowed, ModelLicensePolicy,
+};
 use crate::services::models::{
     compute_file_sha256_and_check_gguf, list_installed_models, write_manifest_atomic,
 };
@@ -48,6 +50,8 @@ pub struct OfflineBundleManifest {
     pub license_url: Option<String>,
     #[serde(default)]
     pub license_hash: Option<String>,
+    #[serde(default)]
+    pub license_policy: Option<ModelLicensePolicy>,
     pub files: Vec<OfflineBundleFileEntry>,
     pub redistribution_notice: String,
 }
@@ -163,8 +167,92 @@ pub fn export_offline_bundle(
         });
     }
 
+    let license_policy = classify_model_license_policy(
+        &verified_license.license_type,
+        &verified_license.license_url,
+        &verified_license.model_revision,
+        verified_license.license_text_sha256.clone(),
+        verified_license.gated,
+    );
+
+    // Populate `legal/` inside the offline bundle with model license notice, attribution,
+    // and any upstream legal documents present in the installed model directory.
+    let legal_dir = bundle_dir.join("legal");
+    std::fs::create_dir_all(&legal_dir).map_err(|e| AppError {
+        code: ErrorCode::InternalError,
+        message: format!("Unable to create offline bundle legal directory: {e}"),
+        retryable: false,
+        details: None,
+    })?;
+
+    let model_license_txt = format!(
+        "Model Repository: {}\nPublisher: {}\nRevision: {}\nLicense ID: {}\nLicense URL: {}\nLicense Hash (SHA-256): {}\nAccepted At (UTC): {}\nAttribution Required: {}\nShareAlike Required: {}\nAcceptable Use Policy Required: {}\n\nNotice: Model weights remain governed exclusively by their upstream license.\nHugging Face Hub license tags are informational and do not independently warrant upstream ownership.\n",
+        model.repo_id,
+        verified_license.publisher.as_deref().unwrap_or("Unknown"),
+        verified_license.model_revision,
+        verified_license.license_type,
+        verified_license.license_url,
+        verified_license.license_hash,
+        verified_license.accepted_at,
+        license_policy.attribution_required,
+        license_policy.share_alike_required,
+        license_policy.acceptable_use_policy_required,
+    );
+    std::fs::write(legal_dir.join("MODEL_LICENSE.txt"), model_license_txt).map_err(|e| {
+        AppError {
+            code: ErrorCode::InternalError,
+            message: format!("Failed to write legal/MODEL_LICENSE.txt: {e}"),
+            retryable: false,
+            details: None,
+        }
+    })?;
+
+    let attribution_md = format!(
+        "# Model Attribution & Provenance\n\n- **Model ID:** `{}`\n- **Publisher:** `{}`\n- **Revision:** `{}`\n- **Declared License:** `{}`\n- **Upstream URL:** {}\n\n> This bundle was exported by NidusByte for verified offline transfer. NidusByte's Apache-2.0 license applies only to the NidusByte application and never to AI model weights.\n",
+        model.repo_id,
+        verified_license.publisher.as_deref().unwrap_or("Unknown"),
+        verified_license.model_revision,
+        verified_license.license_type,
+        verified_license.license_url,
+    );
+    std::fs::write(legal_dir.join("ATTRIBUTION.md"), attribution_md).map_err(|e| AppError {
+        code: ErrorCode::InternalError,
+        message: format!("Failed to write legal/ATTRIBUTION.md: {e}"),
+        retryable: false,
+        details: None,
+    })?;
+
+    // Copy any upstream legal/card files present in the model's install directory.
+    let install_root = Path::new(&model.install_dir);
+    if let Ok(entries_iter) = std::fs::read_dir(install_root) {
+        for ent in entries_iter.flatten() {
+            let path = ent.path();
+            if !path.is_file() {
+                continue;
+            }
+            let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+                continue;
+            };
+            let upper = name.to_ascii_uppercase();
+            if upper.starts_with("LICENSE")
+                || upper.starts_with("NOTICE")
+                || upper == "README.MD"
+                || upper == "MODEL_CARD.MD"
+                || upper.contains("USE_POLICY")
+                || upper.contains("ACCEPTABLE_USE")
+            {
+                let dest_name = if upper == "README.MD" {
+                    "MODEL_CARD.md"
+                } else {
+                    name
+                };
+                let _ = std::fs::copy(&path, legal_dir.join(dest_name));
+            }
+        }
+    }
+
     let redistribution_notice = format!(
-        "Model weights remain governed by their original upstream license ({} — {}). Verify all upstream attribution and redistribution terms before sharing this bundle outside your own devices.",
+        "Model weights remain governed by their original upstream license ({} — {}). See legal/MODEL_LICENSE.txt and legal/ATTRIBUTION.md before sharing this bundle outside your own devices.",
         verified_license.license_type, verified_license.license_url
     );
 
@@ -181,6 +269,7 @@ pub fn export_offline_bundle(
         license_type: Some(verified_license.license_type),
         license_url: Some(verified_license.license_url),
         license_hash: Some(verified_license.license_hash),
+        license_policy: Some(license_policy),
         files: entries,
         redistribution_notice: redistribution_notice.clone(),
     };
@@ -446,6 +535,15 @@ mod tests {
         let manifest: OfflineBundleManifest = serde_json::from_str(&manifest_raw).unwrap();
         assert_eq!(manifest.license_type.as_deref(), Some("apache-2.0"));
         assert!(manifest.license_hash.is_some());
+        assert!(manifest.license_policy.is_some());
+        assert!(PathBuf::from(&exported.bundle_dir)
+            .join("legal")
+            .join("MODEL_LICENSE.txt")
+            .is_file());
+        assert!(PathBuf::from(&exported.bundle_dir)
+            .join("legal")
+            .join("ATTRIBUTION.md")
+            .is_file());
 
         let restored = import_offline_bundle(&dst_models, &exported.bundle_dir)
             .expect("offline import should succeed");
@@ -543,6 +641,7 @@ mod tests {
             license_type: None,
             license_url: None,
             license_hash: None,
+            license_policy: None,
             files: vec![OfflineBundleFileEntry {
                 relative_path: "../../escape.gguf".to_string(),
                 size_bytes: 16,

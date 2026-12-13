@@ -1,8 +1,8 @@
 cask "nidusbyte" do
   arch arm: "aarch64"
 
-  version "1.0.1"
-  # Fill sha256 from SHA256SUMS-macOS.txt after v1.0.1 GitHub Release publishes
+  version "1.0.2"
+  # Fill sha256 from SHA256SUMS-macOS.txt after v1.0.2 GitHub Release publishes
   sha256 :no_check
 
   url "https://github.com/berksemerci/nidusbyte/releases/download/v#{version}/NidusByte_#{version}_#{arch}.dmg",

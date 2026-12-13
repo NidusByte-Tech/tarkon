@@ -154,10 +154,10 @@ nidusbyte-cli backup restore ./nidusbyte-backup
 | **Desktop Shell** | [Tauri v2](https://v2.tauri.app/) (frameless window, system tray, drag-and-drop, least-privilege capabilities, typed IPC) |
 | **Core Backend & CLI** | **Rust** (`tokio`, `reqwest`, `serde`, `sysinfo`, `sha2`, `keyring`, `futures-util`, pure-Rust GGUF v2/v3 parser) |
 | **Frontend UI** | **React 19** + **TypeScript** (strict) + **Vite 8** + **Tailwind CSS v4** + `lucide-react` + `i18next` |
-| **Typography (Offline Bundled)** | **Plus Jakarta Sans** (Display), **IBM Plex Sans** (UI), **IBM Plex Mono** (Technical & Code) |
-| **Inference Backends** | Verified [`llama.cpp`](https://github.com/ggml-org/llama.cpp) (`llama-server`, loopback `127.0.0.1`), plus real `ONNX Runtime` & `MLX` detection |
+| **Typography (Offline Bundled)** | **Plus Jakarta Sans**, **IBM Plex Sans**, **IBM Plex Mono**, **Inter**, **Space Grotesk**, **JetBrains Mono** (SIL OFL-1.1, verbatim licenses in `licenses/fonts/`) |
+| **Inference Backends** | Verified [`llama.cpp`](https://github.com/ggml-org/llama.cpp) (`llama-server`, loopback `127.0.0.1`, HTTPS + SHA-256 + Zip-Slip protected installer), plus real `ONNX Runtime` & `MLX` detection |
 | **Model Catalog** | Official [Hugging Face Hub API](https://huggingface.co/docs/hub/api) (sole online source) |
-| **Security & Supply Chain** | OS Credential Store (`keyring`), SHA-256 verification, GGUF/Safetensors header validation, CycloneDX SBOM |
+| **Security & Supply Chain** | OS Credential Store (`keyring`), OS CSPRNG (`getrandom`) PIN/token generation, constant-time auth checks, SHA-256 verification, GGUF/Safetensors header validation, revision-bound model license enforcement, CycloneDX SBOM, automated transitive license audit (`pnpm audit:licenses`) |
 | **Testing & CI/CD** | **Vitest** + Testing Library (Frontend), **Cargo Test** + **Clippy (`-D warnings`)** (Rust), 3-platform **GitHub Actions** |
 
 ```text
@@ -204,7 +204,10 @@ See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the complete milestone specificatio
 | **`v0.7.0`** | Implemented | Opt-in Private LAN Web Studio (RFC-1918 bind only, 6-digit PIN + Bearer auth, Markdown/math UI, active clients) |
 | **`v0.8.0`** | Implemented | SHA-256 verified full workspace backup & restore + air-gapped offline model bundles |
 | **`v0.9.0`** | Implemented | Standalone headless `nidusbyte-cli`, NidusByte License Manager, real RAM DDR / NVMe-SSD-HDD telemetry, redesigned Overview/Hardware/Downloads UI |
-| **`v1.0.0`** | Released | General availability: desktop installers + standalone `nidusbyte-cli`, full OpenAI SSE/embeddings gateway, `winget` / `Homebrew Cask` / `Flathub` manifests, and optional OS code-signing pipeline |
+| **`v1.0.0`** | Superseded | General availability baseline (superseded by `v1.0.1` for licensing & compliance updates) |
+| **`v1.0.1`** | Superseded | Initial P0/P1 licensing & legal documentation release (superseded by `v1.0.2`) |
+| **`v1.0.2`** | **Current** | Licensing, distribution & security hardening: strict release artifact whitelist, verbatim third-party license bundles (`fonts`/`npm`/`cargo`), CLI archives with legal notices, SPDX precedence fix, granular `ModelLicensePolicy`, offline bundle `legal/` directory, CSPRNG PIN/token & runtime SHA-256 verification |
+| **`v1.1.0` – `v2.0.0`** | Planned | Enhanced hardware compatibility (`v1.1`), multi-backend inference (`v1.2`), local RAG & vector search (`v1.3`), auto-optimization (`v1.4`), integrated LoRA training (`v1.5`), MCP local tools (`v1.6`), and `v2.0.0` local AI platform |
 
 ---
 
@@ -250,7 +253,7 @@ corepack pnpm tauri dev
 
 ## Documentation
 
-- [`docs/ROADMAP.md`](docs/ROADMAP.md) — `v0.1.0` → `v1.0.0` release roadmap
+- [`docs/ROADMAP.md`](docs/ROADMAP.md) — `v0.1.0` → `v2.0.0` release roadmap
 - [`docs/PROJECT_SPEC.md`](docs/PROJECT_SPEC.md) — Technical specification and architecture
 - [`docs/adr/`](docs/adr/) — Architecture Decision Records (ADRs)
 - [`docs/support-matrix.md`](docs/support-matrix.md) — Platform and hardware verification matrix
@@ -258,7 +261,14 @@ corepack pnpm tauri dev
 - [`docs/testing.md`](docs/testing.md) — Automated testing strategy
 - [`docs/release-checklist.md`](docs/release-checklist.md) — QA and code-signing checklist
 - [`CHANGELOG.md`](CHANGELOG.md) — Release history
-- [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) — Third-party licenses & bundled fonts
+- [`LICENSE`](LICENSE) & [`NOTICE`](NOTICE) — Apache-2.0 license and attribution notice
+- [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) — Complete third-party licenses & bundled OFL-1.1 font notices
+- [`MODEL_LICENSE_POLICY.md`](MODEL_LICENSE_POLICY.md) — Model license separation, acceptance & offline export policy
+- [`PRIVACY.md`](PRIVACY.md) — Zero-telemetry local-first privacy policy (KVKK / GDPR aligned)
+- [`DISCLAIMER.md`](DISCLAIMER.md) — Warranty disclaimer & limitation of liability
+- [`TRADEMARKS.md`](TRADEMARKS.md) — NidusByte brand & trademark policy
+- [`SECURITY.md`](SECURITY.md) — Vulnerability disclosure policy
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) — Contribution guidelines & quality bar
 
 ---
 
