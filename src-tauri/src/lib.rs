@@ -87,6 +87,13 @@ pub fn run() {
             commands::api_server_start,
             commands::api_server_stop,
             commands::api_server_rotate_key,
+            commands::chat_sessions_list,
+            commands::chat_session_save,
+            commands::chat_session_delete,
+            commands::model_prefs_get_all,
+            commands::model_prefs_save,
+            commands::training_dataset_status,
+            commands::training_example_save,
         ])
         .run(tauri::generate_context!())
         .expect("error while running NidusByte application");

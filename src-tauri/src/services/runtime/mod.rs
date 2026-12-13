@@ -12,8 +12,8 @@ use std::time::{Duration, Instant};
 use reqwest::Client;
 
 use crate::adapters::llama_cpp::{
-    build_llama_server_args, check_health, locate_llama_server_binary, pick_loopback_port,
-    stream_chat_completion, HealthStatus,
+    build_llama_server_args, check_health, detect_llama_server_version, locate_llama_server_binary,
+    pick_loopback_port, stream_chat_completion, HealthStatus,
 };
 use crate::domain::runtime::classify_runtime_error;
 use crate::domain::{
@@ -39,6 +39,7 @@ pub struct RuntimeSupervisor {
     last_error: Mutex<Option<String>>,
     oom_detected: AtomicBool,
     suggested_fallback: Mutex<Option<String>>,
+    cached_version: Mutex<Option<(PathBuf, Option<String>)>>,
     cancel_flags: Mutex<HashMap<String, Arc<AtomicBool>>>,
     seq: AtomicU64,
 }
@@ -57,6 +58,7 @@ impl RuntimeSupervisor {
             last_error: Mutex::new(None),
             oom_detected: AtomicBool::new(false),
             suggested_fallback: Mutex::new(None),
+            cached_version: Mutex::new(None),
             cancel_flags: Mutex::new(HashMap::new()),
             seq: AtomicU64::new(0),
         }
@@ -71,6 +73,9 @@ impl RuntimeSupervisor {
     }
 
     pub fn rescan(&self) -> RuntimeStatusSnapshot {
+        if let Ok(mut ver) = self.cached_version.lock() {
+            *ver = None;
+        }
         let binary_path = locate_llama_server_binary(&self.runtimes_dir);
         if binary_path.is_some() {
             let current = self
@@ -111,12 +116,28 @@ impl RuntimeSupervisor {
             current_state = RuntimeState::Ready;
         }
 
+        let binary_version = binary_path.as_ref().and_then(|path| {
+            if let Ok(mut guard) = self.cached_version.lock() {
+                if let Some((cached_path, cached_ver)) = guard.as_ref() {
+                    if cached_path == path {
+                        return cached_ver.clone();
+                    }
+                }
+                let detected = detect_llama_server_version(path);
+                *guard = Some((path.clone(), detected.clone()));
+                detected
+            } else {
+                None
+            }
+        });
+
         RuntimeStatusSnapshot {
             state: current_state,
             active_model_id,
             port,
             backend,
             binary_path: binary_path.map(|p| p.to_string_lossy().to_string()),
+            binary_version,
             managed_runtime_dir: Some(
                 self.runtimes_dir
                     .join("llama_cpp")

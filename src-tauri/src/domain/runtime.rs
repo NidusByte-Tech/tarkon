@@ -34,6 +34,8 @@ pub struct RuntimeStatusSnapshot {
     pub backend: AccelerationBackend,
     pub binary_path: Option<String>,
     #[serde(default)]
+    pub binary_version: Option<String>,
+    #[serde(default)]
     pub managed_runtime_dir: Option<String>,
     pub config: Option<RuntimeConfig>,
     pub last_error: Option<String>,
@@ -54,6 +56,8 @@ pub struct InferenceOptions {
     pub temperature: Option<f32>,
     pub top_p: Option<f32>,
     pub max_tokens: Option<u32>,
+    #[serde(default)]
+    pub enable_thinking: Option<bool>,
 }
 
 impl Default for InferenceOptions {
@@ -61,7 +65,8 @@ impl Default for InferenceOptions {
         Self {
             temperature: Some(0.7),
             top_p: Some(0.9),
-            max_tokens: Some(512),
+            max_tokens: Some(1024),
+            enable_thinking: Some(false),
         }
     }
 }

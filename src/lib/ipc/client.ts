@@ -12,6 +12,7 @@ import type {
   CatalogSearchRequest,
   CatalogSearchResponse,
   ChatMessage,
+  ChatSession,
   CompatibilityReport,
   DownloadJob,
   HardwareSnapshot,
@@ -20,12 +21,14 @@ import type {
   InferenceStartResult,
   InstallationPlan,
   InstalledModelManifest,
+  ModelPreferences,
   ModelUpdateCheckResult,
   OfflineExportResult,
   RuntimeProfile,
   RuntimeStatusSnapshot,
   Settings,
   SettingsPatch,
+  TrainingDatasetStatus,
 } from "./types";
 
 declare global {
@@ -469,5 +472,64 @@ export const ipcClient = {
       throw desktopRuntimeRequiredError("API key rotation");
     }
     return invokeTyped<ApiServerStatus>("api_server_rotate_key");
+  },
+
+  async chatSessionsList(): Promise<ChatSession[]> {
+    if (!isTauriRuntime()) {
+      return [];
+    }
+    return invokeTyped<ChatSession[]>("chat_sessions_list");
+  },
+
+  async chatSessionSave(session: ChatSession): Promise<ChatSession> {
+    if (!isTauriRuntime()) {
+      return { ...session, updatedAt: new Date().toISOString() };
+    }
+    return invokeTyped<ChatSession>("chat_session_save", { session });
+  },
+
+  async chatSessionDelete(sessionId: string): Promise<boolean> {
+    if (!isTauriRuntime()) {
+      return true;
+    }
+    return invokeTyped<boolean>("chat_session_delete", { sessionId });
+  },
+
+  async modelPrefsGetAll(): Promise<Record<string, ModelPreferences>> {
+    if (!isTauriRuntime()) {
+      return {};
+    }
+    return invokeTyped<Record<string, ModelPreferences>>("model_prefs_get_all");
+  },
+
+  async modelPrefsSave(prefs: ModelPreferences): Promise<ModelPreferences> {
+    if (!isTauriRuntime()) {
+      return prefs;
+    }
+    return invokeTyped<ModelPreferences>("model_prefs_save", { prefs });
+  },
+
+  async trainingDatasetStatus(): Promise<TrainingDatasetStatus> {
+    if (!isTauriRuntime()) {
+      return { count: 0, path: "" };
+    }
+    return invokeTyped<TrainingDatasetStatus>("training_dataset_status");
+  },
+
+  async trainingExampleSave(params: {
+    systemPrompt?: string | null;
+    userContent: string;
+    assistantContent: string;
+    modelId?: string | null;
+  }): Promise<TrainingDatasetStatus> {
+    if (!isTauriRuntime()) {
+      return { count: 1, path: "" };
+    }
+    return invokeTyped<TrainingDatasetStatus>("training_example_save", {
+      systemPrompt: params.systemPrompt ?? null,
+      userContent: params.userContent,
+      assistantContent: params.assistantContent,
+      modelId: params.modelId ?? null,
+    });
   },
 };

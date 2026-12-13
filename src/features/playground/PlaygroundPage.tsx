@@ -1,39 +1,64 @@
 import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
+  BookmarkCheck,
+  BookmarkPlus,
   Bot,
   Check,
   Copy,
   Download,
   ExternalLink,
+  FileText,
   FolderOpen,
+  History,
+  Paperclip,
   Play,
+  Plus,
   RefreshCw,
+  Save,
   Send,
   SlidersHorizontal,
   Square,
   Terminal,
   Trash2,
   User,
+  X,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { EmptyState } from "@/components/EmptyState";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { ThemedSelect } from "@/components/ThemedSelect";
+import { formatBytes } from "@/lib/format/bytes";
 import type {
   ChatMessage,
+  ChatSession,
   InferenceOptions,
   InstalledModelManifest,
+  ModelPreferences,
   RuntimeProfile,
   RuntimeState,
   RuntimeStatusSnapshot,
+  TrainingDatasetStatus,
 } from "@/lib/ipc/types";
+
+interface AttachedDoc {
+  id: string;
+  name: string;
+  sizeBytes: number;
+  content: string;
+}
+
+const MAX_ATTACHMENT_CHARS = 24_000;
 
 interface PlaygroundPageProps {
   models: InstalledModelManifest[];
   runtimeStatus: RuntimeStatusSnapshot;
   messages: ChatMessage[];
+  chatSessions?: ChatSession[];
+  activeSessionId?: string;
+  modelPrefs?: Record<string, ModelPreferences>;
+  trainingDataset?: TrainingDatasetStatus;
   isStarting: boolean;
   isInstallingRuntime?: boolean;
   offlineMode?: boolean;
@@ -49,13 +74,24 @@ interface PlaygroundPageProps {
   onSendMessage: (
     content: string,
     options: InferenceOptions,
+    systemPrompt?: string,
   ) => Promise<void>;
   onCancelGeneration: () => Promise<void>;
   onClearChat: () => void;
+  onSelectSession?: (session: ChatSession) => void;
+  onDeleteSession?: (sessionId: string) => Promise<void>;
+  onSaveModelPrefs?: (prefs: ModelPreferences) => Promise<void>;
+  onSaveTrainingExample?: (params: {
+    systemPrompt?: string | null;
+    userContent: string;
+    assistantContent: string;
+    modelId?: string | null;
+  }) => Promise<void>;
   onGoToModels: () => void;
 }
 
 const PROFILES: readonly RuntimeProfile[] = ["eco", "balanced", "performance"];
+const SYSTEM_PRESET_KEYS = ["general", "coding", "editor", "summarizer"] as const;
 
 function runtimeBadgeClass(state: RuntimeState): string {
   switch (state) {
@@ -124,10 +160,29 @@ function parseMessageSegments(content: string): MessageSegment[] {
   return segments.length > 0 ? segments : [{ type: "text", content }];
 }
 
-/** Renders safe inline Markdown (**bold**, *italic*, `code`) as React nodes (zero raw HTML). */
+function formatLatexMath(raw: string): string {
+  return raw
+    .replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g, "($1 / $2)")
+    .replace(/\\sqrt\{([^}]+)\}/g, "√($1)")
+    .replace(/\\times\b/g, "×")
+    .replace(/\\cdot\b/g, "·")
+    .replace(/\\div\b/g, "÷")
+    .replace(/\\pm\b/g, "±")
+    .replace(/\\leq?\b/g, "≤")
+    .replace(/\\geq?\b/g, "≥")
+    .replace(/\\neq?\b/g, "≠")
+    .replace(/\\approx\b/g, "≈")
+    .replace(/\\infty\b/g, "∞")
+    .replace(/\\pi\b/g, "π")
+    .replace(/\\left|\\right/g, "")
+    .trim();
+}
+
+/** Renders safe inline Markdown (**bold**, *italic*, `code`, and $LaTeX$ math) as React nodes (zero raw HTML). */
 function renderInlineMarkdown(text: string): React.ReactNode[] {
   const nodes: React.ReactNode[] = [];
-  const inlineRegex = /\*\*([^*]+)\*\*|`([^`]+)`|\*([^*]+)\*/g;
+  const inlineRegex =
+    /\$\$([\s\S]+?)\$\$|\$([^$\n]+?)\$|\*\*([^*\n]+?)\*\*|`([^`\n]+?)`|(?<![\w*])\*(?!\s)([^*\n]+?)(?<!\s)\*(?![\w*])/g;
   let lastIndex = 0;
   let match: RegExpExecArray | null;
   let key = 0;
@@ -138,26 +193,44 @@ function renderInlineMarkdown(text: string): React.ReactNode[] {
     }
     if (match[1] !== undefined) {
       nodes.push(
+        <span
+          key={key++}
+          className="my-1 block rounded bg-[var(--bg-sidebar)] px-2.5 py-1.5 font-mono text-xs text-[var(--text-primary)]"
+        >
+          {formatLatexMath(match[1])}
+        </span>,
+      );
+    } else if (match[2] !== undefined) {
+      nodes.push(
+        <span
+          key={key++}
+          className="rounded bg-[var(--bg-sidebar)] px-1.5 py-0.5 font-mono text-[0.92em] text-[var(--text-primary)]"
+        >
+          {formatLatexMath(match[2])}
+        </span>,
+      );
+    } else if (match[3] !== undefined) {
+      nodes.push(
         <strong
           key={key++}
           className="font-semibold text-[var(--text-primary)]"
         >
-          {match[1]}
+          {match[3]}
         </strong>,
       );
-    } else if (match[2] !== undefined) {
+    } else if (match[4] !== undefined) {
       nodes.push(
         <code
           key={key++}
           className="rounded bg-[var(--bg-sidebar)] px-1.5 py-0.5 font-mono text-[0.85em] text-[var(--accent-primary)]"
         >
-          {match[2]}
+          {match[4]}
         </code>,
       );
-    } else if (match[3] !== undefined) {
+    } else if (match[5] !== undefined) {
       nodes.push(
         <em key={key++} className="italic">
-          {match[3]}
+          {match[5]}
         </em>,
       );
     }
@@ -285,6 +358,10 @@ export function PlaygroundPage({
   models,
   runtimeStatus,
   messages,
+  chatSessions = [],
+  activeSessionId,
+  modelPrefs = {},
+  trainingDataset,
   isStarting,
   isInstallingRuntime = false,
   offlineMode = false,
@@ -296,19 +373,78 @@ export function PlaygroundPage({
   onSendMessage,
   onCancelGeneration,
   onClearChat,
+  onSelectSession,
+  onDeleteSession,
+  onSaveModelPrefs,
+  onSaveTrainingExample,
   onGoToModels,
 }: PlaygroundPageProps) {
   const { t } = useTranslation();
-  const [selectedModelId, setSelectedModelId] = useState<string>(
-    runtimeStatus.activeModelId ?? models[0]?.id ?? "",
+  const initialModelId = runtimeStatus.activeModelId ?? models[0]?.id ?? "";
+  const initialPrefs = initialModelId ? modelPrefs[initialModelId] : undefined;
+
+  const [selectedModelId, setSelectedModelId] = useState<string>(initialModelId);
+  const [profile, setProfile] = useState<RuntimeProfile>(
+    initialPrefs?.profile ?? "balanced",
   );
-  const [profile, setProfile] = useState<RuntimeProfile>("balanced");
   const [prompt, setPrompt] = useState("");
-  const [temperature, setTemperature] = useState(0.7);
-  const [maxTokens, setMaxTokens] = useState(1024);
+  const [temperature, setTemperature] = useState(
+    initialPrefs?.temperature ?? 0.7,
+  );
+  const [maxTokens, setMaxTokens] = useState(initialPrefs?.maxTokens ?? 1024);
+  const [systemPrompt, setSystemPrompt] = useState(
+    initialPrefs?.systemPrompt ?? "",
+  );
+  const [enableThinking, setEnableThinking] = useState(
+    initialPrefs?.enableThinking ?? false,
+  );
   const [inspectorOpen, setInspectorOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyQuery, setHistoryQuery] = useState("");
+  const [attachments, setAttachments] = useState<AttachedDoc[]>([]);
+  const [savedExampleIdx, setSavedExampleIdx] = useState<
+    Record<number, boolean>
+  >({});
+  const [prefsSavedFlash, setPrefsSavedFlash] = useState(false);
   const [copiedPath, setCopiedPath] = useState(false);
   const messagesListRef = useRef<HTMLDivElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleModelSelectionChange = (nextModelId: string) => {
+    setSelectedModelId(nextModelId);
+    const saved = modelPrefs[nextModelId];
+    if (saved) {
+      setProfile(saved.profile);
+      setTemperature(saved.temperature);
+      setMaxTokens(saved.maxTokens);
+      setSystemPrompt(saved.systemPrompt);
+      setEnableThinking(saved.enableThinking);
+    }
+  };
+
+  const handleAttachFiles = async (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+    const added: AttachedDoc[] = [];
+    for (const file of Array.from(fileList)) {
+      try {
+        const text = await file.text();
+        added.push({
+          id: `${file.name}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          name: file.name,
+          sizeBytes: file.size,
+          content: text.slice(0, MAX_ATTACHMENT_CHARS),
+        });
+      } catch {
+        // skip unreadable files
+      }
+    }
+    if (added.length > 0) {
+      setAttachments((prev) => [...prev, ...added]);
+    }
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
 
   useEffect(() => {
     const el = messagesListRef.current;
@@ -347,13 +483,38 @@ export function PlaygroundPage({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const trimmed = prompt.trim();
-    if (!trimmed || !isRunning || isGenerating) return;
+    if ((!trimmed && attachments.length === 0) || !isRunning || isGenerating) {
+      return;
+    }
+
+    let finalPrompt = trimmed;
+    if (attachments.length > 0) {
+      const docsBlock = attachments
+        .map(
+          (doc) =>
+            `[Document: ${doc.name}]\n${doc.content}\n[/Document]`,
+        )
+        .join("\n\n");
+      finalPrompt = trimmed
+        ? `${docsBlock}\n\n${trimmed}`
+        : docsBlock;
+    }
+
     setPrompt("");
-    await onSendMessage(trimmed, {
+    setAttachments([]);
+
+    const opts: InferenceOptions = {
       temperature,
       topP: 0.9,
       maxTokens,
-    });
+      ...(enableThinking ? { enableThinking: true } : {}),
+    };
+
+    if (systemPrompt.trim().length > 0) {
+      await onSendMessage(finalPrompt, opts, systemPrompt.trim());
+    } else {
+      await onSendMessage(finalPrompt, opts);
+    }
   }
 
   return (
@@ -543,7 +704,7 @@ export function PlaygroundPage({
           <ThemedSelect
             ariaLabel={t("pages.playground.selectModel")}
             value={effectiveModelId}
-            onChange={setSelectedModelId}
+            onChange={handleModelSelectionChange}
             disabled={isRunning || isStarting}
             className="min-w-[200px] flex-1"
             options={models.map((m) => ({
@@ -611,11 +772,106 @@ export function PlaygroundPage({
       </section>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        {/* Optional Left Collapsible Chat History Panel */}
+        {historyOpen ? (
+          <aside
+            aria-label={t("pages.playground.historyTitle")}
+            className="flex max-h-[540px] flex-col rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 lg:col-span-3"
+            style={{ boxShadow: "var(--shadow-card)" }}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                {t("pages.playground.historyTitle")}
+              </h2>
+              <button
+                type="button"
+                onClick={() => {
+                  onClearChat();
+                  setSavedExampleIdx({});
+                }}
+                className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-1 text-[11px] font-medium text-[var(--accent-primary)] hover:border-[var(--accent-primary)]"
+              >
+                <Plus className="h-3 w-3" aria-hidden="true" />
+                <span>{t("pages.playground.newChat")}</span>
+              </button>
+            </div>
+
+            <input
+              type="search"
+              value={historyQuery}
+              onChange={(e) => setHistoryQuery(e.target.value)}
+              placeholder={t("pages.playground.historySearch")}
+              className="mt-2.5 w-full rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
+            />
+
+            <div className="mt-3 flex-1 space-y-1.5 overflow-y-auto">
+              {chatSessions
+                .filter((s) =>
+                  historyQuery.trim()
+                    ? s.title
+                        .toLowerCase()
+                        .includes(historyQuery.trim().toLowerCase())
+                    : true,
+                )
+                .map((session) => {
+                  const isActive = session.id === activeSessionId;
+                  return (
+                    <div
+                      key={session.id}
+                      className={`group flex items-center justify-between gap-1.5 rounded-[var(--radius-sm)] border px-2.5 py-2 text-xs transition-colors ${
+                        isActive
+                          ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
+                          : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--border-strong)]"
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSelectSession?.(session);
+                          setSystemPrompt(session.systemPrompt ?? "");
+                          setSavedExampleIdx({});
+                        }}
+                        className="min-w-0 flex-1 text-left"
+                      >
+                        <p className="truncate font-medium">{session.title}</p>
+                        <p className="mt-0.5 font-mono text-[10px] text-[var(--text-muted)]">
+                          {session.messages.length}{" "}
+                          {t("pages.playground.messagesUnit")}
+                        </p>
+                      </button>
+                      {onDeleteSession ? (
+                        <button
+                          type="button"
+                          aria-label={t("pages.models.delete")}
+                          onClick={() => void onDeleteSession(session.id)}
+                          className="rounded p-1 text-[var(--text-muted)] opacity-70 hover:bg-[var(--status-error-bg)] hover:text-[var(--status-error-fg)] hover:opacity-100"
+                        >
+                          <Trash2 className="h-3 w-3" aria-hidden="true" />
+                        </button>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              {chatSessions.length === 0 ? (
+                <p className="py-6 text-center text-[11px] text-[var(--text-muted)]">
+                  {t("pages.playground.historyEmpty")}
+                </p>
+              ) : null}
+            </div>
+          </aside>
+        ) : null}
+
         {/* Main Chat Surface */}
         <section
           aria-label={t("pages.playground.transcriptLabel")}
           className={`flex min-h-[480px] flex-col justify-between rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] ${
-            inspectorOpen ? "lg:col-span-8" : "lg:col-span-12"
+            historyOpen && inspectorOpen
+              ? "lg:col-span-5"
+              : historyOpen
+                ? "lg:col-span-9"
+                : inspectorOpen
+                  ? "lg:col-span-8"
+                  : "lg:col-span-12"
           }`}
           style={{ boxShadow: "var(--shadow-card)" }}
         >
@@ -636,11 +892,30 @@ export function PlaygroundPage({
             </div>
 
             <div className="flex items-center gap-2">
+              {onSelectSession ? (
+                <button
+                  type="button"
+                  aria-pressed={historyOpen}
+                  onClick={() => setHistoryOpen((prev) => !prev)}
+                  className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                >
+                  <History className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{t("pages.playground.historyTitle")}</span>
+                  {chatSessions.length > 0 ? (
+                    <span className="rounded-full bg-[var(--status-muted-bg)] px-1.5 font-mono text-[10px]">
+                      {chatSessions.length}
+                    </span>
+                  ) : null}
+                </button>
+              ) : null}
               {messages.length > 0 ? (
                 <button
                   type="button"
-                  onClick={onClearChat}
-                  className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] px-2 py-1 text-xs text-[var(--text-muted)] hover:bg-[var(--bg-canvas)] hover:text-[var(--text-primary)]"
+                  onClick={() => {
+                    onClearChat();
+                    setSavedExampleIdx({});
+                  }}
+                  className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-[var(--radius-sm)] px-2 text-xs text-[var(--text-muted)] hover:bg-[var(--bg-canvas)] hover:text-[var(--text-primary)]"
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{t("pages.playground.clearChat")}</span>
@@ -650,7 +925,7 @@ export function PlaygroundPage({
                 type="button"
                 aria-pressed={inspectorOpen}
                 onClick={() => setInspectorOpen((prev) => !prev)}
-                className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{t("pages.playground.toggleInspector")}</span>
@@ -717,6 +992,60 @@ export function PlaygroundPage({
                           isGenerating && !isUser && idx === messages.length - 1
                         }
                       />
+                      {!isUser &&
+                      onSaveTrainingExample &&
+                      msg.content.trim().length > 0 &&
+                      !(isGenerating && idx === messages.length - 1) &&
+                      idx > 0 &&
+                      messages[idx - 1]?.role === "user" ? (
+                        <div className="mt-2 flex justify-end border-t border-[var(--border-subtle)] pt-1.5">
+                          <button
+                            type="button"
+                            disabled={savedExampleIdx[idx]}
+                            onClick={() => {
+                              const prevUser = messages[idx - 1]?.content ?? "";
+                              const cleanAssistant = msg.content
+                                .replace(/<think>[\s\S]*?(?:<\/think>|$)/g, "")
+                                .trim();
+                              void onSaveTrainingExample({
+                                systemPrompt: systemPrompt.trim() || null,
+                                userContent: prevUser,
+                                assistantContent:
+                                  cleanAssistant || msg.content.trim(),
+                                modelId: effectiveModelId || null,
+                              }).then(() => {
+                                setSavedExampleIdx((prev) => ({
+                                  ...prev,
+                                  [idx]: true,
+                                }));
+                              });
+                            }}
+                            className="inline-flex items-center gap-1 font-mono text-[10px] text-[var(--text-muted)] transition-colors hover:text-[var(--accent-primary)] disabled:text-[var(--accent-primary)]"
+                          >
+                            {savedExampleIdx[idx] ? (
+                              <>
+                                <BookmarkCheck
+                                  className="h-3 w-3"
+                                  aria-hidden="true"
+                                />
+                                <span>
+                                  {t("pages.playground.trainingSaved")}
+                                </span>
+                              </>
+                            ) : (
+                              <>
+                                <BookmarkPlus
+                                  className="h-3 w-3"
+                                  aria-hidden="true"
+                                />
+                                <span>
+                                  {t("pages.playground.saveTrainingExample")}
+                                </span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      ) : null}
                     </div>
                   </div>
                 );
@@ -724,12 +1053,61 @@ export function PlaygroundPage({
             )}
           </div>
 
-          {/* Modern Composer */}
+          {/* Modern Composer with Local Document Attachments */}
           <form
             onSubmit={(e) => void handleSubmit(e)}
             className="border-t border-[var(--border-subtle)] p-4"
           >
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              accept=".txt,.md,.csv,.json,.xml,.yaml,.yml,.log,.ts,.tsx,.js,.jsx,.py,.rs,.html,.css"
+              onChange={(e) => void handleAttachFiles(e.target.files)}
+              className="hidden"
+            />
+
+            {attachments.length > 0 ? (
+              <div className="mb-2 flex flex-wrap gap-1.5">
+                {attachments.map((doc) => (
+                  <span
+                    key={doc.id}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] px-2.5 py-0.5 font-mono text-[11px] text-[var(--accent-primary)]"
+                  >
+                    <FileText className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span className="max-w-[160px] truncate">{doc.name}</span>
+                    <span className="text-[10px] opacity-80">
+                      ({formatBytes(doc.sizeBytes, "")})
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={t("actions.dismiss")}
+                      onClick={() =>
+                        setAttachments((prev) =>
+                          prev.filter((a) => a.id !== doc.id),
+                        )
+                      }
+                      className="rounded-full p-0.5 hover:bg-[var(--bg-canvas)]"
+                    >
+                      <X className="h-2.5 w-2.5" aria-hidden="true" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            ) : null}
+
             <div className="flex items-end gap-2 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2 focus-within:border-[var(--accent-primary)]">
+              <button
+                type="button"
+                disabled={!isRunning || isGenerating}
+                title={t("pages.playground.attachDocument")}
+                aria-label={t("pages.playground.attachDocument")}
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)] disabled:opacity-50"
+              >
+                <Paperclip className="h-4 w-4" aria-hidden="true" />
+              </button>
+
               <textarea
                 rows={2}
                 value={prompt}
@@ -757,7 +1135,9 @@ export function PlaygroundPage({
               ) : (
                 <button
                   type="submit"
-                  disabled={!isRunning || !prompt.trim()}
+                  disabled={
+                    !isRunning || (!prompt.trim() && attachments.length === 0)
+                  }
                   className="inline-flex shrink-0 items-center gap-1.5 rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-primary-fg)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
                 >
                   <Send className="h-3.5 w-3.5" aria-hidden="true" />
@@ -775,11 +1155,74 @@ export function PlaygroundPage({
             className="space-y-4 self-start rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 lg:col-span-4"
             style={{ boxShadow: "var(--shadow-card)" }}
           >
-            <h2 className="font-display text-sm font-semibold text-[var(--text-primary)]">
-              {t("pages.playground.parametersTitle")}
-            </h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-sm font-semibold text-[var(--text-primary)]">
+                {t("pages.playground.parametersTitle")}
+              </h2>
+              {onSaveModelPrefs && effectiveModelId ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    void onSaveModelPrefs({
+                      modelId: effectiveModelId,
+                      profile,
+                      temperature,
+                      maxTokens,
+                      systemPrompt,
+                      enableThinking,
+                    }).then(() => {
+                      setPrefsSavedFlash(true);
+                      window.setTimeout(() => setPrefsSavedFlash(false), 1800);
+                    });
+                  }}
+                  className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-1 text-[10px] font-medium text-[var(--accent-primary)] hover:border-[var(--accent-primary)]"
+                >
+                  {prefsSavedFlash ? (
+                    <>
+                      <Check className="h-3 w-3" aria-hidden="true" />
+                      <span>{t("pages.playground.prefsSaved")}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Save className="h-3 w-3" aria-hidden="true" />
+                      <span>{t("pages.playground.saveModelPrefs")}</span>
+                    </>
+                  )}
+                </button>
+              ) : null}
+            </div>
 
             <div className="space-y-4 border-t border-[var(--border-subtle)] pt-4 text-xs">
+              {/* System Prompt Presets */}
+              <div className="space-y-1.5">
+                <p className="font-mono text-[11px] text-[var(--text-muted)]">
+                  {t("pages.playground.systemPromptLabel")}
+                </p>
+                <div className="flex flex-wrap gap-1">
+                  {SYSTEM_PRESET_KEYS.map((key) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() =>
+                        setSystemPrompt(
+                          t(`pages.playground.systemPresets.${key}.prompt`),
+                        )
+                      }
+                      className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-secondary)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
+                    >
+                      {t(`pages.playground.systemPresets.${key}.label`)}
+                    </button>
+                  ))}
+                </div>
+                <textarea
+                  rows={3}
+                  value={systemPrompt}
+                  onChange={(e) => setSystemPrompt(e.target.value)}
+                  placeholder={t("pages.playground.systemPromptPlaceholder")}
+                  className="w-full resize-none rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
+                />
+              </div>
+
               <label className="block">
                 <div className="flex justify-between font-mono">
                   <span className="text-[var(--text-muted)]">Temperature</span>
@@ -821,6 +1264,49 @@ export function PlaygroundPage({
                   {t("pages.playground.maxTokensHint")}
                 </p>
               </label>
+
+              {/* Thinking Mode Toggle */}
+              <label className="flex cursor-pointer items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2">
+                <span className="text-[11px] text-[var(--text-secondary)]">
+                  {t("pages.playground.enableThinkingLabel")}
+                </span>
+                <input
+                  type="checkbox"
+                  checked={enableThinking}
+                  onChange={(e) => setEnableThinking(e.target.checked)}
+                  className="h-3.5 w-3.5 accent-[var(--accent-primary)]"
+                />
+              </label>
+
+              {/* Training Dataset Counter & llama.cpp Version */}
+              <div className="space-y-2 border-t border-[var(--border-subtle)] pt-3 text-[11px]">
+                {trainingDataset ? (
+                  <div className="flex items-center justify-between text-[var(--text-muted)]">
+                    <span>{t("pages.playground.trainingDatasetCount")}</span>
+                    <span className="font-mono font-semibold text-[var(--text-primary)]">
+                      {trainingDataset.count} JSONL
+                    </span>
+                  </div>
+                ) : null}
+
+                {runtimeStatus.binaryVersion ? (
+                  <div className="flex items-center justify-between gap-2 text-[var(--text-muted)]">
+                    <span className="truncate font-mono text-[10px]">
+                      {runtimeStatus.binaryVersion}
+                    </span>
+                    {onInstallRuntime ? (
+                      <button
+                        type="button"
+                        disabled={isInstallingRuntime || offlineMode}
+                        onClick={() => void onInstallRuntime()}
+                        className="shrink-0 font-medium text-[var(--accent-primary)] hover:underline disabled:opacity-50"
+                      >
+                        {t("pages.playground.updateRuntime")}
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
             </div>
           </aside>
         ) : null}

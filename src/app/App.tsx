@@ -34,6 +34,7 @@ import type {
   AppUpdateInfo,
   BenchmarkResult,
   ChatMessage,
+  ChatSession,
   DownloadJob,
   HardwareSnapshot,
   InferenceDeltaEvent,
@@ -41,6 +42,7 @@ import type {
   InferenceOptions,
   InstallationPlan,
   InstalledModelManifest,
+  ModelPreferences,
   ModelUpdateCheckResult,
   OfflineExportResult,
   RuntimeProfile,
@@ -48,6 +50,7 @@ import type {
   Settings,
   SettingsPatch,
   ThemeMode,
+  TrainingDatasetStatus,
 } from "@/lib/ipc/types";
 
 function resolveTheme(mode: ThemeMode): "dark" | "light" {
@@ -97,8 +100,31 @@ export function App() {
   const [isStartingRuntime, setIsStartingRuntime] = useState(false);
   const [isInstallingRuntime, setIsInstallingRuntime] = useState(false);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [chatSessions, setChatSessions] = useState<ChatSession[]>([]);
+  const [activeSessionId, setActiveSessionId] = useState<string>(
+    () => `chat-${Date.now()}`,
+  );
+  const [activeSystemPrompt, setActiveSystemPrompt] = useState<string>("");
+  const [modelPrefs, setModelPrefs] = useState<Record<string, ModelPreferences>>(
+    {},
+  );
+  const [trainingDataset, setTrainingDataset] = useState<TrainingDatasetStatus>({
+    count: 0,
+    path: "",
+  });
   const [activeRequestId, setActiveRequestId] = useState<string | null>(null);
   const lastInferenceSeqRef = useRef<number>(0);
+  const latestChatRef = useRef<{
+    sessionId: string;
+    messages: ChatMessage[];
+    systemPrompt: string;
+    modelId: string | null;
+  }>({
+    sessionId: "",
+    messages: [],
+    systemPrompt: "",
+    modelId: null,
+  });
   const [benchmarks, setBenchmarks] = useState<BenchmarkResult[]>([]);
   const [isRunningBenchmark, setIsRunningBenchmark] = useState(false);
   const [apiServerStatus, setApiServerStatus] = useState<ApiServerStatus>({
@@ -138,6 +164,9 @@ export function App() {
           savedBenchmarks,
           apiStatus,
           tokenStatus,
+          sessions,
+          loadedPrefs,
+          datasetStatus,
         ] = await Promise.all([
           ipcClient.appInfo(),
           ipcClient.settingsGet(),
@@ -147,6 +176,9 @@ export function App() {
           ipcClient.benchmarkList(),
           ipcClient.apiServerStatus(),
           ipcClient.hfTokenStatus(),
+          ipcClient.chatSessionsList(),
+          ipcClient.modelPrefsGetAll(),
+          ipcClient.trainingDatasetStatus(),
         ]);
 
         if (!active) return;
@@ -158,6 +190,9 @@ export function App() {
         setBenchmarks(savedBenchmarks);
         setApiServerStatus(apiStatus);
         setHfTokenConfigured(tokenStatus.configured);
+        setChatSessions(sessions);
+        setModelPrefs(loadedPrefs);
+        setTrainingDataset(datasetStatus);
 
         if (!userModifiedSettingsRef.current) {
           const initialLanguage = isTauriRuntime()
@@ -201,6 +236,49 @@ export function App() {
     const resolved = resolveTheme(settings.theme);
     document.documentElement.dataset.theme = resolved;
   }, [settings.theme]);
+
+  useEffect(() => {
+    latestChatRef.current = {
+      sessionId: activeSessionId,
+      messages: chatMessages,
+      systemPrompt: activeSystemPrompt,
+      modelId: runtimeStatus.activeModelId,
+    };
+  }, [
+    activeSessionId,
+    chatMessages,
+    activeSystemPrompt,
+    runtimeStatus.activeModelId,
+  ]);
+
+  const persistCurrentChat = useCallback(async () => {
+    const { sessionId, messages, systemPrompt, modelId } =
+      latestChatRef.current;
+    if (!sessionId || messages.length === 0) return;
+    const firstUser = messages.find((m) => m.role === "user")?.content ?? "";
+    const title =
+      firstUser
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 48) || "New Chat";
+    try {
+      const saved = await ipcClient.chatSessionSave({
+        id: sessionId,
+        title,
+        modelId,
+        systemPrompt: systemPrompt.trim() || null,
+        messages,
+        createdAt: "",
+        updatedAt: "",
+      });
+      setChatSessions((prev) => [
+        saved,
+        ...prev.filter((s) => s.id !== saved.id),
+      ]);
+    } catch {
+      // ignore persistence errors during streaming teardown
+    }
+  }, []);
 
   useEffect(() => {
     document.documentElement.lang = settings.language;
@@ -343,6 +421,10 @@ export function App() {
           message: event.payload.error,
           retryable: false,
         });
+      } else {
+        window.setTimeout(() => {
+          void persistCurrentChat();
+        }, 50);
       }
     });
 
@@ -352,7 +434,7 @@ export function App() {
         fn();
       }
     };
-  }, []);
+  }, [persistCurrentChat]);
 
   const hasActiveDownloads = downloadJobs.some(
     (j) =>
@@ -573,15 +655,23 @@ export function App() {
   }, []);
 
   const handleSendMessage = useCallback(
-    async (content: string, options: InferenceOptions) => {
+    async (
+      content: string,
+      options: InferenceOptions,
+      systemPrompt?: string,
+    ) => {
       setIpcError(null);
+      const effectiveSystem = (systemPrompt ?? activeSystemPrompt).trim();
+      if (systemPrompt !== undefined) {
+        setActiveSystemPrompt(systemPrompt);
+      }
       const nextHistory: ChatMessage[] = [
         ...chatMessages,
         { role: "user", content },
       ];
       // Strip <think>...</think> reasoning blocks from prior assistant turns before sending
       // history to llama-server so multi-turn chats don't pollute or overflow the context window.
-      const payloadHistory: ChatMessage[] = nextHistory
+      const cleanedTurns: ChatMessage[] = nextHistory
         .map((msg) =>
           msg.role === "assistant"
             ? {
@@ -593,6 +683,10 @@ export function App() {
             : msg,
         )
         .filter((msg) => msg.content.length > 0);
+
+      const payloadHistory: ChatMessage[] = effectiveSystem
+        ? [{ role: "system", content: effectiveSystem }, ...cleanedTurns]
+        : cleanedTurns;
 
       setChatMessages([...nextHistory, { role: "assistant", content: "" }]);
       setActiveRequestId("pending");
@@ -607,7 +701,60 @@ export function App() {
         setActiveRequestId(null);
       }
     },
-    [chatMessages],
+    [chatMessages, activeSystemPrompt],
+  );
+
+  const handleNewChatSession = useCallback(() => {
+    setActiveSessionId(`chat-${Date.now()}`);
+    setChatMessages([]);
+  }, []);
+
+  const handleSelectChatSession = useCallback((session: ChatSession) => {
+    setActiveSessionId(session.id);
+    setChatMessages(session.messages);
+    setActiveSystemPrompt(session.systemPrompt ?? "");
+  }, []);
+
+  const handleDeleteChatSession = useCallback(
+    async (sessionId: string) => {
+      try {
+        await ipcClient.chatSessionDelete(sessionId);
+        setChatSessions((prev) => prev.filter((s) => s.id !== sessionId));
+        if (activeSessionId === sessionId) {
+          setActiveSessionId(`chat-${Date.now()}`);
+          setChatMessages([]);
+        }
+      } catch (err) {
+        setIpcError(normalizeIpcError(err));
+      }
+    },
+    [activeSessionId],
+  );
+
+  const handleSaveModelPrefs = useCallback(async (prefs: ModelPreferences) => {
+    try {
+      const saved = await ipcClient.modelPrefsSave(prefs);
+      setModelPrefs((prev) => ({ ...prev, [saved.modelId]: saved }));
+    } catch (err) {
+      setIpcError(normalizeIpcError(err));
+    }
+  }, []);
+
+  const handleSaveTrainingExample = useCallback(
+    async (params: {
+      systemPrompt?: string | null;
+      userContent: string;
+      assistantContent: string;
+      modelId?: string | null;
+    }) => {
+      try {
+        const status = await ipcClient.trainingExampleSave(params);
+        setTrainingDataset(status);
+      } catch (err) {
+        setIpcError(normalizeIpcError(err));
+      }
+    },
+    [],
   );
 
   const handleCancelGeneration = useCallback(async () => {
@@ -751,6 +898,10 @@ export function App() {
             models={installedModels}
             runtimeStatus={runtimeStatus}
             messages={chatMessages}
+            chatSessions={chatSessions}
+            activeSessionId={activeSessionId}
+            modelPrefs={modelPrefs}
+            trainingDataset={trainingDataset}
             isStarting={isStartingRuntime}
             isInstallingRuntime={isInstallingRuntime}
             offlineMode={settings.offlineMode}
@@ -761,7 +912,11 @@ export function App() {
             onRescanRuntime={handleRescanRuntime}
             onSendMessage={handleSendMessage}
             onCancelGeneration={handleCancelGeneration}
-            onClearChat={() => setChatMessages([])}
+            onClearChat={handleNewChatSession}
+            onSelectSession={handleSelectChatSession}
+            onDeleteSession={handleDeleteChatSession}
+            onSaveModelPrefs={handleSaveModelPrefs}
+            onSaveTrainingExample={handleSaveTrainingExample}
             onGoToModels={() => setActiveRoute("models")}
           />
         );

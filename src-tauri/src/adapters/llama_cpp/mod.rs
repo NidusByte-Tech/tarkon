@@ -194,6 +194,30 @@ fn find_file_recursive(dir: &Path, target_name: &str, depth: usize) -> Option<Pa
     None
 }
 
+/// Reads the version string reported by `llama-server --version` (hidden console on Windows).
+pub fn detect_llama_server_version(binary: &Path) -> Option<String> {
+    let mut cmd = std::process::Command::new(binary);
+    cmd.arg("--version");
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    let output = cmd.output().ok()?;
+    let combined = format!(
+        "{}\n{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    combined
+        .lines()
+        .map(str::trim)
+        .find(|line| line.to_ascii_lowercase().contains("version:"))
+        .or_else(|| combined.lines().map(str::trim).find(|l| !l.is_empty()))
+        .map(|s| s.chars().take(64).collect())
+}
+
 /// Checks `GET http://127.0.0.1:{port}/health`.
 pub async fn check_health(http: &Client, port: u16) -> HealthStatus {
     let url = format!("http://{LOOPBACK_HOST}:{port}/health");
@@ -269,7 +293,7 @@ where
         "top_p": options.top_p.unwrap_or(0.9).clamp(0.05, 1.0),
         "max_tokens": options.max_tokens.unwrap_or(1024).clamp(16, 8192),
         "chat_template_kwargs": {
-            "enable_thinking": false
+            "enable_thinking": options.enable_thinking.unwrap_or(false)
         }
     });
 

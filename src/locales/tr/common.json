@@ -2,7 +2,7 @@
   "brand": {
     "name": "NidusByte",
     "motto": "Native by Nature. Intelligent by Design.",
-    "stageBadge": "v0.1.0 — Sürüm Adayı"
+    "stageBadge": "v0.2.0 — Yerel Sohbet & Belgeler"
   },
   "common": {
     "unknown": "Bilinmiyor"
@@ -278,6 +278,39 @@
       "thinkingInProgress": "Yanıt hazırlanıyor...",
       "showThinking": "Düşünme Sürecini Göster",
       "hideThinking": "Düşünme Sürecini Gizle",
+      "historyTitle": "Geçmiş",
+      "newChat": "Yeni",
+      "historySearch": "Sohbetlerde ara...",
+      "historyEmpty": "Henüz kaydedilmiş sohbet yok.",
+      "messagesUnit": "mesaj",
+      "attachDocument": "Yerel belge ekle (.md, .txt, .csv, .json, kod)",
+      "systemPromptLabel": "Sistem İstemi (Rol)",
+      "systemPromptPlaceholder": "İsteğe bağlı özel sistem talimatı yazın...",
+      "systemPresets": {
+        "general": {
+          "label": "Genel",
+          "prompt": "Açık, doğru ve yardımsever yanıtlar veren yerel bir yapay zekâ asistanısın."
+        },
+        "coding": {
+          "label": "Kodlama",
+          "prompt": "Kıdemli bir yazılım mühendisisin. Temiz, güvenli ve üretime hazır kod örnekleriyle kısa ve net açıklamalar ver."
+        },
+        "editor": {
+          "label": "Editör",
+          "prompt": "Profesyonel bir Türkçe dil ve teknik metin editörüsün. Metinleri akıcı, anlaşılır ve imla kurallarına uygun hâle getir."
+        },
+        "summarizer": {
+          "label": "Özetleyici",
+          "prompt": "Verilen metin veya belgeleri ana noktaları kaçırmadan maddeler hâlinde öz ve net biçimde özetle."
+        }
+      },
+      "saveModelPrefs": "Model İçin Kaydet",
+      "prefsSaved": "Kaydedildi",
+      "enableThinkingLabel": "Düşünme Modunu Etkinleştir (Qwen3 / R1)",
+      "saveTrainingExample": "Eğitim Örneği Kaydet",
+      "trainingSaved": "JSONL'e Kaydedildi",
+      "trainingDatasetCount": "Yerel Eğitim Veri Seti",
+      "updateRuntime": "Motoru Güncelle",
       "states": {
         "not_installed": "Runtime Kurulu Değil",
         "ready": "Hazır",

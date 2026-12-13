@@ -18,6 +18,11 @@ use crate::services::api_server::{ApiServerStartConfig, ApiServerStatus};
 use crate::services::benchmark::{
     load_benchmarks, run_local_benchmark, save_benchmark_atomic, BenchmarkRunParams,
 };
+use crate::services::chats::{
+    append_training_example, delete_chat_session, list_chat_sessions, load_all_model_prefs,
+    save_chat_session, save_model_prefs, training_dataset_status as read_training_dataset_status,
+    ChatSession, ModelPreferences, TrainingDatasetStatus,
+};
 use crate::services::compatibility::{create_installation_plan, evaluate_repo_compatibility};
 use crate::services::downloads::StartDownloadParams;
 use crate::services::hardware::perform_hardware_scan;
@@ -862,6 +867,73 @@ pub async fn app_check_update(state: State<'_, AppState>) -> Result<AppUpdateInf
         offline_mode,
     )
     .await
+}
+
+/// Lists all locally saved chat sessions.
+#[tauri::command]
+pub fn chat_sessions_list(state: State<'_, AppState>) -> Result<Vec<ChatSession>, AppError> {
+    Ok(list_chat_sessions(&state.storage.root))
+}
+
+/// Creates or updates a local chat session atomically.
+#[tauri::command]
+pub fn chat_session_save(
+    state: State<'_, AppState>,
+    session: ChatSession,
+) -> Result<ChatSession, AppError> {
+    save_chat_session(&state.storage.root, session)
+}
+
+/// Deletes a local chat session by ID.
+#[tauri::command]
+pub fn chat_session_delete(
+    state: State<'_, AppState>,
+    session_id: String,
+) -> Result<bool, AppError> {
+    delete_chat_session(&state.storage.root, &session_id)
+}
+
+/// Loads all saved per-model preferences keyed by model ID.
+#[tauri::command]
+pub fn model_prefs_get_all(
+    state: State<'_, AppState>,
+) -> Result<std::collections::HashMap<String, ModelPreferences>, AppError> {
+    Ok(load_all_model_prefs(&state.storage.root))
+}
+
+/// Persists per-model Playground preferences atomically.
+#[tauri::command]
+pub fn model_prefs_save(
+    state: State<'_, AppState>,
+    prefs: ModelPreferences,
+) -> Result<ModelPreferences, AppError> {
+    save_model_prefs(&state.storage.root, prefs)
+}
+
+/// Returns the local JSONL training dataset example count and path.
+#[tauri::command]
+pub fn training_dataset_status(
+    state: State<'_, AppState>,
+) -> Result<TrainingDatasetStatus, AppError> {
+    Ok(read_training_dataset_status(&state.storage.root))
+}
+
+/// Appends one curated chat turn to `datasets/training_examples.jsonl`.
+#[tauri::command]
+pub fn training_example_save(
+    state: State<'_, AppState>,
+    system_prompt: Option<String>,
+    user_content: String,
+    assistant_content: String,
+    model_id: Option<String>,
+) -> Result<TrainingDatasetStatus, AppError> {
+    append_training_example(
+        &state.storage.root,
+        system_prompt.as_deref(),
+        &user_content,
+        &assistant_content,
+        model_id.as_deref(),
+    )
 }
 
 #[cfg(test)]

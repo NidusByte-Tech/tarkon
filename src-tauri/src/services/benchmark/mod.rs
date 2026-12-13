@@ -61,6 +61,7 @@ where
         temperature: Some(0.0),
         top_p: Some(1.0),
         max_tokens: Some(max_tokens),
+        enable_thinking: Some(false),
     };
 
     let cancel = AtomicBool::new(false);

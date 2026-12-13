@@ -2,7 +2,7 @@
   "brand": {
     "name": "NidusByte",
     "motto": "Native by Nature. Intelligent by Design.",
-    "stageBadge": "v0.1.0 — Release Ready"
+    "stageBadge": "v0.2.0 — Local Chat & Docs"
   },
   "common": {
     "unknown": "Unknown"
@@ -278,6 +278,39 @@
       "thinkingInProgress": "Preparing answer...",
       "showThinking": "Show Reasoning",
       "hideThinking": "Hide Reasoning",
+      "historyTitle": "History",
+      "newChat": "New",
+      "historySearch": "Search chats...",
+      "historyEmpty": "No saved conversations yet.",
+      "messagesUnit": "messages",
+      "attachDocument": "Attach local document (.md, .txt, .csv, .json, code)",
+      "systemPromptLabel": "System Prompt (Role)",
+      "systemPromptPlaceholder": "Optional custom system instructions...",
+      "systemPresets": {
+        "general": {
+          "label": "General",
+          "prompt": "You are a helpful, accurate, and concise local AI assistant."
+        },
+        "coding": {
+          "label": "Coding",
+          "prompt": "You are a senior software engineer. Provide clean, secure, production-ready code with concise explanations."
+        },
+        "editor": {
+          "label": "Editor",
+          "prompt": "You are a precise technical editor. Improve clarity, grammar, and structure while preserving meaning."
+        },
+        "summarizer": {
+          "label": "Summarizer",
+          "prompt": "Summarize the provided text or attached documents into clear, structured key bullet points."
+        }
+      },
+      "saveModelPrefs": "Save for Model",
+      "prefsSaved": "Saved",
+      "enableThinkingLabel": "Enable Thinking Mode (Qwen3 / R1)",
+      "saveTrainingExample": "Save Example",
+      "trainingSaved": "Saved to JSONL",
+      "trainingDatasetCount": "Local Training Dataset",
+      "updateRuntime": "Update Engine",
       "states": {
         "not_installed": "Runtime Not Installed",
         "ready": "Ready",

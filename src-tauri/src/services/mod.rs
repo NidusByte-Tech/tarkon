@@ -12,6 +12,7 @@
 pub mod api_server;
 pub mod benchmark;
 pub mod catalog;
+pub mod chats;
 pub mod compatibility;
 pub mod downloads;
 pub mod hardware;

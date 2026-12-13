@@ -348,6 +348,7 @@ export interface RuntimeStatusSnapshot {
   port: number | null;
   backend: AccelerationBackend;
   binaryPath: string | null;
+  binaryVersion?: string | null;
   managedRuntimeDir?: string | null;
   config: RuntimeConfig | null;
   lastError: string | null;
@@ -364,6 +365,7 @@ export interface InferenceOptions {
   temperature?: number;
   topP?: number;
   maxTokens?: number;
+  enableThinking?: boolean;
 }
 
 export interface InferenceStartResult {
@@ -450,4 +452,28 @@ export interface AppUpdateInfo {
   releaseUrl: string;
   publishedAt: string | null;
   assetDownloadUrl: string | null;
+}
+
+export interface ChatSession {
+  id: string;
+  title: string;
+  modelId: string | null;
+  systemPrompt: string | null;
+  messages: ChatMessage[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ModelPreferences {
+  modelId: string;
+  profile: RuntimeProfile;
+  temperature: number;
+  maxTokens: number;
+  systemPrompt: string;
+  enableThinking: boolean;
+}
+
+export interface TrainingDatasetStatus {
+  count: number;
+  path: string;
 }
