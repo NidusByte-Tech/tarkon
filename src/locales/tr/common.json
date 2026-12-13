@@ -2,7 +2,7 @@
   "brand": {
     "name": "NidusByte",
     "motto": "Native by Nature. Intelligent by Design.",
-    "stageBadge": "v0.2.0 — Yerel Sohbet & Belgeler"
+    "stageBadge": "v0.3.0 — Vision & IDE API"
   },
   "common": {
     "unknown": "Bilinmiyor"
@@ -284,6 +284,7 @@
       "historyEmpty": "Henüz kaydedilmiş sohbet yok.",
       "messagesUnit": "mesaj",
       "attachDocument": "Yerel belge ekle (.md, .txt, .csv, .json, kod)",
+      "attachImage": "Görsel ekle (Vision / mmproj — PNG, JPG, WebP)",
       "systemPromptLabel": "Sistem İstemi (Rol)",
       "systemPromptPlaceholder": "İsteğe bağlı özel sistem talimatı yazın...",
       "systemPresets": {

@@ -56,6 +56,7 @@ where
     let messages = vec![ChatMessage {
         role: "user".to_string(),
         content: DEFAULT_BENCHMARK_PROMPT.to_string(),
+        images: Vec::new(),
     }];
     let options = InferenceOptions {
         temperature: Some(0.0),

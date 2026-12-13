@@ -659,16 +659,18 @@ export function App() {
       content: string,
       options: InferenceOptions,
       systemPrompt?: string,
+      images?: string[],
     ) => {
       setIpcError(null);
       const effectiveSystem = (systemPrompt ?? activeSystemPrompt).trim();
       if (systemPrompt !== undefined) {
         setActiveSystemPrompt(systemPrompt);
       }
-      const nextHistory: ChatMessage[] = [
-        ...chatMessages,
-        { role: "user", content },
-      ];
+      const userMessage: ChatMessage =
+        images && images.length > 0
+          ? { role: "user", content, images }
+          : { role: "user", content };
+      const nextHistory: ChatMessage[] = [...chatMessages, userMessage];
       // Strip <think>...</think> reasoning blocks from prior assistant turns before sending
       // history to llama-server so multi-turn chats don't pollute or overflow the context window.
       const cleanedTurns: ChatMessage[] = nextHistory
@@ -682,7 +684,10 @@ export function App() {
               }
             : msg,
         )
-        .filter((msg) => msg.content.length > 0);
+        .filter(
+          (msg) =>
+            msg.content.length > 0 || (msg.images && msg.images.length > 0),
+        );
 
       const payloadHistory: ChatMessage[] = effectiveSystem
         ? [{ role: "system", content: effectiveSystem }, ...cleanedTurns]

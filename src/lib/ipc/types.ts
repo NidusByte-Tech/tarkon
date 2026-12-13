@@ -340,6 +340,7 @@ export interface RuntimeConfig {
   threads: number;
   gpuLayers: number;
   batchSize: number;
+  mmprojPath?: string | null;
 }
 
 export interface RuntimeStatusSnapshot {
@@ -359,6 +360,7 @@ export interface RuntimeStatusSnapshot {
 export interface ChatMessage {
   role: "system" | "user" | "assistant";
   content: string;
+  images?: string[];
 }
 
 export interface InferenceOptions {

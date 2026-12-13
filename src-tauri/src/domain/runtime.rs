@@ -23,6 +23,8 @@ pub struct RuntimeConfig {
     pub threads: u32,
     pub gpu_layers: u32,
     pub batch_size: u32,
+    #[serde(default)]
+    pub mmproj_path: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -48,6 +50,8 @@ pub struct RuntimeStatusSnapshot {
 pub struct ChatMessage {
     pub role: String,
     pub content: String,
+    #[serde(default)]
+    pub images: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -138,6 +142,7 @@ pub fn build_auto_config(
         threads,
         gpu_layers,
         batch_size,
+        mmproj_path: None,
     }
 }
 

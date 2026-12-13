@@ -49,7 +49,7 @@ pub fn build_llama_server_args(
     port: u16,
     config: &RuntimeConfig,
 ) -> Vec<String> {
-    vec![
+    let mut args = vec![
         "-m".to_string(),
         model_path.to_string_lossy().to_string(),
         "--host".to_string(),
@@ -64,7 +64,69 @@ pub fn build_llama_server_args(
         config.gpu_layers.min(999).to_string(),
         "-b".to_string(),
         config.batch_size.clamp(64, 4096).to_string(),
-    ]
+    ];
+    if let Some(ref mmproj) = config.mmproj_path {
+        if !mmproj.trim().is_empty() {
+            args.push("--mmproj".to_string());
+            args.push(mmproj.clone());
+        }
+    }
+    args
+}
+
+/// Discovers a companion multimodal projector (`*mmproj*.gguf`) in the same directory as `model_path`.
+pub fn find_mmproj_for_model(model_path: &Path) -> Option<PathBuf> {
+    let parent = model_path.parent()?;
+    let entries = std::fs::read_dir(parent).ok()?;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path.is_file() || path == model_path {
+            continue;
+        }
+        let lower = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .map(|n| n.to_ascii_lowercase())
+            .unwrap_or_default();
+        if lower.contains("mmproj") && lower.ends_with(".gguf") {
+            return Some(path);
+        }
+    }
+    None
+}
+
+/// Converts internal `ChatMessage`s into OpenAI-compatible JSON (supporting multimodal image parts).
+pub fn serialize_chat_messages(messages: &[ChatMessage]) -> serde_json::Value {
+    let serialized: Vec<serde_json::Value> = messages
+        .iter()
+        .map(|msg| {
+            if msg.images.is_empty() {
+                json!({
+                    "role": msg.role,
+                    "content": msg.content,
+                })
+            } else {
+                let mut parts = Vec::new();
+                if !msg.content.trim().is_empty() {
+                    parts.push(json!({
+                        "type": "text",
+                        "text": msg.content,
+                    }));
+                }
+                for img in &msg.images {
+                    parts.push(json!({
+                        "type": "image_url",
+                        "image_url": { "url": img },
+                    }));
+                }
+                json!({
+                    "role": msg.role,
+                    "content": parts,
+                })
+            }
+        })
+        .collect();
+    serde_json::Value::Array(serialized)
 }
 
 /// Locates `llama-server` (`llama-server.exe` on Windows) inside NidusByte's managed runtimes dir,
@@ -287,7 +349,7 @@ where
 {
     let url = format!("http://{LOOPBACK_HOST}:{port}/v1/chat/completions");
     let body = json!({
-        "messages": messages,
+        "messages": serialize_chat_messages(messages),
         "stream": true,
         "temperature": options.temperature.unwrap_or(0.7).clamp(0.0, 2.0),
         "top_p": options.top_p.unwrap_or(0.9).clamp(0.05, 1.0),
@@ -385,12 +447,31 @@ mod tests {
             threads: 6,
             gpu_layers: 0,
             batch_size: 512,
+            mmproj_path: Some("/models/mmproj-f16.gguf".to_string()),
         };
         let args = build_llama_server_args(Path::new("/models/demo.gguf"), 18473, &cfg);
         assert!(args.windows(2).any(|w| w == ["--host", "127.0.0.1"]));
         assert!(!args.iter().any(|a| a.contains("0.0.0.0")));
         assert!(args.windows(2).any(|w| w == ["-m", "/models/demo.gguf"]));
         assert!(args.windows(2).any(|w| w == ["--port", "18473"]));
+        assert!(args
+            .windows(2)
+            .any(|w| w == ["--mmproj", "/models/mmproj-f16.gguf"]));
+    }
+
+    #[test]
+    fn serializes_multimodal_vision_messages_in_openai_format() {
+        let msgs = vec![ChatMessage {
+            role: "user".to_string(),
+            content: "Describe this image".to_string(),
+            images: vec!["data:image/png;base64,AAAA".to_string()],
+        }];
+        let val = serialize_chat_messages(&msgs);
+        let content = val[0]["content"].as_array().expect("multimodal array");
+        assert_eq!(content.len(), 2);
+        assert_eq!(content[0]["type"], "text");
+        assert_eq!(content[1]["type"], "image_url");
+        assert_eq!(content[1]["image_url"]["url"], "data:image/png;base64,AAAA");
     }
 
     #[test]

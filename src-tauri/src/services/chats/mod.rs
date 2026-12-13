@@ -292,6 +292,7 @@ mod tests {
                 messages: vec![ChatMessage {
                     role: "user".to_string(),
                     content: "2+2?".to_string(),
+                    images: Vec::new(),
                 }],
                 created_at: String::new(),
                 updated_at: String::new(),

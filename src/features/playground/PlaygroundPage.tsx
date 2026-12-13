@@ -11,6 +11,7 @@ import {
   FileText,
   FolderOpen,
   History,
+  ImagePlus,
   Paperclip,
   Play,
   Plus,
@@ -75,6 +76,7 @@ interface PlaygroundPageProps {
     content: string,
     options: InferenceOptions,
     systemPrompt?: string,
+    images?: string[],
   ) => Promise<void>;
   onCancelGeneration: () => Promise<void>;
   onClearChat: () => void;
@@ -402,6 +404,9 @@ export function PlaygroundPage({
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyQuery, setHistoryQuery] = useState("");
   const [attachments, setAttachments] = useState<AttachedDoc[]>([]);
+  const [attachedImages, setAttachedImages] = useState<
+    Array<{ id: string; name: string; dataUrl: string }>
+  >([]);
   const [savedExampleIdx, setSavedExampleIdx] = useState<
     Record<number, boolean>
   >({});
@@ -409,6 +414,30 @@ export function PlaygroundPage({
   const [copiedPath, setCopiedPath] = useState(false);
   const messagesListRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleAttachImages = (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+    for (const file of Array.from(fileList)) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const result = typeof reader.result === "string" ? reader.result : null;
+        if (!result) return;
+        setAttachedImages((prev) => [
+          ...prev,
+          {
+            id: `${file.name}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            name: file.name,
+            dataUrl: result,
+          },
+        ]);
+      };
+      reader.readAsDataURL(file);
+    }
+    if (imageInputRef.current) {
+      imageInputRef.current.value = "";
+    }
+  };
 
   const handleModelSelectionChange = (nextModelId: string) => {
     setSelectedModelId(nextModelId);
@@ -483,7 +512,11 @@ export function PlaygroundPage({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const trimmed = prompt.trim();
-    if ((!trimmed && attachments.length === 0) || !isRunning || isGenerating) {
+    if (
+      (!trimmed && attachments.length === 0 && attachedImages.length === 0) ||
+      !isRunning ||
+      isGenerating
+    ) {
       return;
     }
 
@@ -500,8 +533,10 @@ export function PlaygroundPage({
         : docsBlock;
     }
 
+    const imageDataUrls = attachedImages.map((img) => img.dataUrl);
     setPrompt("");
     setAttachments([]);
+    setAttachedImages([]);
 
     const opts: InferenceOptions = {
       temperature,
@@ -510,7 +545,14 @@ export function PlaygroundPage({
       ...(enableThinking ? { enableThinking: true } : {}),
     };
 
-    if (systemPrompt.trim().length > 0) {
+    if (imageDataUrls.length > 0) {
+      await onSendMessage(
+        finalPrompt,
+        opts,
+        systemPrompt.trim() || undefined,
+        imageDataUrls,
+      );
+    } else if (systemPrompt.trim().length > 0) {
       await onSendMessage(finalPrompt, opts, systemPrompt.trim());
     } else {
       await onSendMessage(finalPrompt, opts);
@@ -889,6 +931,11 @@ export function PlaygroundPage({
                   {runtimeStatus.config.contextSize} ctx
                 </span>
               ) : null}
+              {runtimeStatus.config?.mmprojPath ? (
+                <span className="hidden rounded-full border border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--accent-primary)] md:inline">
+                  Vision (mmproj)
+                </span>
+              ) : null}
             </div>
 
             <div className="flex items-center gap-2">
@@ -986,6 +1033,18 @@ export function PlaygroundPage({
                           ? t("pages.playground.youLabel")
                           : t("pages.playground.assistantLabel")}
                       </p>
+                      {msg.images && msg.images.length > 0 ? (
+                        <div className="mb-2 flex flex-wrap gap-2">
+                          {msg.images.map((src, imgIdx) => (
+                            <img
+                              key={imgIdx}
+                              src={src}
+                              alt={`attachment-${imgIdx + 1}`}
+                              className="max-h-44 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] object-contain"
+                            />
+                          ))}
+                        </div>
+                      ) : null}
                       <SafeMessageBody
                         content={msg.content}
                         isStreaming={
@@ -1066,9 +1125,44 @@ export function PlaygroundPage({
               onChange={(e) => void handleAttachFiles(e.target.files)}
               className="hidden"
             />
+            <input
+              ref={imageInputRef}
+              type="file"
+              multiple
+              accept="image/png,image/jpeg,image/webp"
+              onChange={(e) => handleAttachImages(e.target.files)}
+              className="hidden"
+            />
 
-            {attachments.length > 0 ? (
-              <div className="mb-2 flex flex-wrap gap-1.5">
+            {attachments.length > 0 || attachedImages.length > 0 ? (
+              <div className="mb-2 flex flex-wrap items-center gap-1.5">
+                {attachedImages.map((img) => (
+                  <div
+                    key={img.id}
+                    className="relative inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] p-1 pr-2 text-[11px] text-[var(--accent-primary)]"
+                  >
+                    <img
+                      src={img.dataUrl}
+                      alt={img.name}
+                      className="h-7 w-7 rounded object-cover"
+                    />
+                    <span className="max-w-[120px] truncate font-mono">
+                      {img.name}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={t("actions.dismiss")}
+                      onClick={() =>
+                        setAttachedImages((prev) =>
+                          prev.filter((i) => i.id !== img.id),
+                        )
+                      }
+                      className="rounded-full p-0.5 hover:bg-[var(--bg-canvas)]"
+                    >
+                      <X className="h-2.5 w-2.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                ))}
                 {attachments.map((doc) => (
                   <span
                     key={doc.id}
@@ -1097,16 +1191,28 @@ export function PlaygroundPage({
             ) : null}
 
             <div className="flex items-end gap-2 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2 focus-within:border-[var(--accent-primary)]">
-              <button
-                type="button"
-                disabled={!isRunning || isGenerating}
-                title={t("pages.playground.attachDocument")}
-                aria-label={t("pages.playground.attachDocument")}
-                onClick={() => fileInputRef.current?.click()}
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)] disabled:opacity-50"
-              >
-                <Paperclip className="h-4 w-4" aria-hidden="true" />
-              </button>
+              <div className="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  disabled={!isRunning || isGenerating}
+                  title={t("pages.playground.attachDocument")}
+                  aria-label={t("pages.playground.attachDocument")}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)] disabled:opacity-50"
+                >
+                  <Paperclip className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  disabled={!isRunning || isGenerating}
+                  title={t("pages.playground.attachImage")}
+                  aria-label={t("pages.playground.attachImage")}
+                  onClick={() => imageInputRef.current?.click()}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)] disabled:opacity-50"
+                >
+                  <ImagePlus className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
 
               <textarea
                 rows={2}
@@ -1136,7 +1242,10 @@ export function PlaygroundPage({
                 <button
                   type="submit"
                   disabled={
-                    !isRunning || (!prompt.trim() && attachments.length === 0)
+                    !isRunning ||
+                    (!prompt.trim() &&
+                      attachments.length === 0 &&
+                      attachedImages.length === 0)
                   }
                   className="inline-flex shrink-0 items-center gap-1.5 rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-primary-fg)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
                 >

@@ -1,8 +1,31 @@
 import { useState } from "react";
-import { Eye, EyeOff, KeyRound, Play, RefreshCw, Shield, Square } from "lucide-react";
+import {
+  Check,
+  Copy,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Play,
+  RefreshCw,
+  Shield,
+  Square,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { SegmentedControl } from "@/components/SegmentedControl";
 import type { ApiServerStartConfig, ApiServerStatus } from "@/lib/ipc/types";
+
+type IntegrationTemplate = "curl" | "vscode" | "python" | "node";
+
+const TEMPLATE_OPTIONS: readonly {
+  value: IntegrationTemplate;
+  label: string;
+}[] = [
+  { value: "curl", label: "cURL" },
+  { value: "vscode", label: "VS Code" },
+  { value: "python", label: "Python" },
+  { value: "node", label: "Node.js" },
+];
 
 interface ApiServerPageProps {
   status: ApiServerStatus;
@@ -24,13 +47,24 @@ export function ApiServerPage({
     status.allowedOrigins.join(", "),
   );
   const [showKey, setShowKey] = useState(false);
+  const [template, setTemplate] = useState<IntegrationTemplate>("curl");
+  const [copiedTemplate, setCopiedTemplate] = useState(false);
 
   const parsedOrigins = originsInput
     .split(",")
     .map((s) => s.trim())
     .filter((s) => s.length > 0 && s !== "*");
 
-  const curlExample = `curl http://${status.host}:${status.port}/v1/models \\\n  -H "Authorization: Bearer ${showKey ? status.apiKey : "<YOUR_API_KEY>"}"`;
+  const keyPlaceholder = showKey ? status.apiKey : "<YOUR_API_KEY>";
+  const baseUrl = `http://${status.host}:${status.port}/v1`;
+
+  const templateSnippets: Record<IntegrationTemplate, string> = {
+    curl: `curl ${baseUrl}/models \\\n  -H "Authorization: Bearer ${keyPlaceholder}"`,
+    vscode: `// VS Code Continue (~/.continue/config.json) or Cline\n{\n  "models": [\n    {\n      "title": "NidusByte Local",\n      "provider": "openai",\n      "model": "local-model",\n      "apiBase": "${baseUrl}",\n      "apiKey": "${keyPlaceholder}"\n    }\n  ]\n}`,
+    python: `from openai import OpenAI\n\nclient = OpenAI(\n    base_url="${baseUrl}",\n    api_key="${keyPlaceholder}",\n)\n\nresp = client.chat.completions.create(\n    model="local-model",\n    messages=[{"role": "user", "content": "Hello from Python!"}],\n)\nprint(resp.choices[0].message.content)`,
+    node: `import OpenAI from "openai";\n\nconst client = new OpenAI({\n  baseURL: "${baseUrl}",\n  apiKey: "${keyPlaceholder}",\n});\n\nconst resp = await client.chat.completions.create({\n  model: "local-model",\n  messages: [{ role: "user", content: "Hello from Node.js!" }],\n});\nconsole.log(resp.choices[0].message.content);`,
+  };
+  const activeSnippet = templateSnippets[template];
 
   return (
     <div className="space-y-6">
@@ -184,12 +218,48 @@ export function ApiServerPage({
           {showKey ? status.apiKey : "nb-••••••••••••••••••••••••••••••••"}
         </p>
 
-        <div className="mt-4">
-          <p className="text-xs font-medium text-[var(--text-muted)]">
-            {t("pages.apiServer.exampleTitle")}
-          </p>
-          <pre className="mt-1.5 overflow-x-auto rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 font-mono text-xs text-[var(--text-secondary)]">
-            {curlExample}
+        <div className="mt-5 border-t border-[var(--border-subtle)] pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-medium text-[var(--text-muted)]">
+              {t("pages.apiServer.exampleTitle")}
+            </p>
+            <div className="flex items-center gap-2">
+              <SegmentedControl
+                ariaLabel={t("pages.apiServer.exampleTitle")}
+                value={template}
+                onChange={setTemplate}
+                size="xs"
+                className="w-[260px]"
+                options={TEMPLATE_OPTIONS}
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  void navigator.clipboard?.writeText(activeSnippet);
+                  setCopiedTemplate(true);
+                  window.setTimeout(() => setCopiedTemplate(false), 1600);
+                }}
+                className="inline-flex h-7 items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 text-[11px] font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+              >
+                {copiedTemplate ? (
+                  <>
+                    <Check
+                      className="h-3 w-3 text-[var(--accent-primary)]"
+                      aria-hidden="true"
+                    />
+                    <span>{t("actions.copied")}</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3 w-3" aria-hidden="true" />
+                    <span>{t("actions.copy")}</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+          <pre className="mt-2 overflow-x-auto rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 font-mono text-xs leading-relaxed text-[var(--text-secondary)]">
+            {activeSnippet}
           </pre>
         </div>
       </section>

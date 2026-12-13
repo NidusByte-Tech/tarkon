@@ -12,8 +12,8 @@ use std::time::{Duration, Instant};
 use reqwest::Client;
 
 use crate::adapters::llama_cpp::{
-    build_llama_server_args, check_health, detect_llama_server_version, locate_llama_server_binary,
-    pick_loopback_port, stream_chat_completion, HealthStatus,
+    build_llama_server_args, check_health, detect_llama_server_version, find_mmproj_for_model,
+    locate_llama_server_binary, pick_loopback_port, stream_chat_completion, HealthStatus,
 };
 use crate::domain::runtime::classify_runtime_error;
 use crate::domain::{
@@ -155,7 +155,7 @@ impl RuntimeSupervisor {
     pub async fn start_model(
         &self,
         manifest: &InstalledModelManifest,
-        config: RuntimeConfig,
+        mut config: RuntimeConfig,
         backend: AccelerationBackend,
     ) -> Result<RuntimeStatusSnapshot, AppError> {
         let _ = self.stop_model();
@@ -186,6 +186,11 @@ impl RuntimeSupervisor {
         }
 
         let port = pick_loopback_port()?;
+        if config.mmproj_path.is_none() {
+            if let Some(mmproj) = find_mmproj_for_model(model_path) {
+                config.mmproj_path = Some(mmproj.to_string_lossy().to_string());
+            }
+        }
         let args = build_llama_server_args(model_path, port, &config);
 
         self.set_state(RuntimeState::Starting);
@@ -436,6 +441,7 @@ mod tests {
                 &[ChatMessage {
                     role: "user".to_string(),
                     content: "Hi".to_string(),
+                    images: Vec::new(),
                 }],
                 &InferenceOptions::default(),
                 &cancel,

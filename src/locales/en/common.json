@@ -2,7 +2,7 @@
   "brand": {
     "name": "NidusByte",
     "motto": "Native by Nature. Intelligent by Design.",
-    "stageBadge": "v0.2.0 — Local Chat & Docs"
+    "stageBadge": "v0.3.0 — Vision & IDE API"
   },
   "common": {
     "unknown": "Unknown"
@@ -284,6 +284,7 @@
       "historyEmpty": "No saved conversations yet.",
       "messagesUnit": "messages",
       "attachDocument": "Attach local document (.md, .txt, .csv, .json, code)",
+      "attachImage": "Attach image (Vision / mmproj — PNG, JPG, WebP)",
       "systemPromptLabel": "System Prompt (Role)",
       "systemPromptPlaceholder": "Optional custom system instructions...",
       "systemPresets": {
