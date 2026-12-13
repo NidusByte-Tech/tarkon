@@ -420,9 +420,9 @@ pub fn models_list(state: State<'_, AppState>) -> Result<Vec<InstalledModelManif
     list_installed_models(&models_dir)
 }
 
-/// Imports a local GGUF file into the library with `provenance: local` (external file is never deleted).
+/// Imports a local model file into the library with `provenance: local` (external file is never deleted).
 #[tauri::command]
-pub fn models_import_local(
+pub async fn models_import_local(
     state: State<'_, AppState>,
     source_path: String,
 ) -> Result<InstalledModelManifest, AppError> {
@@ -435,7 +435,14 @@ pub fn models_import_local(
             .storage
             .models_dir_or_override(settings.models_dir.as_deref())
     };
-    import_local_gguf(&models_dir, &source_path)
+    tokio::task::spawn_blocking(move || import_local_gguf(&models_dir, &source_path))
+        .await
+        .map_err(|e| AppError {
+            code: ErrorCode::InternalError,
+            message: format!("Local import background task failed: {e}"),
+            retryable: false,
+            details: None,
+        })?
 }
 
 /// Deletes an installed model record (requires explicit `confirm: true` and model must not be running).
@@ -543,7 +550,7 @@ pub async fn models_check_update(
 
 /// Exports an installed model into a SHA-256 verified offline bundle (no tokens, chats, or logs).
 #[tauri::command]
-pub fn offline_export(
+pub async fn offline_export(
     state: State<'_, AppState>,
     model_id: String,
     target_dir: Option<String>,
@@ -558,12 +565,21 @@ pub fn offline_export(
             .models_dir_or_override(settings.models_dir.as_deref())
     };
     let exports_dir = state.storage.root.join("exports");
-    export_offline_bundle(&models_dir, &exports_dir, &model_id, target_dir.as_deref())
+    tokio::task::spawn_blocking(move || {
+        export_offline_bundle(&models_dir, &exports_dir, &model_id, target_dir.as_deref())
+    })
+    .await
+    .map_err(|e| AppError {
+        code: ErrorCode::InternalError,
+        message: format!("Offline export background task failed: {e}"),
+        retryable: false,
+        details: None,
+    })?
 }
 
 /// Imports a verified offline bundle completely offline (enforces path safety and SHA-256).
 #[tauri::command]
-pub fn offline_import(
+pub async fn offline_import(
     state: State<'_, AppState>,
     bundle_dir: String,
 ) -> Result<InstalledModelManifest, AppError> {
@@ -576,7 +592,14 @@ pub fn offline_import(
             .storage
             .models_dir_or_override(settings.models_dir.as_deref())
     };
-    import_offline_bundle(&models_dir, &bundle_dir)
+    tokio::task::spawn_blocking(move || import_offline_bundle(&models_dir, &bundle_dir))
+        .await
+        .map_err(|e| AppError {
+            code: ErrorCode::InternalError,
+            message: format!("Offline import background task failed: {e}"),
+            retryable: false,
+            details: None,
+        })?
 }
 
 /// Returns current local runtime supervisor status.
@@ -1081,6 +1104,107 @@ pub fn workspace_backup_import(
         }
     }
     Ok(result)
+}
+
+/// Updates both the main window (taskbar) icon and system tray icon from RGBA pixel data.
+#[tauri::command]
+pub fn window_set_icon_rgba(
+    app: AppHandle,
+    rgba: Vec<u8>,
+    width: u32,
+    height: u32,
+) -> Result<bool, AppError> {
+    use tauri::Manager;
+    let expected_len = (width as usize)
+        .saturating_mul(height as usize)
+        .saturating_mul(4);
+    if width == 0 || height == 0 || rgba.len() != expected_len {
+        return Err(AppError::invalid_input(
+            "Invalid RGBA icon dimensions or buffer length.",
+        ));
+    }
+    let image = tauri::image::Image::new_owned(rgba, width, height);
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.set_icon(image.clone());
+    }
+    if let Some(tray) = app.tray_by_id("nidusbyte-tray") {
+        let _ = tray.set_icon(Some(image));
+    }
+    Ok(true)
+}
+
+/// Lists all locally recorded model license acceptances.
+#[tauri::command]
+pub fn license_acceptances_list(
+    state: State<'_, AppState>,
+) -> Result<Vec<crate::services::licenses::LicenseAcceptanceRecord>, AppError> {
+    Ok(crate::services::licenses::list_license_acceptances(
+        &state.storage.root,
+    ))
+}
+
+/// Records the user's explicit license acceptance locally before downloading a model.
+#[tauri::command]
+pub fn license_accept(
+    state: State<'_, AppState>,
+    input: crate::services::licenses::RecordLicenseAcceptanceInput,
+) -> Result<crate::services::licenses::LicenseAcceptanceRecord, AppError> {
+    crate::services::licenses::record_license_acceptance(&state.storage.root, input)
+}
+
+/// Opens a verified `https://` URL in the user's default system browser.
+#[tauri::command]
+pub fn system_open_url(url: String) -> Result<bool, AppError> {
+    let trimmed = url.trim();
+    if !trimmed.starts_with("https://") {
+        return Err(AppError::invalid_input(
+            "Only https:// URLs can be opened in the external browser.",
+        ));
+    }
+    let parsed =
+        url::Url::parse(trimmed).map_err(|_| AppError::invalid_input("Invalid external URL."))?;
+    let safe_url = parsed.as_str();
+
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        std::process::Command::new("rundll32.exe")
+            .args(["url.dll,FileProtocolHandler", safe_url])
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn()
+            .map_err(|e| AppError {
+                code: ErrorCode::InternalError,
+                message: format!("Failed to open browser: {e}"),
+                retryable: false,
+                details: None,
+            })?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg(safe_url)
+            .spawn()
+            .map_err(|e| AppError {
+                code: ErrorCode::InternalError,
+                message: format!("Failed to open browser: {e}"),
+                retryable: false,
+                details: None,
+            })?;
+    }
+    #[cfg(target_os = "linux")]
+    {
+        std::process::Command::new("xdg-open")
+            .arg(safe_url)
+            .spawn()
+            .map_err(|e| AppError {
+                code: ErrorCode::InternalError,
+                message: format!("Failed to open browser: {e}"),
+                retryable: false,
+                details: None,
+            })?;
+    }
+    Ok(true)
 }
 
 #[cfg(test)]

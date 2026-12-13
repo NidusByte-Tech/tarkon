@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import {
   Globe,
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
+  Search,
   Sun,
   Wifi,
   WifiOff,
@@ -12,6 +14,7 @@ import {
 import { useTranslation } from "react-i18next";
 
 import { NAV_ITEMS, type NavRouteId } from "@/app/navigation";
+import { CommandPalette } from "@/components/CommandPalette";
 import { WindowControls } from "@/components/WindowControls";
 import { AboutPage } from "@/features/about/AboutPage";
 import { ApiServerPage } from "@/features/api-server/ApiServerPage";
@@ -76,6 +79,7 @@ export function App() {
   const { t, i18n } = useTranslation();
   const [activeRoute, setActiveRoute] = useState<NavRouteId>("overview");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [discoverInitialQuery, setDiscoverInitialQuery] = useState<string>("");
   const [showOnboarding, setShowOnboarding] = useState<boolean>(() => {
     if (import.meta.env.MODE === "test") return false;
@@ -280,6 +284,53 @@ export function App() {
   useEffect(() => {
     const resolved = resolveTheme(settings.theme);
     document.documentElement.dataset.theme = resolved;
+
+    if (!isTauriRuntime()) return;
+    let cancelled = false;
+    const size = 64;
+    const img = new Image();
+    img.onload = () => {
+      if (cancelled) return;
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      // Crisp rounded badge matching active Ink/Paper theme with inverted goat mark
+      const r = 14;
+      ctx.beginPath();
+      ctx.moveTo(r, 0);
+      ctx.lineTo(size - r, 0);
+      ctx.quadraticCurveTo(size, 0, size, r);
+      ctx.lineTo(size, size - r);
+      ctx.quadraticCurveTo(size, size, size - r, size);
+      ctx.lineTo(r, size);
+      ctx.quadraticCurveTo(0, size, 0, size - r);
+      ctx.lineTo(0, r);
+      ctx.quadraticCurveTo(0, 0, r, 0);
+      ctx.closePath();
+      ctx.fillStyle = resolved === "dark" ? "#1F2426" : "#EAE8E3";
+      ctx.fill();
+
+      // Draw aspect-preserved SVG mark (1000x700 -> 52x36.4 centered)
+      const drawW = 52;
+      const drawH = Math.round(drawW * 0.7);
+      const dx = Math.round((size - drawW) / 2);
+      const dy = Math.round((size - drawH) / 2);
+      ctx.drawImage(img, dx, dy, drawW, drawH);
+
+      const pixels = ctx.getImageData(0, 0, size, size).data;
+      void ipcClient
+        .windowSetIconRgba(Array.from(pixels), size, size)
+        .catch(() => {});
+    };
+    img.src =
+      resolved === "dark" ? "/brand/mark-dark.svg" : "/brand/mark-light.svg";
+
+    return () => {
+      cancelled = true;
+    };
   }, [settings.theme]);
 
   useEffect(() => {
@@ -336,11 +387,55 @@ export function App() {
         setSidebarCollapsed((prev) => !prev);
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setActiveRoute("playground");
+        setCommandPaletteOpen((prev) => !prev);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  useEffect(() => {
+    if (!isTauriRuntime()) return;
+    let disposed = false;
+    let unlisten: (() => void) | null = null;
+    void getCurrentWebview()
+      .onDragDropEvent((event) => {
+        if (disposed || event.payload.type !== "drop") return;
+        const modelPath = event.payload.paths.find((p) => {
+          const lower = p.toLowerCase();
+          return (
+            lower.endsWith(".gguf") ||
+            lower.endsWith(".safetensors") ||
+            lower.endsWith(".onnx")
+          );
+        });
+        if (!modelPath) return;
+        setIpcError(null);
+        void ipcClient
+          .modelsImportLocal(modelPath)
+          .then((imported) => {
+            setInstalledModels((prev) => [
+              imported,
+              ...prev.filter((m) => m.id !== imported.id),
+            ]);
+            setActiveRoute("models");
+          })
+          .catch((err) => {
+            setIpcError(normalizeIpcError(err));
+          });
+      })
+      .then((fn) => {
+        if (disposed) {
+          fn();
+        } else {
+          unlisten = fn;
+        }
+      })
+      .catch(() => {});
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
   }, []);
 
   const finishOnboarding = useCallback((initialQuery?: string) => {
@@ -966,6 +1061,7 @@ export function App() {
         return (
           <OverviewPage
             installedCount={installedModels.length}
+            installedModels={installedModels}
             activeDownloadsCount={activeDownloadsCount}
             runtimeStatus={runtimeStatus}
             apiServerStatus={apiServerStatus}
@@ -1136,6 +1232,7 @@ export function App() {
           <AboutPage
             appInfo={appInfo}
             offlineMode={settings.offlineMode}
+            resolvedTheme={resolvedTheme}
             onCheckAppUpdate={handleCheckAppUpdate}
           />
         );
@@ -1150,9 +1247,9 @@ export function App() {
       >
         {t("actions.skipToContent")}
       </a>
-      {/* Sidebar */}
+      {/* Seamless Frosted Glass Sidebar */}
       <aside
-        className={`flex shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] transition-all duration-150 ${
+        className={`nb-glass-sidebar flex shrink-0 flex-col transition-all duration-200 ${
           sidebarCollapsed ? "w-[68px]" : "w-64"
         }`}
       >
@@ -1164,7 +1261,11 @@ export function App() {
         >
           <div className="flex min-w-0 items-center gap-3">
             <img
-              src="/brand/mark-light.svg"
+              src={
+                resolvedTheme === "dark"
+                  ? "/brand/mark-dark.svg"
+                  : "/brand/mark-light.svg"
+              }
               alt={t("brand.name")}
               className="h-8 w-8 shrink-0 object-contain"
             />
@@ -1174,7 +1275,10 @@ export function App() {
                   Nidus
                   <span className="text-[var(--accent-primary)]">Byte</span>
                 </div>
-                <p className="whitespace-nowrap text-[10px] text-[var(--text-muted)]">
+                <p
+                  title={t("brand.motto")}
+                  className="truncate text-[10px] text-[var(--text-muted)]"
+                >
                   {t("brand.motto")}
                 </p>
               </div>
@@ -1212,12 +1316,12 @@ export function App() {
                       aria-label={t(item.labelKey)}
                       aria-current={active ? "page" : undefined}
                       onClick={() => setActiveRoute(item.id)}
-                      className={`flex h-9 w-full items-center rounded-[var(--radius-sm)] px-2.5 text-left text-sm font-medium whitespace-nowrap transition-colors ${
+                      className={`flex h-9 w-full items-center rounded-xl px-2.5 text-left text-sm font-medium whitespace-nowrap transition-all ${
                         sidebarCollapsed ? "justify-center" : "justify-between"
                       } ${
                         active
-                          ? "bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
-                          : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
+                          ? "nb-glass-nav-active text-[var(--accent-primary)]"
+                          : "border border-transparent text-[var(--text-secondary)] hover:bg-[var(--glass-pill-bg)] hover:text-[var(--text-primary)]"
                       }`}
                     >
                       <span className="flex min-w-0 items-center gap-2.5">
@@ -1262,12 +1366,12 @@ export function App() {
                       aria-label={t(item.labelKey)}
                       aria-current={active ? "page" : undefined}
                       onClick={() => setActiveRoute(item.id)}
-                      className={`flex h-9 w-full items-center rounded-[var(--radius-sm)] px-2.5 text-left text-sm font-medium whitespace-nowrap transition-colors ${
+                      className={`flex h-9 w-full items-center rounded-xl px-2.5 text-left text-sm font-medium whitespace-nowrap transition-all ${
                         sidebarCollapsed ? "justify-center" : "justify-between"
                       } ${
                         active
-                          ? "bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
-                          : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
+                          ? "nb-glass-nav-active text-[var(--accent-primary)]"
+                          : "border border-transparent text-[var(--text-secondary)] hover:bg-[var(--glass-pill-bg)] hover:text-[var(--text-primary)]"
                       }`}
                     >
                       <span className="flex min-w-0 items-center gap-2.5">
@@ -1296,14 +1400,19 @@ export function App() {
               <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
             </button>
           ) : (
-            <div className="flex w-full items-center justify-between px-1 text-[11px] text-[var(--text-muted)]">
-              <span className="font-mono">{t("brand.stageBadge")}</span>
+            <div className="flex w-full min-w-0 items-center justify-between gap-2 px-1 text-[11px] text-[var(--text-muted)]">
+              <span
+                title={t("brand.stageBadge")}
+                className="min-w-0 truncate font-mono"
+              >
+                {t("brand.stageBadge")}
+              </span>
               <button
                 type="button"
                 aria-label={t("actions.toggleSidebar")}
                 title="Ctrl+B"
                 onClick={() => setSidebarCollapsed(true)}
-                className="rounded p-1 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
+                className="shrink-0 rounded p-1 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
               >
                 <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -1316,9 +1425,26 @@ export function App() {
       <div className="flex min-w-0 flex-1 flex-col">
         <header
           data-tauri-drag-region
-          className="flex h-14 shrink-0 select-none items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-4"
+          className="flex h-14 shrink-0 select-none items-center justify-between border-b border-[var(--border-subtle)] bg-transparent px-4"
         >
           <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setCommandPaletteOpen(true)}
+              className="nb-glass-pill inline-flex h-8 items-center gap-2 rounded-full px-3 text-xs text-[var(--text-secondary)] transition-all hover:border-[var(--accent-primary)] hover:text-[var(--text-primary)]"
+            >
+              <Search
+                className="h-3.5 w-3.5 text-[var(--accent-primary)]"
+                aria-hidden="true"
+              />
+              <span className="hidden sm:inline">
+                {t("commandPalette.triggerLabel")}
+              </span>
+              <kbd className="rounded border border-[var(--glass-border)] bg-[var(--bg-canvas)]/60 px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]">
+                Ctrl K
+              </kbd>
+            </button>
+
             <button
               type="button"
               onClick={() =>
@@ -1390,10 +1516,10 @@ export function App() {
         <main id="main-content" className="flex-1 overflow-y-auto px-6 py-6">
           <div className="mx-auto max-w-5xl space-y-6">
             <div className="min-h-[54px]">
-              <h1 className="truncate font-display text-2xl leading-tight font-bold text-[var(--text-primary)]">
+              <h1 className="font-display text-2xl leading-tight font-bold text-[var(--text-primary)]">
                 {t(`pages.${activeRoute}.title`)}
               </h1>
-              <p className="mt-1 truncate text-sm text-[var(--text-secondary)]">
+              <p className="mt-1 text-sm leading-snug text-[var(--text-secondary)]">
                 {t(`pages.${activeRoute}.subtitle`)}
               </p>
             </div>
@@ -1419,14 +1545,35 @@ export function App() {
               </div>
             ) : null}
 
-            {renderPage()}
+            <div key={activeRoute} className="nb-page-enter">
+              {renderPage()}
+            </div>
           </div>
         </main>
 
         <footer className="flex h-10 shrink-0 items-center border-t border-[var(--border-subtle)] px-6 text-[11px] text-[var(--text-muted)]">
-          {t("status.privacyNote")}
+          <span className="min-w-0 truncate">{t("status.privacyNote")}</span>
         </footer>
       </div>
+
+      <CommandPalette
+        open={commandPaletteOpen}
+        models={installedModels}
+        resolvedTheme={resolvedTheme}
+        offlineMode={settings.offlineMode}
+        onClose={() => setCommandPaletteOpen(false)}
+        onNavigate={(route) => setActiveRoute(route)}
+        onToggleTheme={() =>
+          void handleUpdateSettings({
+            theme: resolvedTheme === "dark" ? "light" : "dark",
+          })
+        }
+        onToggleOffline={() =>
+          void handleUpdateSettings({
+            offlineMode: !settings.offlineMode,
+          })
+        }
+      />
 
       {showOnboarding ? (
         <OnboardingModal

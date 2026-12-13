@@ -67,7 +67,7 @@ pub fn run() {
             let quit_i = MenuItem::with_id(app, "quit", "Quit NidusByte", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&show_i, &hide_i, &quit_i])?;
 
-            let mut tray_builder = TrayIconBuilder::new()
+            let mut tray_builder = TrayIconBuilder::with_id("nidusbyte-tray")
                 .menu(&menu)
                 .tooltip("NidusByte — Local AI")
                 .show_menu_on_left_click(false)
@@ -178,6 +178,10 @@ pub fn run() {
             commands::lan_web_rotate_pin,
             commands::workspace_backup_export,
             commands::workspace_backup_import,
+            commands::window_set_icon_rgba,
+            commands::license_acceptances_list,
+            commands::license_accept,
+            commands::system_open_url,
             commands::chat_sessions_list,
             commands::chat_session_save,
             commands::chat_session_delete,

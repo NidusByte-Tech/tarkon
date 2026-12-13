@@ -322,14 +322,14 @@ export function ApiServerPage({
                   value={lanPort}
                   onChange={(e) => setLanPort(Number(e.target.value))}
                   aria-label={t("pages.apiServer.portLabel")}
-                  className="w-24 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1.5 font-mono text-xs text-[var(--text-primary)]"
+                  className="h-8 w-24 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 font-mono text-xs text-[var(--text-primary)]"
                 />
               ) : null}
               {lanWebStatus.running ? (
                 <button
                   type="button"
                   onClick={() => void onStopLanWeb()}
-                  className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--status-error-fg)] px-4 py-2 text-xs font-semibold text-[var(--status-error-fg)] hover:bg-[var(--status-error-bg)]"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--status-error-fg)] px-4 text-xs font-semibold text-[var(--status-error-fg)] hover:bg-[var(--status-error-bg)]"
                 >
                   <Square className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{t("pages.apiServer.lanStopAction")}</span>
@@ -338,7 +338,7 @@ export function ApiServerPage({
                 <button
                   type="button"
                   onClick={() => void onStartLanWeb(lanPort)}
-                  className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-[var(--accent-primary-fg)] hover:bg-[var(--accent-primary-hover)]"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-sm)] border border-transparent bg-[var(--accent-primary)] px-4 text-xs font-semibold text-[var(--accent-primary-fg)] hover:bg-[var(--accent-primary-hover)]"
                 >
                   <Play className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{t("pages.apiServer.lanStartAction")}</span>

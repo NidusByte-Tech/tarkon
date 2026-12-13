@@ -85,6 +85,10 @@
       "subtitle": "Yerel yapay zekâ çalışma alanınız için merkezi durum ekranı.",
       "hardwareCardTitle": "Donanım Profili",
       "hardwareCardEmpty": "Henüz donanım taraması yapılmadı. Gerçek CPU, GPU, RAM/VRAM ve disk ölçümü için Donanım ekranını açın.",
+      "ramLabel": "RAM (Boş / Toplam)",
+      "vramLabel": "GPU VRAM",
+      "storageLabel": "Disk (Boş / Toplam)",
+      "diskShortLabel": "Depolama",
       "modelsCardTitle": "Kurulu Modeller",
       "modelsCardEmpty": "Kurulu yerel model bulunmuyor. Keşfet ekranından indirin veya yerel GGUF içe aktarın.",
       "modelsCardReady": "{{count}} yerel GGUF model kullanıma hazır. Sohbet Alanı üzerinden hemen çalıştırabilirsiniz.",
@@ -127,6 +131,8 @@
       "noResultsBody": "Farklı bir arama terimi veya filtre deneyin.",
       "gatedBadge": "Gated",
       "inspectModel": "İncele",
+      "prevPage": "Önceki Sayfa",
+      "pageNumber": "Sayfa {{page}}",
       "nextPage": "Sonraki Sayfa",
       "detailsTitle": "Model Detayları",
       "closeDetails": "Detayları kapat",
@@ -165,7 +171,12 @@
         "recommended": "Tavsiye Edilen",
         "compatible": "Uyumlu",
         "incompatible": "Uyumsuz",
-        "emptyCategory": "Bu kategoride gösterilecek model bulunamadı."
+        "emptyCategory": "Bu kategoride gösterilecek model bulunamadı.",
+        "tooltips": {
+          "recommended": "Kullanılabilir RAM/VRAM bütçenizin %65'inin altında kalır, akıcı çalışır ve erişim kısıtı (gated) yoktur.",
+          "compatible": "Cihazınızda çalışabilir (%65–%100 bellek kullanımı veya Hugging Face gated erişim onayı gerektirir).",
+          "incompatible": "Bellek bütçenizi aşar veya bu donanımda desteklenmeyen bir formattadır."
+        }
       },
       "roadmap": {
         "subtitle": "Modeli cihazınıza güvenle kurmak için izlenecek 5 aşamalı yerel kurulum süreci.",
@@ -180,6 +191,34 @@
         "step4Desc": "Donanımınıza uygun yerel hızlandırıcı, katman dağılımı ve bağlam (context) penceresi otomatik ayarlanır.",
         "step5Title": "Yerel Sağlık Kontrolü ve Çevrimdışı Hazırlık",
         "step5Desc": "Model yalnızca 127.0.0.1 üzerinde doğrulanır ve kurulum sonrası internet bağlantısı olmadan tamamen çevrimdışı çalışır."
+      },
+      "licenseModal": {
+        "title": "Model İndirme — Lisans Onayı",
+        "unspecifiedBadge": "Lisans Belirsiz",
+        "commercialUse": "Ticari kullanım",
+        "personalUse": "Kişisel kullanım",
+        "sourceLabel": "Kaynak",
+        "installationLabel": "Kurulum",
+        "localDevice": "Yerel cihaz",
+        "usage": {
+          "permitted": "İzinli",
+          "restricted": "Kısıtlı",
+          "check": "Lisansı inceleyin"
+        },
+        "warnings": {
+          "unspecified": "Bu modelin lisansı Hugging Face üst verisinde belirtilmemiş. Güvenlik ve uyumluluk gereği lisansı belirsiz modellerin indirilmesi engellenmiştir.",
+          "nonCommercial": "Ticari kullanım kısıtlaması: Bu model yalnızca ticari olmayan (non-commercial) kullanım için lisanslanmıştır.",
+          "attribution": "Atıf zorunluluğu: Bu modeli kullanırken veya paylaşırken yayıncıya atıf yapılması gerekir.",
+          "researchOnly": "Araştırma amaçlı kullanım uyarısı: Bu model yalnızca araştırma amaçlı kullanım koşullarına tabidir.",
+          "community": "Özel topluluk lisansı (Llama / Gemma / Qwen): İndirmeden önce yayıncının özel lisans koşullarını inceleyin.",
+          "custom": "Özel lisans: Bu model özel lisans koşullarına tabidir; tam lisans metnini inceleyin."
+        },
+        "gatedNotice": "Bu model erişim kısıtlıdır (Gated). NidusByte içindeki bu onay Hugging Face üzerindeki resmi erişim izninin yerine geçmez; Hugging Face üzerinden izni kabul edip Ayarlar'dan erişim anahtarınızı eklemeniz gerekir.",
+        "termsHeading": "Lisans ve kullanım koşulları",
+        "disclaimer": "NidusByte, üçüncü taraf yapay zekâ modellerinin keşfedilmesini, indirilmesini, kurulmasını ve yerel ortamda yönetilmesini sağlayan bağımsız bir yazılım aracıdır. Modeller, ilgili yayıncıların lisanslarına ve kullanım koşullarına tabidir. NidusByte, bu modeller üzerinde mülkiyet iddiasında bulunmaz ve model lisanslarını değiştirmez.",
+        "viewFullLicense": "Tam lisansı görüntüle",
+        "acceptCheckbox": "Bu modele ait lisans ve kullanım koşullarını okuduğumu, kabul ettiğimi ve modeli belirtilen koşullara uygun şekilde kullanacağımı onaylıyorum.",
+        "downloadAction": "Modeli İndir"
       }
     },
     "models": {
@@ -189,7 +228,7 @@
       "emptyBody": "Keşfet ekranından bir GGUF modeli indirin veya yukarıdaki alandan yerel bir .gguf dosyasını içe aktarın.",
       "stageTag": "Aşama 4 — Model Deposu",
       "importTitle": "Yerel Model Dosyası İçe Aktar (Çevrimdışı Çalışır)",
-      "importHint": "Bilgisayarınızda bulunan .gguf, .safetensors veya .onnx dosyasının tam yolunu girin. Harici dosya kopyalanmaz ve silinmez.",
+      "importHint": "Bilgisayarınızda bulunan .gguf, .safetensors veya .onnx dosyasının tam yolunu girin ya da dosyayı doğrudan pencereye sürükleyip bırakın.",
       "importPlaceholder": "Örn. C:\\Models\\qwen2.5-7b-q4_k_m.gguf",
       "importAction": "İçe Aktar",
       "importing": "Doğrulanıyor...",
@@ -279,6 +318,12 @@
       "transcriptLabel": "Sohbet geçmişi",
       "readyPromptHint": "Model çalışıyor. Yerel ve çevrimdışı test etmek için bir mesaj yazın.",
       "startFirstHint": "Sohbete başlamak için yukarıdan bir model seçip başlatın.",
+      "starters": {
+        "code": { "label": "Kod İncele", "text": "Aşağıdaki kod parçasındaki olası hataları ve iyileştirme önerilerini listele:\n\n" },
+        "summarize": { "label": "Metin Özetle", "text": "Aşağıdaki metni 5 maddede özetle:\n\n" },
+        "explain": { "label": "Kavram Açıkla", "text": "Kuantizasyon (Q4_K_M vs Q8_0) farkını sade bir dille ve kısa örneklerle açıkla." },
+        "turkish": { "label": "Türkçe Düzelt", "text": "Aşağıdaki metni akıcı ve profesyonel bir Türkçeye dönüştür:\n\n" }
+      },
       "promptPlaceholder": "Mesajınızı yazın (Gönder: Enter, Yeni satır: Shift+Enter)...",
       "send": "Gönder",
       "cancelGeneration": "Durdur",
@@ -496,6 +541,22 @@
     "minimize": "Küçült",
     "maximize": "Büyüt",
     "restore": "Önceki Boyut",
+    "close": "Kapat"
+  },
+  "commandPalette": {
+    "ariaLabel": "Komut paleti ve hızlı arama",
+    "triggerLabel": "Komut veya ara...",
+    "placeholder": "Komut yazın veya model arayın...",
+    "recentModels": "Kurulu Modeller",
+    "quickActions": "Hızlı İşlemler",
+    "localBadge": "Yerel",
+    "toggleTheme": "Koyu / Açık Temayı Değiştir",
+    "toggleOffline": "Çevrimdışı Modu Aç/Kapat",
+    "noResultsTitle": "Sonuç bulunamadı",
+    "noResultsBody": "Farklı bir arama terimi deneyin.",
+    "clearSearch": "Aramayı temizle",
+    "navigate": "Gezin",
+    "open": "Aç",
     "close": "Kapat"
   },
   "errors": {

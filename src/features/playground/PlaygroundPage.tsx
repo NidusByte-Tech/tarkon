@@ -1003,6 +1003,26 @@ export function PlaygroundPage({
                     ? t("pages.playground.readyPromptHint")
                     : t("pages.playground.startFirstHint")}
                 </p>
+                {isRunning ? (
+                  <div className="mt-4 flex max-w-lg flex-wrap justify-center gap-2">
+                    {(["code", "summarize", "explain", "turkish"] as const).map(
+                      (starterKey) => (
+                        <button
+                          key={starterKey}
+                          type="button"
+                          onClick={() =>
+                            setPrompt(
+                              t(`pages.playground.starters.${starterKey}.text`),
+                            )
+                          }
+                          className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--text-primary)]"
+                        >
+                          {t(`pages.playground.starters.${starterKey}.label`)}
+                        </button>
+                      ),
+                    )}
+                  </div>
+                ) : null}
               </div>
             ) : (
               messages.map((msg, idx) => {

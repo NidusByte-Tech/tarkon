@@ -20,6 +20,7 @@ pub mod downloads;
 pub mod gguf_inspect;
 pub mod hardware;
 pub mod lan_web;
+pub mod licenses;
 pub mod models;
 pub mod offline;
 pub mod runtime;

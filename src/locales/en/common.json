@@ -85,6 +85,10 @@
       "subtitle": "Central status view for your local AI workspace.",
       "hardwareCardTitle": "Hardware Profile",
       "hardwareCardEmpty": "No hardware scan has been run yet. Open the Hardware screen to measure real CPU, GPU, RAM/VRAM, and disk capacity.",
+      "ramLabel": "RAM (Free / Total)",
+      "vramLabel": "GPU VRAM",
+      "storageLabel": "Disk (Free / Total)",
+      "diskShortLabel": "Storage",
       "modelsCardTitle": "Installed Models",
       "modelsCardEmpty": "No local models installed. Download from Discover or import a local GGUF.",
       "modelsCardReady": "{{count}} local GGUF model(s) ready to run in Playground.",
@@ -127,6 +131,8 @@
       "noResultsBody": "Try a different search query or adjust your filters.",
       "gatedBadge": "Gated",
       "inspectModel": "Inspect",
+      "prevPage": "Previous Page",
+      "pageNumber": "Page {{page}}",
       "nextPage": "Next Page",
       "detailsTitle": "Model Details",
       "closeDetails": "Close details",
@@ -165,7 +171,12 @@
         "recommended": "Recommended",
         "compatible": "Compatible",
         "incompatible": "Incompatible",
-        "emptyCategory": "No models match this category."
+        "emptyCategory": "No models match this category.",
+        "tooltips": {
+          "recommended": "Fits under 65% of your available RAM/VRAM budget for smooth performance and requires no gated approval.",
+          "compatible": "Can run on your device (65–100% memory utilization or requires Hugging Face gated access approval).",
+          "incompatible": "Exceeds your available memory budget or uses a format unsupported on this hardware."
+        }
       },
       "roadmap": {
         "subtitle": "5-step local installation roadmap to safely download, verify, and configure this model.",
@@ -180,6 +191,34 @@
         "step4Desc": "Configures the recommended hardware backend, layer offload, and context window for your selected profile.",
         "step5Title": "Local Health Check & Offline Ready",
         "step5Desc": "Verifies loopback-only (127.0.0.1) startup readiness so the model runs completely offline without internet."
+      },
+      "licenseModal": {
+        "title": "Model Download",
+        "unspecifiedBadge": "License Unspecified",
+        "commercialUse": "Commercial use",
+        "personalUse": "Personal use",
+        "sourceLabel": "Source",
+        "installationLabel": "Installation",
+        "localDevice": "Local device",
+        "usage": {
+          "permitted": "Permitted",
+          "restricted": "Restricted",
+          "check": "Check license"
+        },
+        "warnings": {
+          "unspecified": "This model has no license specified in Hugging Face metadata. Downloads are blocked for models with an unspecified license.",
+          "nonCommercial": "Commercial use restricted: This model is licensed for non-commercial use only.",
+          "attribution": "Attribution required: You must provide attribution to the publisher when using this model.",
+          "researchOnly": "Research-only restriction: This model is licensed for research purposes only.",
+          "community": "Community license (Llama / Gemma / Qwen): Review the publisher's custom license terms before downloading.",
+          "custom": "Custom license: This model is governed by custom license terms; review the full license before use."
+        },
+        "gatedNotice": "This is a gated model. Accepting here does not replace Hugging Face's official access approval — accept the terms on Hugging Face and configure your access token in Settings.",
+        "termsHeading": "License and terms of use",
+        "disclaimer": "NidusByte is an independent software tool for discovering, downloading, installing, and managing third-party AI models locally. Models are subject to the licenses and terms of use of their respective publishers. NidusByte claims no ownership over these models and does not alter their licenses.",
+        "viewFullLicense": "View full license",
+        "acceptCheckbox": "I acknowledge that I have read and accepted the license and terms of use associated with this model and agree to use it in accordance with the applicable conditions.",
+        "downloadAction": "Download Model"
       }
     },
     "models": {
@@ -189,7 +228,7 @@
       "emptyBody": "Download a GGUF model from Discover or import an existing local .gguf file above.",
       "stageTag": "Stage 4 — Model Store",
       "importTitle": "Import Local Model File (Works Offline)",
-      "importHint": "Enter the full path to an existing .gguf, .safetensors, or .onnx file on your computer. The external file is never copied or deleted.",
+      "importHint": "Enter the full path to a .gguf, .safetensors, or .onnx file on your computer — or drag and drop the file directly onto this window.",
       "importPlaceholder": "e.g. C:\\Models\\qwen2.5-7b-q4_k_m.gguf",
       "importAction": "Import",
       "importing": "Verifying...",
@@ -279,6 +318,12 @@
       "transcriptLabel": "Chat transcript",
       "readyPromptHint": "Model is running locally. Send a prompt to test offline inference.",
       "startFirstHint": "Select a model above and start it to begin chatting.",
+      "starters": {
+        "code": { "label": "Review Code", "text": "Review the following code snippet for bugs, edge cases, and readability improvements:\n\n" },
+        "summarize": { "label": "Summarize Text", "text": "Summarize the following text into 5 concise bullet points:\n\n" },
+        "explain": { "label": "Explain Concept", "text": "Explain GGUF quantization (Q4_K_M vs Q8_0) clearly with practical trade-offs." },
+        "turkish": { "label": "Polish Writing", "text": "Rewrite the following paragraph to be clearer, tighter, and more professional:\n\n" }
+      },
       "promptPlaceholder": "Type your prompt (Enter to send, Shift+Enter for newline)...",
       "send": "Send",
       "cancelGeneration": "Stop",
@@ -496,6 +541,22 @@
     "minimize": "Minimize",
     "maximize": "Maximize",
     "restore": "Restore",
+    "close": "Close"
+  },
+  "commandPalette": {
+    "ariaLabel": "Command palette and quick search",
+    "triggerLabel": "Type a command...",
+    "placeholder": "Type a command or search models...",
+    "recentModels": "Installed Models",
+    "quickActions": "Quick Actions",
+    "localBadge": "Local",
+    "toggleTheme": "Switch Dark / Light Theme",
+    "toggleOffline": "Toggle Offline Mode",
+    "noResultsTitle": "No results found",
+    "noResultsBody": "Try a different search term.",
+    "clearSearch": "Clear search",
+    "navigate": "Navigate",
+    "open": "Open",
     "close": "Close"
   },
   "errors": {

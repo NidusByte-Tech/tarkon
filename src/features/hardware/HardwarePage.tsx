@@ -497,7 +497,7 @@ export function HardwarePage({
                     </span>
                   ))}
                 </div>
-                <p className="mt-2 font-mono text-[10px] text-[var(--text-muted)]">
+                <p className="mt-2 break-all font-mono text-[10px] text-[var(--text-muted)]">
                   {backend.binaryPath ?? backend.installHint}
                 </p>
               </div>

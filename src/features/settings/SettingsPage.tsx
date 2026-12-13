@@ -277,12 +277,12 @@ export function SettingsPage({
             placeholder={t("pages.settings.hfTokenPlaceholder")}
             aria-label={t("pages.settings.hfTokenTitle")}
             autoComplete="off"
-            className="flex-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
+            className="h-9 flex-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
           />
           <button
             type="submit"
             disabled={isSavingToken || !tokenInput.trim()}
-            className="rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-primary-fg)] transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
+            className="inline-flex h-9 items-center justify-center rounded-[var(--radius-sm)] border border-transparent bg-[var(--accent-primary)] px-3.5 text-xs font-semibold text-[var(--accent-primary-fg)] transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
           >
             {t("pages.settings.hfTokenSave")}
           </button>
@@ -290,7 +290,7 @@ export function SettingsPage({
             <button
               type="button"
               onClick={() => void onRemoveHfToken()}
-              className="rounded-[var(--radius-sm)] border border-[var(--status-error-fg)] px-3.5 py-2 text-xs font-medium text-[var(--status-error-fg)] transition-colors hover:bg-[var(--status-error-bg)]"
+              className="inline-flex h-9 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--status-error-fg)] px-3.5 text-xs font-medium text-[var(--status-error-fg)] transition-colors hover:bg-[var(--status-error-bg)]"
             >
               {t("pages.settings.hfTokenRemove")}
             </button>
@@ -319,11 +319,11 @@ export function SettingsPage({
             onChange={(e) => setModelsDirInput(e.target.value)}
             placeholder={t("pages.settings.modelsDirPlaceholder")}
             aria-label={t("pages.settings.storageTitle")}
-            className="flex-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
+            className="h-9 flex-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
           />
           <button
             type="submit"
-            className="rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-primary-fg)] hover:bg-[var(--accent-primary-hover)]"
+            className="inline-flex h-9 items-center justify-center rounded-[var(--radius-sm)] border border-transparent bg-[var(--accent-primary)] px-3.5 text-xs font-semibold text-[var(--accent-primary-fg)] hover:bg-[var(--accent-primary-hover)]"
           >
             {t("pages.settings.hfTokenSave")}
           </button>
@@ -334,7 +334,7 @@ export function SettingsPage({
                 setModelsDirInput("");
                 void onUpdateSettings({ modelsDir: "" });
               }}
-              className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] px-3 py-2 text-xs text-[var(--text-secondary)] hover:border-[var(--border-strong)]"
+              className="inline-flex h-9 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--border-subtle)] px-3 text-xs text-[var(--text-secondary)] hover:border-[var(--border-strong)]"
             >
               {t("pages.settings.resetDefault")}
             </button>
@@ -428,12 +428,12 @@ export function SettingsPage({
               onChange={(e) => setRestoreDir(e.target.value)}
               placeholder={t("pages.settings.restorePlaceholder")}
               aria-label={t("pages.settings.restoreAction")}
-              className="flex-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
+              className="h-9 flex-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
             />
             <button
               type="submit"
               disabled={isRestoring || !restoreDir.trim()}
-              className="inline-flex items-center justify-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-[var(--accent-primary-fg)] disabled:opacity-50"
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] px-3.5 text-xs font-semibold text-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-[var(--accent-primary-fg)] disabled:opacity-50"
             >
               <Upload className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t("pages.settings.restoreAction")}</span>

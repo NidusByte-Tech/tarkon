@@ -24,9 +24,11 @@ import type {
   InstallationPlan,
   InstalledModelManifest,
   LanWebStatus,
+  LicenseAcceptanceRecord,
   ModelPreferences,
   ModelUpdateCheckResult,
   OfflineExportResult,
+  RecordLicenseAcceptanceInput,
   RuntimeBackendInfo,
   RuntimeProfile,
   RuntimeStatusSnapshot,
@@ -632,6 +634,56 @@ export const ipcClient = {
       return null;
     }
     return invokeTyped<string | null>("system_take_pending_gguf");
+  },
+
+  async windowSetIconRgba(
+    rgba: number[],
+    width: number,
+    height: number,
+  ): Promise<boolean> {
+    if (!isTauriRuntime()) {
+      return false;
+    }
+    return invokeTyped<boolean>("window_set_icon_rgba", {
+      rgba,
+      width,
+      height,
+    });
+  },
+
+  async licenseAcceptancesList(): Promise<LicenseAcceptanceRecord[]> {
+    if (!isTauriRuntime()) {
+      return [];
+    }
+    return invokeTyped<LicenseAcceptanceRecord[]>("license_acceptances_list");
+  },
+
+  async licenseAccept(
+    input: RecordLicenseAcceptanceInput,
+  ): Promise<LicenseAcceptanceRecord> {
+    if (!isTauriRuntime()) {
+      return {
+        modelId: input.modelId,
+        provider: "huggingface",
+        publisher: input.publisher,
+        modelRevision: input.modelRevision,
+        licenseType: input.licenseType,
+        licenseUrl: input.licenseUrl,
+        licenseHash: "preview",
+        acceptedAt: new Date().toISOString(),
+        accepted: true,
+        acceptanceTextVersion: "1.0",
+      };
+    }
+    return invokeTyped<LicenseAcceptanceRecord>("license_accept", { input });
+  },
+
+  async openExternalUrl(url: string): Promise<boolean> {
+    if (!isTauriRuntime()) {
+      window.open(url, "_blank", "noopener,noreferrer");
+      return true;
+    }
+    return invokeTyped<boolean>("system_open_url", { url });
   },
 
   async trainingExampleSave(params: {

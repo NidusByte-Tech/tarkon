@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Archive,
   Box,
@@ -73,6 +74,7 @@ export function MyModelsPage({
   const [lastExport, setLastExport] = useState<OfflineExportResult | null>(
     null,
   );
+  const [exportingModelId, setExportingModelId] = useState<string | null>(null);
   const [updateChecks, setUpdateChecks] = useState<
     Record<string, ModelUpdateCheckResult>
   >({});
@@ -171,12 +173,12 @@ export function MyModelsPage({
               onChange={(e) => setLocalPath(e.target.value)}
               placeholder={t("pages.models.importPlaceholder")}
               aria-label={t("pages.models.importPlaceholder")}
-              className="flex-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
+              className="h-9 flex-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
             />
             <button
               type="submit"
               disabled={isImporting || !localPath.trim()}
-              className="rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-[var(--accent-primary-fg)] transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
+              className="inline-flex h-9 items-center justify-center rounded-[var(--radius-sm)] border border-transparent bg-[var(--accent-primary)] px-4 text-xs font-semibold text-[var(--accent-primary-fg)] transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
             >
               {isImporting
                 ? t("pages.models.importing")
@@ -210,14 +212,14 @@ export function MyModelsPage({
               onChange={(e) => setBundlePath(e.target.value)}
               placeholder={t("pages.models.bundleImportPlaceholder")}
               aria-label={t("pages.models.bundleImportPlaceholder")}
-              className="flex-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
+              className="h-9 flex-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
             />
             <button
               type="submit"
               disabled={
                 isImportingBundle || !bundlePath.trim() || !onImportOfflineBundle
               }
-              className="rounded-[var(--radius-sm)] border border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] px-4 py-2 text-xs font-semibold text-[var(--accent-primary)] transition-colors hover:bg-[var(--accent-primary)] hover:text-[var(--accent-primary-fg)] disabled:opacity-50"
+              className="inline-flex h-9 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] px-4 text-xs font-semibold text-[var(--accent-primary)] transition-colors hover:bg-[var(--accent-primary)] hover:text-[var(--accent-primary-fg)] disabled:opacity-50"
             >
               {t("pages.models.bundleImportAction")}
             </button>
@@ -313,14 +315,25 @@ export function MyModelsPage({
                     {onExportOfflineBundle ? (
                       <button
                         type="button"
-                        onClick={() =>
-                          void onExportOfflineBundle(model.id).then((res) => {
-                            if (res) setLastExport(res);
-                          })
-                        }
-                        className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                        disabled={exportingModelId === model.id}
+                        onClick={() => {
+                          setExportingModelId(model.id);
+                          void onExportOfflineBundle(model.id)
+                            .then((res) => {
+                              if (res) setLastExport(res);
+                            })
+                            .finally(() => setExportingModelId(null));
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] disabled:opacity-50"
                       >
-                        <Archive className="h-3.5 w-3.5" aria-hidden="true" />
+                        {exportingModelId === model.id ? (
+                          <RefreshCw
+                            className="h-3.5 w-3.5 animate-spin"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <Archive className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
                         <span>{t("pages.models.exportBundle")}</span>
                       </button>
                     ) : null}
@@ -617,18 +630,19 @@ export function MyModelsPage({
       ) : null}
 
       {/* GGUF Binary Header Inspector Modal */}
-      {ggufReport ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={t("pages.models.ggufModalTitle")}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
-          onClick={() => setGgufReport(null)}
-        >
-          <div
-            className="max-h-[82vh] w-full max-w-2xl overflow-y-auto rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
+      {ggufReport
+        ? createPortal(
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label={t("pages.models.ggufModalTitle")}
+              className="nb-backdrop-enter fixed inset-0 z-60 flex items-center justify-center bg-black/55 p-4 backdrop-blur-md"
+              onClick={() => setGgufReport(null)}
+            >
+              <div
+                className="nb-modal-enter nb-glass-modal max-h-[82vh] w-full max-w-2xl overflow-y-auto rounded-2xl p-5"
+                onClick={(e) => e.stopPropagation()}
+              >
             <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-3">
               <div>
                 <h3 className="font-display text-base font-semibold text-[var(--text-primary)]">
@@ -702,8 +716,10 @@ export function MyModelsPage({
               </table>
             </div>
           </div>
-        </div>
-      ) : null}
+        </div>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }

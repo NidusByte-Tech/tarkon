@@ -7,12 +7,14 @@ import type { AppInfo, AppUpdateInfo } from "@/lib/ipc/types";
 interface AboutPageProps {
   appInfo: AppInfo | null;
   offlineMode: boolean;
+  resolvedTheme?: "dark" | "light";
   onCheckAppUpdate?: () => Promise<AppUpdateInfo | null>;
 }
 
 export function AboutPage({
   appInfo,
   offlineMode,
+  resolvedTheme = "dark",
   onCheckAppUpdate,
 }: AboutPageProps) {
   const { t } = useTranslation();
@@ -29,7 +31,11 @@ export function AboutPage({
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
           <div className="flex items-start gap-4">
             <img
-              src="/brand/mark-light.svg"
+              src={
+                resolvedTheme === "dark"
+                  ? "/brand/mark-dark.svg"
+                  : "/brand/mark-light.svg"
+              }
               alt={t("brand.name")}
               className="h-12 w-12 shrink-0 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2 object-contain"
             />

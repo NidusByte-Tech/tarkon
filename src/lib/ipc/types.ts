@@ -563,3 +563,24 @@ export interface WorkspaceBackupRestoreResult {
   chatsRestored: number;
   assistantsRestored: number;
 }
+
+export interface LicenseAcceptanceRecord {
+  modelId: string;
+  provider: string;
+  publisher: string | null;
+  modelRevision: string;
+  licenseType: string;
+  licenseUrl: string;
+  licenseHash: string;
+  acceptedAt: string;
+  accepted: boolean;
+  acceptanceTextVersion: string;
+}
+
+export interface RecordLicenseAcceptanceInput {
+  modelId: string;
+  publisher: string | null;
+  modelRevision: string;
+  licenseType: string;
+  licenseUrl: string;
+}

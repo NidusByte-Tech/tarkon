@@ -15,10 +15,11 @@
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
 
   /* Radii & Motion */
-  --radius-sm: 7px;
-  --radius-md: 11px;
-  --radius-lg: 15px;
-  --transition-fast: 150ms cubic-bezier(0.2, 0, 0, 1);
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --transition-fast: 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  --transition-spring: 260ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* Ink Theme (Deep matte slate-charcoal ink & warm uncoated paper text) */
@@ -50,9 +51,20 @@
   --status-error-fg: #f87171;
   --status-error-bg: rgba(248, 113, 113, 0.12);
 
-  --shadow-card: 0 1px 0 rgba(0, 0, 0, 0.24);
-  --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.55);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.035);
+  --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.07);
   --focus-ring: #30d5c8;
+
+  /* Refined Liquid Glass — Ink Dark */
+  --glass-sidebar-bg: rgba(24, 29, 31, 0.82);
+  --glass-surface-bg: rgba(37, 43, 45, 0.72);
+  --glass-modal-bg: rgba(29, 34, 37, 0.88);
+  --glass-pill-bg: rgba(230, 228, 222, 0.045);
+  --glass-active-bg: rgba(48, 213, 200, 0.13);
+  --glass-border: rgba(230, 228, 222, 0.095);
+  --glass-highlight: rgba(255, 255, 255, 0.045);
+  --ambient-mesh: radial-gradient(720px circle at 10% 6%, rgba(48, 213, 200, 0.055), transparent 60%),
+    radial-gradient(620px circle at 90% 94%, rgba(164, 173, 128, 0.045), transparent 62%);
 }
 
 /* Paper Theme (Warm uncoated stone-cream paper & matte charcoal ink) */
@@ -85,7 +97,18 @@
   --status-error-fg: #b91c1c;
   --status-error-bg: rgba(185, 28, 28, 0.09);
 
-  --shadow-card: 0 1px 0 rgba(29, 31, 32, 0.05);
-  --shadow-modal: 0 24px 64px rgba(29, 31, 32, 0.16);
+  --shadow-card: 0 1px 2px rgba(29, 31, 32, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  --shadow-modal: 0 24px 64px rgba(29, 31, 32, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.75);
   --focus-ring: #0d9488;
+
+  /* Refined Liquid Glass — Archival Paper Light */
+  --glass-sidebar-bg: rgba(226, 224, 218, 0.84);
+  --glass-surface-bg: rgba(242, 240, 235, 0.78);
+  --glass-modal-bg: rgba(244, 242, 237, 0.9);
+  --glass-pill-bg: rgba(29, 31, 32, 0.035);
+  --glass-active-bg: rgba(13, 148, 136, 0.11);
+  --glass-border: rgba(29, 31, 32, 0.1);
+  --glass-highlight: rgba(255, 255, 255, 0.55);
+  --ambient-mesh: radial-gradient(720px circle at 12% 8%, rgba(13, 148, 136, 0.045), transparent 60%),
+    radial-gradient(620px circle at 88% 92%, rgba(98, 109, 67, 0.04), transparent 62%);
 }

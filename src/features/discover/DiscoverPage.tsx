@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -6,11 +7,14 @@ import {
   Compass,
   Cpu,
   Download,
+  ExternalLink,
   FileCode2,
+  FileText,
   HardDrive,
   Heart,
   Lock,
   RefreshCw,
+  Scale,
   Search,
   ShieldCheck,
   Sparkles,
@@ -60,6 +64,16 @@ const CATEGORY_TABS: readonly ModelCategory[] = [
 
 function extractParamBillions(repoId: string, modelName: string): number | null {
   const haystack = `${repoId} ${modelName}`;
+  // Handle MoE formats like 8x7B, 8x22B, 16x17B first
+  const moeMatch = haystack.match(
+    /(?:^|[-_\s/])(\d+)\s*[xX]\s*(\d+(?:\.\d+)?)\s*[bB](?:$|[-_\s/.])/,
+  );
+  if (moeMatch?.[1] && moeMatch?.[2]) {
+    const experts = Number.parseFloat(moeMatch[1]);
+    const perExpert = Number.parseFloat(moeMatch[2]);
+    const total = experts * perExpert;
+    if (Number.isFinite(total) && total > 0) return total;
+  }
   const match = haystack.match(/(?:^|[-_\s/])(\d+(?:\.\d+)?)\s*[bB](?:$|[-_\s/.])/);
   if (!match?.[1]) return null;
   const parsed = Number.parseFloat(match[1]);
@@ -88,34 +102,53 @@ function classifyModel(
     return "incompatible";
   }
 
+  // Match Rust compatibility.rs safe memory budget (available RAM minus OS reserve, or GPU VRAM)
   const totalRamBytes = hardwareSnapshot?.memory.totalBytes ?? null;
+  const availRamBytes =
+    hardwareSnapshot?.memory.availableBytes ?? totalRamBytes;
+  const totalRamGb = totalRamBytes ? totalRamBytes / 1024 ** 3 : 16;
+  const availRamGb = availRamBytes ? availRamBytes / 1024 ** 3 : totalRamGb * 0.7;
+  const osReserveGb = Math.max(totalRamGb / 7, 2);
+  const ramBudgetGb = Math.max(0, availRamGb - osReserveGb);
+
   const maxVramBytes =
     hardwareSnapshot?.gpus.reduce(
-      (max, gpu) => Math.max(max, gpu.totalVramBytes ?? 0),
+      (max, gpu) =>
+        Math.max(max, gpu.availableVramBytes ?? gpu.totalVramBytes ?? 0),
       0,
     ) ?? 0;
-
-  const ramGb = totalRamBytes ? totalRamBytes / 1024 ** 3 : 16;
-  const vramGb = maxVramBytes > 0 ? maxVramBytes / 1024 ** 3 : 0;
-  const effectiveBudgetGb = Math.max(vramGb, ramGb * 0.78);
+  const vramBudgetGb = maxVramBytes > 0 ? (maxVramBytes / 1024 ** 3) * 0.9 : 0;
+  const effectiveBudgetGb = Math.max(vramBudgetGb, ramBudgetGb);
 
   const paramsB = extractParamBillions(model.repoId, model.modelName);
   if (paramsB !== null) {
-    // Approximate Q4_K_M working set (weights + KV cache overhead)
-    const estimatedGb = paramsB * 0.72 + 1.2;
+    // Conservative working set (weights + KV cache + compute buffer + runtime overhead)
+    const estimatedGb = paramsB * 0.85 + 1.5;
     if (estimatedGb > effectiveBudgetGb) {
       return "incompatible";
     }
-    if (estimatedGb <= effectiveBudgetGb * 0.65 && !model.gated) {
+    if (
+      estimatedGb <= effectiveBudgetGb * 0.65 &&
+      !model.gated &&
+      Boolean(model.license)
+    ) {
       return "recommended";
     }
     return "compatible";
   }
 
-  if (!model.gated && (model.downloads ?? 0) >= 10_000) {
-    return "recommended";
-  }
+  // Never blindly mark unknown-size models as "recommended"
   return "compatible";
+}
+
+function reportToCategory(report: CompatibilityReport): ClassifiedCategory {
+  const best = report.artifacts[0];
+  if (!best) return "incompatible";
+  if (best.status === "optimal") return "recommended";
+  if (best.status === "compatible" || best.status === "limited") {
+    return "compatible";
+  }
+  return "incompatible";
 }
 
 function categoryBadgeClass(category: ClassifiedCategory): string {
@@ -166,6 +199,96 @@ const PROFILE_OPTIONS: readonly RuntimeProfile[] = [
   "balanced",
   "performance",
 ];
+
+interface LicenseCompliance {
+  isUnspecified: boolean;
+  displayLabel: string;
+  commercial: "permitted" | "restricted" | "check";
+  personal: "permitted" | "check";
+  warningKey:
+    | "unspecified"
+    | "nonCommercial"
+    | "attribution"
+    | "researchOnly"
+    | "community"
+    | "custom"
+    | null;
+}
+
+function classifyLicenseCompliance(
+  license: string | null | undefined,
+): LicenseCompliance {
+  const raw = license?.trim() ?? "";
+  const lower = raw.toLowerCase();
+  if (!raw || lower === "unknown" || lower === "none") {
+    return {
+      isUnspecified: true,
+      displayLabel: "",
+      commercial: "restricted",
+      personal: "check",
+      warningKey: "unspecified",
+    };
+  }
+  if (
+    lower.includes("apache") ||
+    lower === "mit" ||
+    lower.startsWith("mit-") ||
+    lower.includes("bsd") ||
+    lower === "isc" ||
+    lower === "unlicense"
+  ) {
+    return {
+      isUnspecified: false,
+      displayLabel: raw,
+      commercial: "permitted",
+      personal: "permitted",
+      warningKey: null,
+    };
+  }
+  if (lower.includes("by-nc") || lower.includes("non-commercial") || lower.includes("noncommercial")) {
+    return {
+      isUnspecified: false,
+      displayLabel: raw,
+      commercial: "restricted",
+      personal: "permitted",
+      warningKey: "nonCommercial",
+    };
+  }
+  if (lower.includes("research")) {
+    return {
+      isUnspecified: false,
+      displayLabel: raw,
+      commercial: "restricted",
+      personal: "permitted",
+      warningKey: "researchOnly",
+    };
+  }
+  if (lower.startsWith("cc-by")) {
+    return {
+      isUnspecified: false,
+      displayLabel: raw,
+      commercial: "permitted",
+      personal: "permitted",
+      warningKey: "attribution",
+    };
+  }
+  if (lower.includes("llama") || lower.includes("gemma") || lower.includes("qwen")) {
+    return {
+      isUnspecified: false,
+      displayLabel: raw,
+      commercial: "check",
+      personal: "permitted",
+      warningKey: "community",
+    };
+  }
+  return {
+    isUnspecified: false,
+    displayLabel: raw,
+    commercial: "check",
+    personal: "permitted",
+    warningKey: "custom",
+  };
+}
 
 function compatibilityBadgeClass(status: CompatibilityStatus): string {
   switch (status) {
@@ -227,22 +350,36 @@ export function DiscoverPage({
   const [categoryFilter, setCategoryFilter] = useState<ModelCategory>("all");
   const [profile, setProfile] = useState<RuntimeProfile>("balanced");
   const [result, setResult] = useState<CatalogSearchResponse | null>(null);
+  const [cursorHistory, setCursorHistory] = useState<(string | null)[]>([]);
+  const [currentCursor, setCurrentCursor] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<AppError | null>(null);
 
   const [selectedRepoId, setSelectedRepoId] = useState<string | null>(null);
   const [details, setDetails] = useState<CatalogModelDetails | null>(null);
+  const [verifiedCategories, setVerifiedCategories] = useState<
+    Record<string, ClassifiedCategory>
+  >({});
   const [compatibility, setCompatibility] =
     useState<CompatibilityReport | null>(null);
   const [installPlan, setInstallPlan] = useState<InstallationPlan | null>(null);
+  const [licenseConfirmPlan, setLicenseConfirmPlan] =
+    useState<InstallationPlan | null>(null);
+  const [licenseChecked, setLicenseChecked] = useState(false);
+  const [isRecordingLicense, setIsRecordingLicense] = useState(false);
   const [isLoadingDetails, setIsLoadingDetails] = useState(false);
   const [detailsError, setDetailsError] = useState<AppError | null>(null);
 
   const runSearch = useCallback(
-    async (opts?: { cursor?: string | null; forceRefresh?: boolean }) => {
+    async (opts?: {
+      cursor?: string | null;
+      forceRefresh?: boolean;
+      paginationAction?: "reset" | "next" | "prev";
+    }) => {
       setIsLoading(true);
       setError(null);
       try {
+        const nextCur = opts?.cursor ?? null;
         const resp = await searchFn({
           query: query.trim() || undefined,
           filters: {
@@ -254,17 +391,28 @@ export function DiscoverPage({
             sort,
             limit: 20,
           },
-          cursor: opts?.cursor ?? undefined,
+          cursor: nextCur ?? undefined,
           forceRefresh: opts?.forceRefresh ?? false,
         });
         setResult(resp);
+        const action = opts?.paginationAction ?? "reset";
+        if (action === "reset") {
+          setCursorHistory([]);
+          setCurrentCursor(null);
+        } else if (action === "next") {
+          setCursorHistory((prev) => [...prev, currentCursor]);
+          setCurrentCursor(nextCur);
+        } else if (action === "prev") {
+          setCursorHistory((prev) => prev.slice(0, -1));
+          setCurrentCursor(nextCur);
+        }
       } catch (err) {
         setError(normalizeIpcError(err));
       } finally {
         setIsLoading(false);
       }
     },
-    [formatFilter, query, searchFn, sort],
+    [currentCursor, formatFilter, query, searchFn, sort],
   );
 
   const openDetails = useCallback(
@@ -285,6 +433,10 @@ export function DiscoverPage({
             "general-chat",
           );
           setCompatibility(report);
+          setVerifiedCategories((prev) => ({
+            ...prev,
+            [resp.summary.repoId]: reportToCategory(report),
+          }));
         } catch {
           setCompatibility(null);
         }
@@ -368,9 +520,11 @@ export function DiscoverPage({
     if (!result) return [];
     return result.items.map((item) => ({
       item,
-      category: classifyModel(item, hardwareSnapshot),
+      category:
+        verifiedCategories[item.repoId] ??
+        classifyModel(item, hardwareSnapshot),
     }));
-  }, [result, hardwareSnapshot]);
+  }, [result, hardwareSnapshot, verifiedCategories]);
 
   const categoryCounts = useMemo(() => {
     const counts: Record<ModelCategory, number> = {
@@ -421,14 +575,14 @@ export function DiscoverPage({
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t("pages.discover.searchPlaceholder")}
               aria-label={t("pages.discover.searchPlaceholder")}
-              className="w-full rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] py-2 pr-3 pl-9 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
+              className="h-9 w-full rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] pr-3 pl-9 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
             />
           </div>
 
           <button
             type="submit"
             disabled={isLoading}
-            className="inline-flex items-center justify-center gap-2 rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-[var(--accent-primary-fg)] transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-60"
+            className="inline-flex h-9 items-center justify-center gap-2 rounded-[var(--radius-sm)] border border-transparent bg-[var(--accent-primary)] px-4 text-xs font-semibold text-[var(--accent-primary-fg)] transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-60"
           >
             <Search className="h-3.5 w-3.5" aria-hidden="true" />
             <span>
@@ -442,7 +596,7 @@ export function DiscoverPage({
             type="button"
             disabled={isLoading || offlineMode}
             onClick={() => void runSearch({ forceRefresh: true })}
-            className="inline-flex items-center justify-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] disabled:opacity-50"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] disabled:opacity-50"
           >
             <RefreshCw
               className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`}
@@ -632,6 +786,11 @@ export function DiscoverPage({
                   type="button"
                   role="tab"
                   aria-selected={active}
+                  title={
+                    cat !== "all"
+                      ? t(`pages.discover.categories.tooltips.${cat}`)
+                      : undefined
+                  }
                   onClick={() => setCategoryFilter(cat)}
                   className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
                     active
@@ -656,65 +815,101 @@ export function DiscoverPage({
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               {filteredItems.map(({ item, category }) => {
                 const isSelected = selectedRepoId === item.repoId;
+                const formatTag = item.hasGguf
+                  ? "GGUF"
+                  : item.tags.some((tg) => tg.toLowerCase() === "mlx")
+                    ? "MLX"
+                    : item.tags.some((tg) => tg.toLowerCase() === "onnx")
+                      ? "ONNX"
+                      : item.tags.some(
+                            (tg) => tg.toLowerCase() === "safetensors",
+                          )
+                        ? "SAFETENSORS"
+                        : null;
                 return (
                   <article
                     key={item.repoId}
-                    className={`rounded-[var(--radius-lg)] border p-4 transition-colors ${
+                    className={`flex h-[120px] flex-col justify-between rounded-[var(--radius-lg)] border p-4 transition-colors ${
                       isSelected
                         ? "border-[var(--accent-primary)] bg-[var(--bg-surface-elevated)]"
                         : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]"
                     }`}
                     style={{ boxShadow: "var(--shadow-card)" }}
                   >
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="font-mono text-[11px] text-[var(--text-muted)]">
+                    {/* Top Row: Publisher + Model Name on Left, Recommendation Badge fixed Top-Right */}
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-mono text-[11px] text-[var(--text-muted)]">
                           {item.author ?? unknown}
                         </p>
-                        <h2 className="truncate font-display text-base font-semibold text-[var(--text-primary)]">
+                        <h2
+                          title={item.modelName}
+                          className="truncate font-display text-base font-semibold text-[var(--text-primary)]"
+                        >
                           {item.modelName}
                         </h2>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span
-                          className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-medium ${categoryBadgeClass(category)}`}
-                        >
-                          {t(`pages.discover.categories.${category}`)}
-                        </span>
-                        {item.hasGguf ? (
-                          <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--text-secondary)]">
-                            GGUF
-                          </span>
-                        ) : null}
-                        {item.gated ? (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-[var(--status-warn-fg)] bg-[var(--status-warn-bg)] px-2 py-0.5 font-mono text-[10px] text-[var(--status-warn-fg)]">
-                            <Lock className="h-2.5 w-2.5" aria-hidden="true" />
-                            <span>{t("pages.discover.gatedBadge")}</span>
-                          </span>
-                        ) : null}
-                      </div>
+                      <span
+                        title={t(
+                          `pages.discover.categories.tooltips.${category}`,
+                        )}
+                        className={`shrink-0 cursor-help whitespace-nowrap rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-medium ${categoryBadgeClass(category)}`}
+                      >
+                        {t(`pages.discover.categories.${category}`)}
+                      </span>
                     </div>
 
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--text-secondary)]">
-                      <div className="flex flex-wrap items-center gap-3 font-mono">
-                        <span className="inline-flex items-center gap-1">
+                    {/* Bottom Row: Fixed at bottom — Downloads, Likes, License, Format, Gated + Inspect Button */}
+                    <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
+                      <div className="flex min-w-0 items-center gap-2 overflow-hidden font-mono">
+                        <span className="inline-flex shrink-0 items-center gap-1">
                           <Download className="h-3.5 w-3.5 text-[var(--text-muted)]" />
                           {formatCompactNumber(item.downloads, unknown)}
                         </span>
-                        <span className="inline-flex items-center gap-1">
+                        <span className="inline-flex shrink-0 items-center gap-1">
                           <Heart className="h-3.5 w-3.5 text-[var(--text-muted)]" />
                           {formatCompactNumber(item.likes, unknown)}
                         </span>
-                        <span className="text-[var(--text-muted)]">
-                          {item.license ?? unknown}
+                        <span
+                          title={
+                            item.license ??
+                            t("pages.discover.licenseModal.unspecifiedBadge")
+                          }
+                          className={`inline-flex min-w-0 max-w-[120px] items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${
+                            item.license
+                              ? "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]"
+                              : "border-[var(--status-warn-fg)] bg-[var(--status-warn-bg)] text-[var(--status-warn-fg)]"
+                          }`}
+                        >
+                          <Scale
+                            className="h-2.5 w-2.5 shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span className="truncate">
+                            {item.license ??
+                              t("pages.discover.licenseModal.unspecifiedBadge")}
+                          </span>
                         </span>
+                        {formatTag ? (
+                          <span className="shrink-0 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--text-secondary)]">
+                            {formatTag}
+                          </span>
+                        ) : null}
+                        {item.gated ? (
+                          <span
+                            title={t("pages.discover.gatedBadge")}
+                            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--status-warn-fg)] bg-[var(--status-warn-bg)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--status-warn-fg)]"
+                          >
+                            <Lock className="h-2.5 w-2.5" aria-hidden="true" />
+                          </span>
+                        ) : null}
                       </div>
 
                       <button
                         type="button"
                         onClick={() => void openDetails(item)}
-                        className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1 text-xs font-medium text-[var(--accent-primary)] transition-colors hover:border-[var(--accent-primary)]"
+                        className="shrink-0 whitespace-nowrap rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1 text-xs font-medium text-[var(--accent-primary)] transition-colors hover:border-[var(--accent-primary)]"
                       >
                         {t("pages.discover.inspectModel")}
                       </button>
@@ -725,13 +920,38 @@ export function DiscoverPage({
             </div>
           )}
 
-          {result.nextCursor ? (
-            <div className="pt-1">
+          {cursorHistory.length > 0 || result.nextCursor ? (
+            <div className="flex items-center justify-between gap-3 pt-1">
               <button
                 type="button"
-                disabled={isLoading}
-                onClick={() => void runSearch({ cursor: result.nextCursor })}
-                className="w-full rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-2 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] disabled:opacity-50"
+                disabled={isLoading || cursorHistory.length === 0}
+                onClick={() => {
+                  const prevCursor =
+                    cursorHistory[cursorHistory.length - 1] ?? null;
+                  void runSearch({
+                    cursor: prevCursor,
+                    paginationAction: "prev",
+                  });
+                }}
+                className="flex-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-2 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] disabled:opacity-40"
+              >
+                {t("pages.discover.prevPage")}
+              </button>
+              <span className="shrink-0 font-mono text-xs text-[var(--text-muted)]">
+                {t("pages.discover.pageNumber", {
+                  page: cursorHistory.length + 1,
+                })}
+              </span>
+              <button
+                type="button"
+                disabled={isLoading || !result.nextCursor}
+                onClick={() =>
+                  void runSearch({
+                    cursor: result.nextCursor,
+                    paginationAction: "next",
+                  })
+                }
+                className="flex-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-2 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] disabled:opacity-40"
               >
                 {t("pages.discover.nextPage")}
               </button>
@@ -741,22 +961,22 @@ export function DiscoverPage({
       )}
 
       {/* Model Detail Modal */}
-      {selectedRepoId ? (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) {
-              closeDetailsModal();
-            }
-          }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={selectedRepoId}
-            className="flex max-h-[86vh] w-full max-w-3xl flex-col overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border-strong)] bg-[var(--bg-surface)]"
-            style={{ boxShadow: "var(--shadow-card)" }}
-          >
+      {selectedRepoId
+        ? createPortal(
+            <div
+              className="nb-backdrop-enter fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-md"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) {
+                  closeDetailsModal();
+                }
+              }}
+            >
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label={selectedRepoId}
+                className="nb-modal-enter nb-glass-modal flex max-h-[86vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl"
+              >
             {/* Modal Header */}
             <div className="flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] px-5 py-4">
               <div className="min-w-0">
@@ -985,26 +1205,28 @@ export function DiscoverPage({
               ) : null}
             </div>
           </div>
-        </div>
-      ) : null}
+        </div>,
+            document.body,
+          )
+        : null}
 
       {/* Separate Installation Roadmap Modal */}
-      {installPlan ? (
-        <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 backdrop-blur-[2px]"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) {
-              closeInstallPlanModal();
-            }
-          }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={t("pages.discover.installPlanTitle")}
-            className="flex max-h-[84vh] w-full max-w-2xl flex-col overflow-hidden rounded-[var(--radius-lg)] border border-[var(--accent-primary)] bg-[var(--bg-surface)]"
-            style={{ boxShadow: "var(--shadow-card)" }}
-          >
+      {installPlan
+        ? createPortal(
+            <div
+              className="nb-backdrop-enter fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 backdrop-blur-md"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) {
+                  closeInstallPlanModal();
+                }
+              }}
+            >
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label={t("pages.discover.installPlanTitle")}
+                className="nb-modal-enter nb-glass-modal flex max-h-[84vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border-[var(--accent-primary)]/40"
+              >
             {/* Modal Header */}
             <div className="flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] px-5 py-4">
               <div className="min-w-0">
@@ -1160,7 +1382,7 @@ export function DiscoverPage({
               <button
                 type="button"
                 onClick={closeInstallPlanModal}
-                className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                className="inline-flex h-8 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
               >
                 {t("actions.dismiss")}
               </button>
@@ -1170,10 +1392,10 @@ export function DiscoverPage({
                   type="button"
                   disabled={offlineMode}
                   onClick={() => {
-                    void onStartDownload(installPlan);
-                    closeDetailsModal();
+                    setLicenseChecked(false);
+                    setLicenseConfirmPlan(installPlan);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-[var(--accent-primary-fg)] transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
+                  className="inline-flex h-8 items-center justify-center gap-1.5 rounded-[var(--radius-sm)] border border-transparent bg-[var(--accent-primary)] px-4 text-xs font-semibold text-[var(--accent-primary-fg)] transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
                 >
                   <Download className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{t("pages.discover.startInstall")}</span>
@@ -1192,8 +1414,239 @@ export function DiscoverPage({
               )}
             </div>
           </div>
-        </div>
-      ) : null}
+        </div>,
+            document.body,
+          )
+        : null}
+
+      {/* Pre-Download Model License Confirmation Modal */}
+      {licenseConfirmPlan && details
+        ? createPortal(
+            (() => {
+              const compliance = classifyLicenseCompliance(
+                details.summary.license,
+              );
+              const canDownload =
+                !compliance.isUnspecified &&
+                licenseChecked &&
+                !isRecordingLicense &&
+                !offlineMode;
+              const licenseUrl = details.hubUrl;
+              return (
+                <div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label={t("pages.discover.licenseModal.title")}
+                  className="nb-backdrop-enter fixed inset-0 z-[70] flex items-center justify-center bg-black/65 p-4 backdrop-blur-md"
+                  onClick={() => setLicenseConfirmPlan(null)}
+                >
+                  <div
+                    className="nb-modal-enter nb-glass-modal w-full max-w-lg overflow-hidden rounded-2xl"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-5 py-3.5">
+                  <div className="flex items-center gap-2">
+                    <Download
+                      className="h-4 w-4 text-[var(--accent-primary)]"
+                      aria-hidden="true"
+                    />
+                    <h3 className="font-display text-sm font-semibold text-[var(--text-primary)]">
+                      {t("pages.discover.licenseModal.title")}
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label={t("actions.dismiss")}
+                    onClick={() => setLicenseConfirmPlan(null)}
+                    className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-canvas)] hover:text-[var(--text-primary)]"
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+
+                <div className="space-y-4 px-5 py-4">
+                  <div>
+                    <p className="font-display text-base font-bold text-[var(--text-primary)]">
+                      {details.summary.modelName}
+                    </p>
+                    <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                      {details.summary.author ?? unknown} · Hugging Face
+                    </p>
+                  </div>
+
+                  {/* Key-Value License Summary Table */}
+                  <dl className="divide-y divide-[var(--border-subtle)] rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-4 text-xs">
+                    <div className="flex items-center justify-between py-2.5">
+                      <dt className="text-[var(--text-muted)]">
+                        {t("pages.discover.licenseLabel")}
+                      </dt>
+                      <dd className="font-mono font-semibold text-[var(--text-primary)]">
+                        {compliance.isUnspecified
+                          ? t("pages.discover.licenseModal.unspecifiedBadge")
+                          : compliance.displayLabel}
+                      </dd>
+                    </div>
+                    <div className="flex items-center justify-between py-2.5">
+                      <dt className="text-[var(--text-muted)]">
+                        {t("pages.discover.licenseModal.commercialUse")}
+                      </dt>
+                      <dd
+                        className={`font-medium ${
+                          compliance.commercial === "permitted"
+                            ? "text-[var(--accent-primary)]"
+                            : compliance.commercial === "restricted"
+                              ? "text-[var(--status-error-fg)]"
+                              : "text-[var(--status-warn-fg)]"
+                        }`}
+                      >
+                        {t(
+                          `pages.discover.licenseModal.usage.${compliance.commercial}`,
+                        )}
+                      </dd>
+                    </div>
+                    <div className="flex items-center justify-between py-2.5">
+                      <dt className="text-[var(--text-muted)]">
+                        {t("pages.discover.licenseModal.personalUse")}
+                      </dt>
+                      <dd className="font-medium text-[var(--accent-primary)]">
+                        {t(
+                          `pages.discover.licenseModal.usage.${compliance.personal}`,
+                        )}
+                      </dd>
+                    </div>
+                    <div className="flex items-center justify-between py-2.5">
+                      <dt className="text-[var(--text-muted)]">
+                        {t("pages.discover.licenseModal.sourceLabel")}
+                      </dt>
+                      <dd className="font-medium text-[var(--text-primary)]">
+                        Hugging Face
+                      </dd>
+                    </div>
+                    <div className="flex items-center justify-between py-2.5">
+                      <dt className="text-[var(--text-muted)]">
+                        {t("pages.discover.licenseModal.installationLabel")}
+                      </dt>
+                      <dd className="font-medium text-[var(--text-primary)]">
+                        {t("pages.discover.licenseModal.localDevice")}
+                      </dd>
+                    </div>
+                  </dl>
+
+                  {compliance.warningKey ? (
+                    <div
+                      role="alert"
+                      className={`flex items-start gap-2 rounded-[var(--radius-sm)] border px-3 py-2 text-xs ${
+                        compliance.isUnspecified
+                          ? "border-[var(--status-error-fg)] bg-[var(--status-error-bg)] text-[var(--status-error-fg)]"
+                          : "border-[var(--status-warn-fg)] bg-[var(--status-warn-bg)] text-[var(--status-warn-fg)]"
+                      }`}
+                    >
+                      <AlertTriangle
+                        className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        {t(
+                          `pages.discover.licenseModal.warnings.${compliance.warningKey}`,
+                        )}
+                      </span>
+                    </div>
+                  ) : null}
+
+                  {details.summary.gated ? (
+                    <div className="flex items-start gap-2 rounded-[var(--radius-sm)] border border-[var(--status-warn-fg)] bg-[var(--status-warn-bg)] px-3 py-2 text-xs text-[var(--status-warn-fg)]">
+                      <Lock
+                        className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        {t("pages.discover.licenseModal.gatedNotice")}
+                      </span>
+                    </div>
+                  ) : null}
+
+                  <div className="space-y-2">
+                    <p className="text-xs font-semibold text-[var(--text-primary)]">
+                      {t("pages.discover.licenseModal.termsHeading")}
+                    </p>
+                    <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+                      {t("pages.discover.licenseModal.disclaimer")}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => void ipcClient.openExternalUrl(licenseUrl)}
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent-primary)] underline-offset-4 hover:underline"
+                    >
+                      <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>
+                        {t("pages.discover.licenseModal.viewFullLicense")}
+                      </span>
+                      <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                    </button>
+                  </div>
+
+                  {!compliance.isUnspecified ? (
+                    <label className="flex cursor-pointer items-start gap-2.5 border-t border-[var(--border-subtle)] pt-3 text-xs text-[var(--text-primary)]">
+                      <input
+                        type="checkbox"
+                        checked={licenseChecked}
+                        onChange={(e) => setLicenseChecked(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent-primary)]"
+                      />
+                      <span className="leading-snug">
+                        {t("pages.discover.licenseModal.acceptCheckbox")}
+                      </span>
+                    </label>
+                  ) : null}
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 border-t border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-5 py-3.5">
+                  <button
+                    type="button"
+                    onClick={() => setLicenseConfirmPlan(null)}
+                    className="inline-flex h-9 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                  >
+                    {t("pages.models.cancelDelete")}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!canDownload}
+                    onClick={async () => {
+                      if (!onStartDownload || !licenseConfirmPlan) return;
+                      setIsRecordingLicense(true);
+                      try {
+                        await ipcClient.licenseAccept({
+                          modelId: details.summary.repoId,
+                          publisher: details.summary.author,
+                          modelRevision: details.commitSha ?? "main",
+                          licenseType: compliance.displayLabel,
+                          licenseUrl,
+                        });
+                        const planToRun = licenseConfirmPlan;
+                        setLicenseConfirmPlan(null);
+                        closeDetailsModal();
+                        await onStartDownload(planToRun);
+                      } catch (err) {
+                        setError(normalizeIpcError(err));
+                      } finally {
+                        setIsRecordingLicense(false);
+                      }
+                    }}
+                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-transparent bg-[var(--accent-primary)] px-4 text-xs font-semibold text-[var(--accent-primary-fg)] transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-40"
+                  >
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>
+                      {t("pages.discover.licenseModal.downloadAction")}
+                    </span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })(),
+            document.body,
+          )
+        : null}
     </div>
   );
 }

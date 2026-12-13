@@ -93,6 +93,7 @@ fn collect_workspace_files(root: &Path) -> Vec<String> {
         "settings.json",
         "model_prefs.json",
         "benchmarks.json",
+        "license_acceptances.json",
         "datasets/training_examples.jsonl",
     ] {
         if root.join(single).is_file() {
