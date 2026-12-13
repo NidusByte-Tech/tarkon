@@ -2,7 +2,7 @@
   "brand": {
     "name": "NidusByte",
     "motto": "Native by Nature. Intelligent by Design.",
-    "stageBadge": "Stage 7 — Benchmark & API"
+    "stageBadge": "Stage 8 — Offline & Updates"
   },
   "common": {
     "unknown": "Unknown"
@@ -139,7 +139,17 @@
       "delete": "Delete",
       "confirmDelete": "Confirm Delete",
       "cancelDelete": "Cancel",
-      "localDeleteNote": "Only removes the NidusByte library entry; your external .gguf file on disk will not be deleted."
+      "localDeleteNote": "Only removes the NidusByte library entry; your external .gguf file on disk will not be deleted.",
+      "bundleImportTitle": "Import Offline Bundle",
+      "bundleImportHint": "Import a SHA-256 verified NidusByte offline bundle directory with no internet connection.",
+      "bundleImportPlaceholder": "e.g. C:\\Exports\\bundle-...",
+      "bundleImportAction": "Import Bundle",
+      "exportBundle": "Export Offline",
+      "exportSuccessTitle": "Verified Offline Bundle Exported",
+      "checkUpdate": "Check Update",
+      "updateAvailable": "New revision available: {{sha}} (installed separately; old revision kept for rollback)",
+      "upToDate": "This model is already on the latest revision.",
+      "installNewRevision": "Install New Revision"
     },
     "downloads": {
       "title": "Downloads",

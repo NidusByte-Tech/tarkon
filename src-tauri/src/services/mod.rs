@@ -7,8 +7,6 @@
 //! - `downloads` & `models` (Stage 4)
 //! - `runtime` (Stage 5)
 //! - `benchmark` & `api_server` (Stage 7)
-//!
-//! Planned modules:
 //! - `offline` (Stage 8)
 
 pub mod api_server;
@@ -18,4 +16,5 @@ pub mod compatibility;
 pub mod downloads;
 pub mod hardware;
 pub mod models;
+pub mod offline;
 pub mod runtime;

@@ -19,6 +19,8 @@ import type {
   InferenceStartResult,
   InstallationPlan,
   InstalledModelManifest,
+  ModelUpdateCheckResult,
+  OfflineExportResult,
   RuntimeProfile,
   RuntimeStatusSnapshot,
   Settings,
@@ -86,7 +88,7 @@ export const ipcClient = {
       return {
         name: "NidusByte",
         version: "0.1.0",
-        stage: "stage-7-benchmark-api",
+        stage: "stage-8-offline-updates",
         platform: "browser-preview",
         arch: "unknown",
       };
@@ -280,6 +282,37 @@ export const ipcClient = {
       throw desktopRuntimeRequiredError("Model deletion");
     }
     return invokeTyped<boolean>("models_delete", { modelId, confirm });
+  },
+
+  async modelsCheckUpdate(modelId: string): Promise<ModelUpdateCheckResult> {
+    if (!isTauriRuntime()) {
+      throw desktopRuntimeRequiredError("Model revision update check");
+    }
+    return invokeTyped<ModelUpdateCheckResult>("models_check_update", {
+      modelId,
+    });
+  },
+
+  async offlineExport(
+    modelId: string,
+    targetDir?: string,
+  ): Promise<OfflineExportResult> {
+    if (!isTauriRuntime()) {
+      throw desktopRuntimeRequiredError("Offline bundle export");
+    }
+    return invokeTyped<OfflineExportResult>("offline_export", {
+      modelId,
+      targetDir: targetDir ?? null,
+    });
+  },
+
+  async offlineImport(bundleDir: string): Promise<InstalledModelManifest> {
+    if (!isTauriRuntime()) {
+      throw desktopRuntimeRequiredError("Offline bundle import");
+    }
+    return invokeTyped<InstalledModelManifest>("offline_import", {
+      bundleDir,
+    });
   },
 
   async runtimeStatus(): Promise<RuntimeStatusSnapshot> {

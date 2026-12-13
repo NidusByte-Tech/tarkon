@@ -29,6 +29,8 @@ import type {
   InferenceOptions,
   InstallationPlan,
   InstalledModelManifest,
+  ModelUpdateCheckResult,
+  OfflineExportResult,
   RuntimeProfile,
   RuntimeStatusSnapshot,
   Settings,
@@ -358,6 +360,64 @@ export function App() {
     }
   }, []);
 
+  const handleImportOfflineBundle = useCallback(async (bundleDir: string) => {
+    setIpcError(null);
+    try {
+      const imported = await ipcClient.offlineImport(bundleDir);
+      setInstalledModels((prev) => [
+        imported,
+        ...prev.filter((m) => m.id !== imported.id),
+      ]);
+    } catch (err) {
+      setIpcError(normalizeIpcError(err));
+    }
+  }, []);
+
+  const handleExportOfflineBundle = useCallback(
+    async (modelId: string): Promise<OfflineExportResult | null> => {
+      setIpcError(null);
+      try {
+        return await ipcClient.offlineExport(modelId);
+      } catch (err) {
+        setIpcError(normalizeIpcError(err));
+        return null;
+      }
+    },
+    [],
+  );
+
+  const handleCheckModelUpdate = useCallback(
+    async (modelId: string): Promise<ModelUpdateCheckResult | null> => {
+      setIpcError(null);
+      try {
+        return await ipcClient.modelsCheckUpdate(modelId);
+      } catch (err) {
+        setIpcError(normalizeIpcError(err));
+        return null;
+      }
+    },
+    [],
+  );
+
+  const handleInstallRevisionUpdate = useCallback(
+    async (update: ModelUpdateCheckResult) => {
+      setIpcError(null);
+      try {
+        const job = await ipcClient.installationStart(
+          update.repoId,
+          update.matchingFiles[0]?.path ?? "update",
+          update.matchingFiles,
+          update.latestCommitSha,
+        );
+        setDownloadJobs((prev) => [job, ...prev]);
+        setActiveRoute("downloads");
+      } catch (err) {
+        setIpcError(normalizeIpcError(err));
+      }
+    },
+    [],
+  );
+
   const handleDeleteModel = useCallback(async (modelId: string) => {
     setIpcError(null);
     try {
@@ -520,7 +580,12 @@ export function App() {
         return (
           <MyModelsPage
             models={installedModels}
+            offlineMode={settings.offlineMode}
             onImportLocal={handleImportLocal}
+            onImportOfflineBundle={handleImportOfflineBundle}
+            onExportOfflineBundle={handleExportOfflineBundle}
+            onCheckUpdate={handleCheckModelUpdate}
+            onInstallUpdate={handleInstallRevisionUpdate}
             onDeleteModel={handleDeleteModel}
           />
         );

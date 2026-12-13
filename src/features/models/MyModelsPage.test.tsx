@@ -37,18 +37,33 @@ describe("MyModelsPage", () => {
   it("imports a local GGUF and requires explicit confirmation before deleting", async () => {
     const user = userEvent.setup();
     const onImport = vi.fn().mockResolvedValue(undefined);
+    const onExport = vi.fn().mockResolvedValue({
+      bundleId: "bundle-1",
+      bundleDir: "C:\\exports\\bundle-1",
+      totalBytes: 4096,
+      fileCount: 1,
+      redistributionNotice: "Check upstream license.",
+    });
     const onDelete = vi.fn().mockResolvedValue(undefined);
 
     render(
       <MyModelsPage
         models={[LOCAL_MODEL]}
+        offlineMode={true}
         onImportLocal={onImport}
+        onExportOfflineBundle={onExport}
         onDeleteModel={onDelete}
       />,
     );
 
     expect(screen.getByText("local/custom-Q4_K_M.gguf")).toBeInTheDocument();
     expect(screen.getByText("Local Import")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Export Offline" }));
+    expect(onExport).toHaveBeenCalledWith("local-abc123");
+    expect(
+      await screen.findByText("C:\\exports\\bundle-1"),
+    ).toBeInTheDocument();
 
     const input = screen.getByPlaceholderText(/C:\\Models\\qwen2.5/i);
     await user.type(input, "D:\\new-model.gguf");

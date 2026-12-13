@@ -11,8 +11,8 @@ use crate::domain::{
     CatalogModelDetails, CatalogSearchRequest, CatalogSearchResponse, ChatMessage,
     CompatibilityReport, DownloadJob, ErrorCode, HardwareSnapshot, HfTokenStatus,
     InferenceDeltaEvent, InferenceDoneEvent, InferenceOptions, InferenceStartResult,
-    InstallationPlan, InstalledModelManifest, RuntimeProfile, RuntimeStatusSnapshot, Settings,
-    SettingsPatch,
+    InstallationPlan, InstalledModelManifest, ModelProvenance, RuntimeProfile,
+    RuntimeStatusSnapshot, Settings, SettingsPatch,
 };
 use crate::services::api_server::{ApiServerStartConfig, ApiServerStatus};
 use crate::services::benchmark::{
@@ -22,6 +22,7 @@ use crate::services::compatibility::{create_installation_plan, evaluate_repo_com
 use crate::services::downloads::StartDownloadParams;
 use crate::services::hardware::perform_hardware_scan;
 use crate::services::models::{delete_installed_model, import_local_gguf, list_installed_models};
+use crate::services::offline::{export_offline_bundle, import_offline_bundle, OfflineExportResult};
 use crate::AppState;
 
 #[derive(Debug, Clone, Serialize)]
@@ -31,13 +32,24 @@ pub struct HardwareUpdatedEvent {
     pub snapshot: HardwareSnapshot,
 }
 
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelUpdateCheckResult {
+    pub model_id: String,
+    pub repo_id: String,
+    pub current_commit_sha: String,
+    pub latest_commit_sha: Option<String>,
+    pub has_update: bool,
+    pub matching_files: Vec<CatalogArtifactFile>,
+}
+
 /// Returns basic runtime application metadata.
 #[tauri::command]
 pub fn app_info() -> Result<AppInfo, AppError> {
     Ok(AppInfo {
         name: "NidusByte".to_string(),
         version: env!("CARGO_PKG_VERSION").to_string(),
-        stage: "stage-7-benchmark-api".to_string(),
+        stage: "stage-8-offline-updates".to_string(),
         platform: std::env::consts::OS.to_string(),
         arch: std::env::consts::ARCH.to_string(),
     })
@@ -439,6 +451,122 @@ pub fn models_delete(
     delete_installed_model(&models_dir, &model_id, confirm)
 }
 
+/// Checks Hugging Face Hub for a newer commit SHA without overwriting the existing revision.
+#[tauri::command]
+pub async fn models_check_update(
+    state: State<'_, AppState>,
+    model_id: String,
+) -> Result<ModelUpdateCheckResult, AppError> {
+    let (offline_mode, models_dir) = {
+        let settings = state
+            .settings
+            .lock()
+            .map_err(|_| AppError::state_lock_failed())?;
+        (
+            settings.offline_mode,
+            state
+                .storage
+                .models_dir_or_override(settings.models_dir.as_deref()),
+        )
+    };
+
+    if offline_mode {
+        return Err(AppError {
+            code: ErrorCode::OfflineBlocked,
+            message: "Offline Mode is enabled. Disable Offline Mode to check for model updates."
+                .to_string(),
+            retryable: false,
+            details: None,
+        });
+    }
+
+    let model = list_installed_models(&models_dir)?
+        .into_iter()
+        .find(|m| m.id == model_id)
+        .ok_or_else(|| AppError {
+            code: ErrorCode::NotFound,
+            message: "Installed model was not found.".to_string(),
+            retryable: false,
+            details: None,
+        })?;
+
+    if model.provenance != ModelProvenance::Huggingface {
+        return Err(AppError::invalid_input(
+            "Revision update checks apply only to models installed from Hugging Face.",
+        ));
+    }
+
+    let token = credentials::get_hf_token().ok().flatten();
+    let latest = state
+        .catalog
+        .details(&model.repo_id, None, true, false, token.as_deref())
+        .await?;
+
+    let has_update = latest
+        .commit_sha
+        .as_deref()
+        .map(|sha| !sha.eq_ignore_ascii_case(&model.commit_sha))
+        .unwrap_or(false);
+
+    let installed_rel_paths: std::collections::HashSet<&str> = model
+        .files
+        .iter()
+        .map(|f| f.relative_path.as_str())
+        .collect();
+    let matching_files: Vec<CatalogArtifactFile> = latest
+        .files
+        .into_iter()
+        .filter(|f| installed_rel_paths.contains(f.path.as_str()))
+        .collect();
+
+    Ok(ModelUpdateCheckResult {
+        model_id: model.id,
+        repo_id: model.repo_id,
+        current_commit_sha: model.commit_sha,
+        latest_commit_sha: latest.commit_sha,
+        has_update,
+        matching_files,
+    })
+}
+
+/// Exports an installed model into a SHA-256 verified offline bundle (no tokens, chats, or logs).
+#[tauri::command]
+pub fn offline_export(
+    state: State<'_, AppState>,
+    model_id: String,
+    target_dir: Option<String>,
+) -> Result<OfflineExportResult, AppError> {
+    let models_dir = {
+        let settings = state
+            .settings
+            .lock()
+            .map_err(|_| AppError::state_lock_failed())?;
+        state
+            .storage
+            .models_dir_or_override(settings.models_dir.as_deref())
+    };
+    let exports_dir = state.storage.root.join("exports");
+    export_offline_bundle(&models_dir, &exports_dir, &model_id, target_dir.as_deref())
+}
+
+/// Imports a verified offline bundle completely offline (enforces path safety and SHA-256).
+#[tauri::command]
+pub fn offline_import(
+    state: State<'_, AppState>,
+    bundle_dir: String,
+) -> Result<InstalledModelManifest, AppError> {
+    let models_dir = {
+        let settings = state
+            .settings
+            .lock()
+            .map_err(|_| AppError::state_lock_failed())?;
+        state
+            .storage
+            .models_dir_or_override(settings.models_dir.as_deref())
+    };
+    import_offline_bundle(&models_dir, &bundle_dir)
+}
+
 /// Returns current local runtime supervisor status.
 #[tauri::command]
 pub fn runtime_status(state: State<'_, AppState>) -> Result<RuntimeStatusSnapshot, AppError> {
@@ -672,11 +800,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn app_info_returns_package_version_and_stage_7() {
+    fn app_info_returns_package_version_and_stage_8() {
         let info = app_info().expect("app_info should succeed");
         assert_eq!(info.name, "NidusByte");
         assert_eq!(info.version, env!("CARGO_PKG_VERSION"));
-        assert_eq!(info.stage, "stage-7-benchmark-api");
+        assert_eq!(info.stage, "stage-8-offline-updates");
     }
 
     #[test]

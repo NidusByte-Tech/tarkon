@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-0D9488?style=flat-square" alt="License: Apache-2.0" /></a>
-  <img src="https://img.shields.io/badge/Stage-7%20Benchmark%20%26%20Local%20API-0D9488?style=flat-square" alt="Stage 7 Benchmark & Local API" />
+  <img src="https://img.shields.io/badge/Stage-8%20Offline%20%26%20Updates-0D9488?style=flat-square" alt="Stage 8 Offline & Updates" />
   <img src="https://img.shields.io/badge/Platforms-Windows%20x64%20%7C%20Linux%20x64%20%7C%20macOS%20Apple%20Silicon-1C242E?style=flat-square" alt="Target Platforms" />
   <img src="https://img.shields.io/badge/Models-Hugging%20Face%20Hub-30D5C8?style=flat-square&logoColor=0D1117" alt="Hugging Face Hub" />
 </p>
@@ -28,7 +28,7 @@
 - **Nidus** *(Latin)*: *Nest* — **Byte**: *Unit of digital information*. Together, they symbolize intelligence finding a home directly on the user's device.
 - The **Anatolian Wild Sheep** emblem represents adaptability, resilience, and a grounded connection to one's native environment.
 
-> **Project Status:** **Stages 0–7 Complete** — Full MVP core plus Local Benchmarking and Opt-in Loopback Local API (`127.0.0.1` with Bearer auth, rate limiting, and explicit CORS). Upcoming **v1.0** milestones: Stages 8–9 (Offline Export/Import Bundles, Revision Updates/Rollback, OS Packaging & Real-Device QA).
+> **Project Status:** **Stages 0–8 Complete** — Full MVP core, Local Benchmarking, Opt-in Loopback Local API, Verified Offline Export/Import Bundles, and Non-Destructive Revision Updates. Final **v1.0** milestone: Stage 9 (OS Packaging Matrix, Code Signing, SBOM & Real-Device QA).
 
 ---
 

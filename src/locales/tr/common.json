@@ -2,7 +2,7 @@
   "brand": {
     "name": "NidusByte",
     "motto": "Native by Nature. Intelligent by Design.",
-    "stageBadge": "Aşama 7 — Benchmark & API"
+    "stageBadge": "Aşama 8 — Offline & Güncelleme"
   },
   "common": {
     "unknown": "Bilinmiyor"
@@ -139,7 +139,17 @@
       "delete": "Sil",
       "confirmDelete": "Silmeyi Onayla",
       "cancelDelete": "Vazgeç",
-      "localDeleteNote": "Yalnızca NidusByte kütüphane kaydı kaldırılır; harici .gguf dosyanız diskten silinmez."
+      "localDeleteNote": "Yalnızca NidusByte kütüphane kaydı kaldırılır; harici .gguf dosyanız diskten silinmez.",
+      "bundleImportTitle": "Çevrimdışı Paket İçe Aktar",
+      "bundleImportHint": "SHA-256 doğrulamalı bir NidusByte çevrimdışı paket klasörünü internet olmadan içe aktarın.",
+      "bundleImportPlaceholder": "Örn. C:\\Exports\\bundle-...",
+      "bundleImportAction": "Paketi Yükle",
+      "exportBundle": "Offline Dışa Aktar",
+      "exportSuccessTitle": "Doğrulanmış Çevrimdışı Paket Oluşturuldu",
+      "checkUpdate": "Güncelleme Kontrol",
+      "updateAvailable": "Yeni revision bulundu: {{sha}} (eski sürüm silinmeden ayrı kurulur)",
+      "upToDate": "Bu model güncel revision üzerinde.",
+      "installNewRevision": "Yeni Sürümü İndir"
     },
     "downloads": {
       "title": "İndirmeler",

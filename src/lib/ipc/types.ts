@@ -422,3 +422,20 @@ export interface ApiServerStartConfig {
   allowedOrigins?: string[];
   rateLimitPerMin?: number;
 }
+
+export interface OfflineExportResult {
+  bundleId: string;
+  bundleDir: string;
+  totalBytes: number;
+  fileCount: number;
+  redistributionNotice: string;
+}
+
+export interface ModelUpdateCheckResult {
+  modelId: string;
+  repoId: string;
+  currentCommitSha: string;
+  latestCommitSha: string | null;
+  hasUpdate: boolean;
+  matchingFiles: CatalogArtifactFile[];
+}
