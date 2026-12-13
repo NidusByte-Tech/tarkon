@@ -83,7 +83,7 @@ describe("HardwarePage", () => {
 
     expect(screen.getByText("AMD Ryzen 7 7800X3D")).toBeInTheDocument();
     expect(screen.getByText("NVIDIA GeForce RTX 4070")).toBeInTheDocument();
-    expect(screen.getByText("12.0 GiB")).toBeInTheDocument();
+    expect(screen.getAllByText("12.0 GiB").length).toBeGreaterThan(0);
     expect(screen.getByText("Unknown")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Rescan" }));

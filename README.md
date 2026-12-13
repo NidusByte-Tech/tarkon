@@ -6,17 +6,17 @@
   </picture>
 </p>
 
-<h3 align="center">Local AI model discovery, installation, optimization, and management platform</h3>
+<h3 align="center">Local-first AI workspace for hardware-aware model discovery, installation, fine-tuning workflows, and offline execution</h3>
 
 <p align="center">
   <strong>Native by Nature. Intelligent by Design.</strong>
 </p>
 
 <p align="center">
-  <a href="https://github.com/berksemerci/nidusbyte/releases/latest"><img src="https://img.shields.io/github/v/release/berksemerci/nidusbyte?include_prereleases&style=flat-square&color=0D9488&label=Release" alt="Latest Release" /></a>
+  <a href="https://github.com/berksemerci/nidusbyte/releases/latest"><img src="https://img.shields.io/github/v/release/berksemerci/nidusbyte?include_prereleases&style=flat-square&color=30D5C8&label=Release" alt="Latest Release" /></a>
   <a href="https://github.com/berksemerci/nidusbyte/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/berksemerci/nidusbyte/ci.yml?branch=main&style=flat-square&label=CI" alt="CI Status" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-0D9488?style=flat-square" alt="License: Apache-2.0" /></a>
-  <img src="https://img.shields.io/badge/Platforms-Windows%20x64%20%7C%20Linux%20x64%20%7C%20macOS%20Apple%20Silicon-1C242E?style=flat-square" alt="Target Platforms" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-59643C?style=flat-square" alt="License: Apache-2.0" /></a>
+  <img src="https://img.shields.io/badge/Platforms-Windows%20x64%20%7C%20Linux%20x64%20%7C%20macOS%20Apple%20Silicon-1F2426?style=flat-square" alt="Target Platforms" />
   <a href="https://buymeacoffee.com/berksemerci"><img src="https://img.shields.io/badge/Support-Buy%20Me%20a%20Coffee-E2B969?style=flat-square&logo=buymeacoffee&logoColor=141311" alt="Buy Me a Coffee" /></a>
 </p>
 
@@ -27,7 +27,7 @@
   <img src="https://img.shields.io/badge/TypeScript-Strict-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
   <img src="https://img.shields.io/badge/Vite-8-646CFF?style=flat-square&logo=vite&logoColor=white" alt="Vite 8" />
   <img src="https://img.shields.io/badge/Tailwind%20CSS-v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white" alt="Tailwind CSS v4" />
-  <img src="https://img.shields.io/badge/Inference-llama.cpp-1C242E?style=flat-square" alt="llama.cpp" />
+  <img src="https://img.shields.io/badge/Backends-llama.cpp%20%7C%20ONNX%20%7C%20MLX-1F2426?style=flat-square" alt="Backends" />
   <img src="https://img.shields.io/badge/Catalog-Hugging%20Face%20Hub-FFD21E?style=flat-square&logo=huggingface&logoColor=141311" alt="Hugging Face Hub" />
 </p>
 
@@ -35,55 +35,62 @@
 
 ## Rooted in Anatolia. Built for Local Intelligence.
 
-**NidusByte** is a free, open-source, cross-platform desktop application for discovering, installing, optimizing, running, and managing local AI models directly on your own machine — with **zero telemetry**, **no mandatory account**, and **full control over internet access**.
+**NidusByte** is a free, open-source, cross-platform desktop application — and standalone CLI (`nidusbyte-cli`) — for discovering, verifying, installing, optimizing, running, and managing local AI models directly on your own hardware. It ships with **zero telemetry**, **no mandatory account**, **strict loopback/private-LAN security**, and **instant Offline Mode control**.
 
-- **Nidus** *(Latin)*: *Nest* — **Byte**: *Unit of digital information*. Together, they represent intelligence finding a home directly on the user's device.
-- The **Anatolian Wild Sheep** emblem represents adaptability, resilience, and a grounded connection to one's native environment.
+- **Nidus** *(Latin)*: *Nest* — **Byte**: *Unit of digital information*. Together, they represent intelligence finding a native home on your device.
+- The **Anatolian Wild Sheep** emblem symbolizes adaptability, resilience, and grounded independence.
 
 <p align="center">
-  <img src="docs/screenshots/overview.jpg" alt="NidusByte Overview Workspace" width="880" />
+  <img src="docs/screenshots/overview.jpg" alt="NidusByte Overview Command Center" width="880" />
   <br />
-  <em>Central Overview workspace with real hardware telemetry, installed models, download queue, and Local API status.</em>
+  <em>Overview Command Center with live hardware donut telemetry (RAM, GPU VRAM, Disk), hardware badges, top installed models, and Download / Local API / LAN Web Studio status cards.</em>
 </p>
 
 ---
 
 ## Feature Walkthrough
 
-### 1. Dynamic Hugging Face Discovery & Local Model Store
-Search the official **Hugging Face Hub API** live (no hardcoded model lists, no HTML scraping) with automatic hardware-aware categorization (**Recommended**, **Compatible**, **Incompatible**), dedicated **Model Detail** & **5-step Installation Roadmap** modals, resumable SHA-256 verified downloads, local `.gguf` import, and air-gapped offline bundle export/import.
+### 1. Multi-Format Hugging Face Discovery, License Manager & Resumable Downloads
+- **Dynamic Hugging Face Hub API** search with format filters (**GGUF**, **Safetensors**, **ONNX**, **MLX**), cursor pagination, and real hardware-aware categorization (**Recommended**, **Compatible**, **Incompatible**).
+- **NidusByte License Manager:** Every Discover card displays its license badge; downloading requires explicit confirmation in a pre-download **Model License Modal** showing commercial/personal usage rights, gated/compliance warnings, full license links, and a local acceptance log.
+- **Modern Downloads Manager:** 4-column KPI strip (Active Queue, Live Speed, Completed, Total Volume), Active / History tabs, live ETA calculation, SHA-256 verification badges, pause/resume/cancel, and installed model history.
+- **Drag-and-Drop & Air-Gapped Bundles:** Drag `.gguf`, `.safetensors`, or `.onnx` files directly into NidusByte, or export/import SHA-256 verified offline model bundles without internet access.
 
 <table>
   <tr>
     <td width="50%">
       <img src="docs/screenshots/discover.jpg" alt="Discover Models on Hugging Face Hub" />
-      <p align="center"><em>Dynamic Hugging Face discovery with Recommended / Compatible / Incompatible tabs</em></p>
+      <p align="center"><em>Multi-format Hugging Face discovery with hardware compatibility tabs &amp; license badges</em></p>
     </td>
     <td width="50%">
-      <img src="docs/screenshots/my-models.jpg" alt="My Models and Offline Bundles" />
-      <p align="center"><em>Local model store with SHA-256 verification, offline bundle export/import, and revision checks</em></p>
+      <img src="docs/screenshots/my-models.jpg" alt="My Models, LoRA Profiles, and Offline Bundles" />
+      <p align="center"><em>Local model store with GGUF metadata inspector, custom assistants, LoRA profiles &amp; offline bundles</em></p>
     </td>
   </tr>
 </table>
 
-### 2. Local Chat Playground (`llama.cpp`) & Real Hardware Diagnostics
-Run downloaded GGUF models completely offline on `127.0.0.1` via a verified `llama-server` runtime (with one-click `llama.cpp` installer and automatic WinGet/Homebrew discovery). Inspect real CPU instruction sets, RAM, discrete GPUs/VRAM, and Apple Silicon unified memory without fabricated specs.
+### 2. Offline Playground, Document/Vision Analysis & Real Hardware Dashboard
+- **Offline Chat Studio:** Persistent multi-session chat history, rich Markdown & clean math formatting, quick-start prompts, per-model parameter persistence, **document context** (`.pdf`, `.docx`, `.txt`, `.md`, `.csv`, code), **multimodal vision (`mmproj`)** image attachments, and direct **`--lora` adapter** execution.
+- **Custom Assistants & Dataset Curation:** Create reusable system-prompt + LoRA assistant profiles and curate local JSONL training datasets directly from conversations with a copyable `llama-finetune` command.
+- **Real Hardware Telemetry Dashboard:** Measures real CPU cores/ISA (`AVX2`, `FMA`, `NEON`), **RAM capacity + DDR generation + speed (MHz) + manufacturer/model**, discrete GPU VRAM & drivers / Apple Silicon unified memory, **Target Storage media type (`NVMe SSD`, `SATA SSD`, `HDD`) + drive model**, and detected inference backends (`llama.cpp`, `ONNX Runtime`, `MLX`).
 
 <table>
   <tr>
     <td width="50%">
       <img src="docs/screenshots/playground.jpg" alt="NidusByte Local Chat Playground" />
-      <p align="center"><em>Local streaming chat on CUDA (<code>127.0.0.1</code>) with Eco / Balanced / Performance profiles</em></p>
+      <p align="center"><em>Offline streaming chat (<code>127.0.0.1</code>) with Eco / Balanced / Performance profiles, document &amp; image context</em></p>
     </td>
     <td width="50%">
-      <img src="docs/screenshots/hardware.jpg" alt="Real Hardware Scanner" />
-      <p align="center"><em>Real CPU, RAM, NVIDIA CUDA / Intel Vulkan GPU, and driver diagnostics</em></p>
+      <img src="docs/screenshots/hardware.jpg" alt="Real Hardware Telemetry Dashboard" />
+      <p align="center"><em>Real CPU, RAM (DDR/MHz), GPU VRAM, NVMe/SSD/HDD, and inference backend diagnostics</em></p>
     </td>
   </tr>
 </table>
 
-### 3. Reproducible Benchmarks & Opt-In Loopback Local API
-Measure repeatable TTFT and token generation speed (`1 warmup + 3 measured runs`) on your hardware, and optionally expose a Bearer-authenticated, rate-limited OpenAI-compatible gateway strictly bound to `127.0.0.1` (disabled by default).
+### 3. Reproducible Benchmarks, Loopback Local API & Opt-In LAN Web Studio
+- **Standardized Local Benchmarks:** Repeatable `1 warmup + 3 measured runs` measuring TTFT and tokens/sec on your real hardware.
+- **Loopback Local API Gateway (`127.0.0.1`):** Disabled by default; Bearer-authenticated, rate-limited, CORS-scoped OpenAI-compatible endpoints (`/v1/models`, `/v1/chat/completions`) with copyable **cURL**, **VS Code (Continue/Cline)**, **Python**, and **Node.js** snippets.
+- **Opt-In Private LAN Web Studio:** Disabled by default; binds strictly to your detected private RFC-1918 LAN IPv4 (**never `0.0.0.0`**) with 6-digit PIN + Bearer auth, per-IP rate limiting, active client tracking, and a self-contained offline responsive Web UI featuring Dark/Light corporate themes and rich Markdown/math rendering.
 
 <table>
   <tr>
@@ -92,20 +99,22 @@ Measure repeatable TTFT and token generation speed (`1 warmup + 3 measured runs`
       <p align="center"><em>Standardized 1 warmup + 3 measured runs local benchmark runner</em></p>
     </td>
     <td width="50%">
-      <img src="docs/screenshots/api-server.jpg" alt="Opt-In Loopback Local API Server" />
-      <p align="center"><em>Loopback-only (<code>127.0.0.1</code>) OpenAI-compatible API with Bearer auth &amp; rate limiting</em></p>
+      <img src="docs/screenshots/api-server.jpg" alt="Loopback Local API Server & LAN Web Studio" />
+      <p align="center"><em>Loopback OpenAI-compatible API &amp; opt-in PIN-protected private LAN Web Studio</em></p>
     </td>
   </tr>
 </table>
 
-### 4. Flexible Network Control, Paper & Ink Themes & GitHub Release Updates
-Switch seamlessly between Turkish (`TR`) and English (`EN`), Dark Night Ink and Light Archival Paper e-book themes, toggle Offline Mode at any time, store optional Hugging Face tokens in the OS Keychain, and check GitHub Releases from the dedicated **About** page.
+### 4. Native System Integration, Verified Backups, Command Palette & Corporate Themes
+- **System Integration:** Minimize-to-System-Tray, opt-in OS login autostart, `.gguf` file association, dynamic theme-synchronized taskbar/tray icons, and floating **`Ctrl+K` Command Palette**.
+- **SHA-256 Workspace Backup & Restore:** Export and verify complete workspace backups (settings, chats, assistants, model preferences, benchmarks, license acceptances, JSONL dataset) while strictly excluding OS keychain secrets.
+- **Bilingual & Dual Corporate Themes:** Instant Turkish (`TR`) / English (`EN`) switching, **Dark Ink** (pure corporate turquoise accents) and **Soft Paper Light** (low-glare archival paper with pure corporate olive accents), plus GitHub Releases update checking in **About**.
 
 <table>
   <tr>
     <td width="50%">
-      <img src="docs/screenshots/settings.jpg" alt="Settings — Appearance, Offline Mode, and HF Token" />
-      <p align="center"><em>Language, Paper &amp; Ink theme, Offline Mode, and OS Keychain HF token settings</em></p>
+      <img src="docs/screenshots/settings.jpg" alt="Settings — Appearance, System Integration, Offline Mode, Backup, and HF Token" />
+      <p align="center"><em>Language, Corporate Themes, System Tray/Autostart, Offline Mode, Workspace Backup &amp; OS Keychain HF token</em></p>
     </td>
     <td width="50%">
       <img src="docs/screenshots/about.jpg" alt="About NidusByte and GitHub Release Updates" />
@@ -116,47 +125,61 @@ Switch seamlessly between Turkish (`TR`) and English (`EN`), Dark Night Ink and 
 
 ---
 
+## Standalone Headless CLI (`nidusbyte-cli`)
+
+NidusByte also builds a standalone headless Rust CLI (`src-tauri/src/bin/nidusbyte-cli.rs`) with machine-readable `--json` output for scripting and server/CI workflows:
+
+```bash
+nidusbyte-cli scan --json
+nidusbyte-cli backends --json
+nidusbyte-cli models
+nidusbyte-cli inspect path/to/model.gguf --json
+nidusbyte-cli assistants
+nidusbyte-cli backup export ./nidusbyte-backup
+nidusbyte-cli backup restore ./nidusbyte-backup
+```
+
+---
+
 ## Tech Stack & Architecture
 
 | Layer | Technologies |
 |---|---|
-| **Desktop Shell** | [Tauri v2](https://v2.tauri.app/) (frameless window, least-privilege capabilities, typed IPC commands & events) |
-| **Core Backend** | **Rust** (`tokio`, `reqwest`, `serde`, `sysinfo`, `sha2`, `keyring`, `futures-util`) |
+| **Desktop Shell** | [Tauri v2](https://v2.tauri.app/) (frameless window, system tray, drag-and-drop, least-privilege capabilities, typed IPC) |
+| **Core Backend & CLI** | **Rust** (`tokio`, `reqwest`, `serde`, `sysinfo`, `sha2`, `keyring`, `futures-util`, pure-Rust GGUF v2/v3 parser) |
 | **Frontend UI** | **React 19** + **TypeScript** (strict) + **Vite 8** + **Tailwind CSS v4** + `lucide-react` + `i18next` |
 | **Typography (Offline Bundled)** | **Plus Jakarta Sans** (Display), **IBM Plex Sans** (UI), **IBM Plex Mono** (Technical & Code) |
-| **Local Inference Engine** | Verified [`llama.cpp`](https://github.com/ggml-org/llama.cpp) (`llama-server`, loopback `127.0.0.1` only) |
+| **Inference Backends** | Verified [`llama.cpp`](https://github.com/ggml-org/llama.cpp) (`llama-server`, loopback `127.0.0.1`), plus real `ONNX Runtime` & `MLX` detection |
 | **Model Catalog** | Official [Hugging Face Hub API](https://huggingface.co/docs/hub/api) (sole online source) |
-| **Security & Supply Chain** | OS Credential Store (`keyring`), SHA-256 digest checks, GGUF header validation, CycloneDX SBOM (`sbom.cdx.json`) |
+| **Security & Supply Chain** | OS Credential Store (`keyring`), SHA-256 verification, GGUF/Safetensors header validation, CycloneDX SBOM |
 | **Testing & CI/CD** | **Vitest** + Testing Library (Frontend), **Cargo Test** + **Clippy (`-D warnings`)** (Rust), 3-platform **GitHub Actions** |
 
 ```text
-React 19 / TypeScript UI (src/)
-        │
-        │  Typed Tauri IPC Commands & Events (download:*, runtime:*, inference:*)
-        ▼
-Rust Core (src-tauri/src/)
-  ├── domain/      Pure hardware, catalog, compatibility, download & runtime logic
-  ├── services/    Catalog cache, resumable downloader, runtime supervisor, updater, local API
-  ├── adapters/    OS hardware probes, Hugging Face API client, llama.cpp process & SSE adapter
-  └── security/    Path traversal guards, secret redaction, OS keychain integration
+React 19 / TypeScript UI (src/)  ◄── Typed Tauri IPC Commands & Events ──►  Rust Core (src-tauri/src/)
+                                                                              ├── domain/    Hardware, catalog, compatibility, downloads, runtime
+                                                                              ├── services/  Catalog, downloader, runtime, chats, assistants,
+                                                                              │              gguf_inspect, licenses, api_server, lan_web, backup, system
+                                                                              ├── adapters/  OS hardware probes, HF API, llama.cpp, multi-backend discovery
+                                                                              ├── security/  Path traversal guards, secret redaction, OS keychain
+                                                                              └── bin/       Standalone nidusbyte-cli
 ```
 
 ---
 
 ## Brand Palette
 
-Turquoise — rooted in Anatolian heritage — is balanced with natural olive tones and warm e-book **Paper & Ink** surfaces designed for long-session readability and **WCAG 2.2 AA** contrast compliance.
+NidusByte separates its two corporate identities cleanly: **Dark Ink** uses exclusively corporate turquoise/blue accents (zero green), while **Soft Paper Light** uses exclusively corporate olive green accents (zero blue) on a low-glare matte stone surface — both meeting **WCAG 2.2 AA** contrast standards.
 
 | Swatch | Token | HEX | Usage |
 |---|---|---|---|
-| ![#30D5C8](https://img.shields.io/badge/%20-30D5C8?style=flat-square&color=30D5C8) | **Nidus Turquoise** | `#30D5C8` | Primary brand accent (dark theme) |
-| ![#0D9488](https://img.shields.io/badge/%20-0D9488?style=flat-square&color=0D9488) | **Deep Turquoise** | `#0D9488` | WCAG-accessible primary accent (light paper theme) |
-| ![#A4AD80](https://img.shields.io/badge/%20-A4AD80?style=flat-square&color=A4AD80) | **Nidus Olive** | `#A4AD80` | Secondary accent & status highlights (dark theme) |
-| ![#626D43](https://img.shields.io/badge/%20-626D43?style=flat-square&color=626D43) | **Deep Olive** | `#626D43` | Secondary accent (light paper theme) |
-| ![#141311](https://img.shields.io/badge/%20-141311?style=flat-square&color=141311) | **Night Ink Canvas** | `#141311` | Warm charcoal e-book dark background |
-| ![#FAF8F4](https://img.shields.io/badge/%20-FAF8F4?style=flat-square&color=FAF8F4) | **Archival Paper** | `#FAF8F4` | Warm e-book light paper background |
-| ![#EFECE4](https://img.shields.io/badge/%20-EFECE4?style=flat-square&color=EFECE4) | **Soft Cream Ink** | `#EFECE4` | Primary text on dark ink surfaces |
-| ![#1A1916](https://img.shields.io/badge/%20-1A1916?style=flat-square&color=1A1916) | **Deep Ink** | `#1A1916` | Primary text on light paper surfaces |
+| ![#30D5C8](https://img.shields.io/badge/%20-30D5C8?style=flat-square&color=30D5C8) | **Corporate Turquoise** | `#30D5C8` | Primary brand accent (Dark Ink theme) |
+| ![#78B7CF](https://img.shields.io/badge/%20-78B7CF?style=flat-square&color=78B7CF) | **Corporate Sky** | `#78B7CF` | Secondary accent (Dark Ink theme) |
+| ![#59643C](https://img.shields.io/badge/%20-59643C?style=flat-square&color=59643C) | **Corporate Olive** | `#59643C` | Primary brand accent (Soft Paper Light theme) |
+| ![#758055](https://img.shields.io/badge/%20-758055?style=flat-square&color=758055) | **Soft Olive** | `#758055` | Secondary accent (Soft Paper Light theme) |
+| ![#1F2426](https://img.shields.io/badge/%20-1F2426?style=flat-square&color=1F2426) | **Ink Charcoal Canvas** | `#1F2426` | Matte slate-charcoal dark canvas |
+| ![#DCD9D2](https://img.shields.io/badge/%20-DCD9D2?style=flat-square&color=DCD9D2) | **Soft Stone Paper** | `#DCD9D2` | Low-glare archival paper light canvas |
+| ![#E6E4DE](https://img.shields.io/badge/%20-E6E4DE?style=flat-square&color=E6E4DE) | **Uncoated Paper Ink** | `#E6E4DE` | Primary text on dark ink surfaces |
+| ![#1D1F20](https://img.shields.io/badge/%20-1D1F20?style=flat-square&color=1D1F20) | **Matte Charcoal Ink** | `#1D1F20` | Primary text on light paper surfaces |
 
 ---
 
@@ -164,18 +187,18 @@ Turquoise — rooted in Anatolian heritage — is balanced with natural olive to
 
 See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the complete milestone specification.
 
-| Version | Milestone |
-|---|---|
-| **`v0.1.0`** | First 3-platform desktop release (Windows x64, Linux x64, macOS Apple Silicon + SHA-256 + CycloneDX SBOM) |
-| **`v0.2.0`** | Persistent chat history, System Prompt presets, local document context (`.md/.txt/.pdf/.csv`), per-model settings, `llama.cpp` version manager |
-| **`v0.3.0`** | Multimodal Vision (`mmproj`) model support + one-click IDE/SDK Local API templates |
-| **`v0.4.0`** | Native system app integration (System Tray, Autostart, global quick-chat hotkey, `.gguf` file association) |
-| **`v0.5.0`** | Beyond GGUF: additional local model formats & backends (`safetensors`, ONNX, MLX) |
-| **`v0.6.0`** | Local fine-tuning & LoRA studio (`JSONL` training datasets, `--lora` execution, custom assistant profiles) |
-| **`v0.7.0`** | Opt-in Local Network (LAN) Web UI with PIN/Token auth, QR pairing, and multi-device browser access |
-| **`v0.8.0`** | Complete workspace backup, verified archive export/import, and air-gapped migration |
-| **`v0.9.0`** | Standalone `nidusbyte` CLI (`scan`, `models`, `pull`, `run`, `serve`, `backup`) |
-| **`v1.0.0`** | General availability: OS code signing & notarization + `winget`, `Homebrew Cask`, and `Flathub` packages |
+| Version | Status | Milestone |
+|---|---|---|
+| **`v0.1.0`** | Released | First 3-platform desktop release (Windows x64, Linux x64, macOS Apple Silicon + SHA-256 + CycloneDX SBOM) |
+| **`v0.2.0`** | Implemented | Persistent chat history, System Prompt presets, local document context (`.md/.txt/.pdf/.docx/.csv`), per-model settings, `llama.cpp` installer |
+| **`v0.3.0`** | Implemented | Multimodal Vision (`mmproj`) model support + one-click IDE/SDK Local API templates (cURL, VS Code, Python, Node.js) |
+| **`v0.4.0`** | Implemented | Native system app integration (System Tray, Autostart, `Ctrl+K` Command Palette, `.gguf` file association) |
+| **`v0.5.0`** | Implemented | Multi-format & multi-backend support (`GGUF`, `Safetensors`, `ONNX`, `MLX`) with real backend discovery & header validation |
+| **`v0.6.0`** | Implemented | Local LoRA & Custom Assistants Studio (`--lora` execution, pure-Rust GGUF v2/v3 metadata inspector, JSONL training dataset) |
+| **`v0.7.0`** | Implemented | Opt-in Private LAN Web Studio (RFC-1918 bind only, 6-digit PIN + Bearer auth, Markdown/math UI, active clients) |
+| **`v0.8.0`** | Implemented | SHA-256 verified full workspace backup & restore + air-gapped offline model bundles |
+| **`v0.9.0`** | Implemented | Standalone headless `nidusbyte-cli`, NidusByte License Manager, real RAM DDR / NVMe-SSD-HDD telemetry, redesigned Overview/Hardware/Downloads UI |
+| **`v1.0.0`** | Planned | General availability: OS code signing & notarization + `winget`, `Homebrew Cask`, and `Flathub` packages |
 
 ---
 

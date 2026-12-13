@@ -41,8 +41,8 @@
   --accent-primary-fg: #1a1f21;
   --accent-primary-soft: rgba(48, 213, 200, 0.12);
 
-  --accent-secondary: #a4ad80;
-  --accent-secondary-soft: rgba(164, 173, 128, 0.14);
+  --accent-secondary: #78b7cf;
+  --accent-secondary-soft: rgba(120, 183, 207, 0.14);
 
   --status-info-fg: #30d5c8;
   --status-muted-bg: rgba(230, 228, 222, 0.08);
@@ -64,51 +64,51 @@
   --glass-border: rgba(230, 228, 222, 0.095);
   --glass-highlight: rgba(255, 255, 255, 0.045);
   --ambient-mesh: radial-gradient(720px circle at 10% 6%, rgba(48, 213, 200, 0.055), transparent 60%),
-    radial-gradient(620px circle at 90% 94%, rgba(164, 173, 128, 0.045), transparent 62%);
+    radial-gradient(620px circle at 90% 94%, rgba(120, 183, 207, 0.045), transparent 62%);
 }
 
-/* Paper Theme (Warm uncoated stone-cream paper & matte charcoal ink) */
+/* Paper Theme (Soft low-glare matte stone paper & charcoal ink — pure corporate olive accents) */
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg-canvas: #eae8e3;
-  --bg-sidebar: #e2e0da;
-  --bg-surface: #f1efea;
-  --bg-surface-elevated: #e6e4de;
-  --border-subtle: rgba(29, 31, 32, 0.11);
-  --border-strong: rgba(29, 31, 32, 0.24);
+  --bg-canvas: #dcd9d2;
+  --bg-sidebar: #d2cfc7;
+  --bg-surface: #e5e2db;
+  --bg-surface-elevated: #d8d5ce;
+  --border-subtle: rgba(29, 31, 32, 0.12);
+  --border-strong: rgba(29, 31, 32, 0.25);
 
   --text-primary: #1d1f20;
-  --text-secondary: #484a49;
-  --text-muted: #6e6d68;
+  --text-secondary: #434644;
+  --text-muted: #656660;
 
-  /* WCAG 2.2 AA accessible deep brand ink accents */
-  --accent-primary: #0d9488;
-  --accent-primary-hover: #0f766e;
-  --accent-primary-fg: #f1efea;
-  --accent-primary-soft: rgba(13, 148, 136, 0.1);
+  /* WCAG 2.2 AA accessible corporate olive green accents (Light Theme — zero blue/teal) */
+  --accent-primary: #59643c;
+  --accent-primary-hover: #495230;
+  --accent-primary-fg: #f3f5ef;
+  --accent-primary-soft: rgba(89, 100, 60, 0.13);
 
-  --accent-secondary: #626d43;
-  --accent-secondary-soft: rgba(98, 109, 67, 0.11);
+  --accent-secondary: #758055;
+  --accent-secondary-soft: rgba(117, 128, 85, 0.13);
 
-  --status-info-fg: #0f766e;
-  --status-muted-bg: rgba(29, 31, 32, 0.06);
-  --status-warn-fg: #92400e;
-  --status-warn-bg: rgba(146, 64, 14, 0.09);
+  --status-info-fg: #495230;
+  --status-muted-bg: rgba(29, 31, 32, 0.065);
+  --status-warn-fg: #8c4a12;
+  --status-warn-bg: rgba(140, 74, 18, 0.1);
   --status-error-fg: #b91c1c;
   --status-error-bg: rgba(185, 28, 28, 0.09);
 
-  --shadow-card: 0 1px 2px rgba(29, 31, 32, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.55);
-  --shadow-modal: 0 24px 64px rgba(29, 31, 32, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.75);
-  --focus-ring: #0d9488;
+  --shadow-card: 0 1px 2px rgba(29, 31, 32, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  --shadow-modal: 0 24px 64px rgba(29, 31, 32, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  --focus-ring: #59643c;
 
-  /* Refined Liquid Glass — Archival Paper Light */
-  --glass-sidebar-bg: rgba(226, 224, 218, 0.84);
-  --glass-surface-bg: rgba(242, 240, 235, 0.78);
-  --glass-modal-bg: rgba(244, 242, 237, 0.9);
-  --glass-pill-bg: rgba(29, 31, 32, 0.035);
-  --glass-active-bg: rgba(13, 148, 136, 0.11);
-  --glass-border: rgba(29, 31, 32, 0.1);
-  --glass-highlight: rgba(255, 255, 255, 0.55);
-  --ambient-mesh: radial-gradient(720px circle at 12% 8%, rgba(13, 148, 136, 0.045), transparent 60%),
-    radial-gradient(620px circle at 88% 92%, rgba(98, 109, 67, 0.04), transparent 62%);
+  /* Refined Liquid Glass — Soft Archival Paper Light */
+  --glass-sidebar-bg: rgba(210, 207, 199, 0.88);
+  --glass-surface-bg: rgba(229, 226, 219, 0.84);
+  --glass-modal-bg: rgba(232, 229, 222, 0.94);
+  --glass-pill-bg: rgba(29, 31, 32, 0.04);
+  --glass-active-bg: rgba(89, 100, 60, 0.13);
+  --glass-border: rgba(29, 31, 32, 0.11);
+  --glass-highlight: rgba(255, 255, 255, 0.38);
+  --ambient-mesh: radial-gradient(720px circle at 12% 8%, rgba(89, 100, 60, 0.055), transparent 60%),
+    radial-gradient(620px circle at 88% 92%, rgba(117, 128, 85, 0.045), transparent 62%);
 }

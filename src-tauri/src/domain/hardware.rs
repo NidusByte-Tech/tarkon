@@ -52,6 +52,14 @@ pub struct MemoryInfo {
     pub available_bytes: Option<u64>,
     pub is_unified_memory: bool,
     pub source: String,
+    #[serde(default)]
+    pub memory_type: Option<String>,
+    #[serde(default)]
+    pub speed_mhz: Option<u32>,
+    #[serde(default)]
+    pub manufacturer: Option<String>,
+    #[serde(default)]
+    pub model: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -76,6 +84,10 @@ pub struct DiskInfo {
     pub total_bytes: Option<u64>,
     pub available_bytes: Option<u64>,
     pub source: String,
+    #[serde(default)]
+    pub media_type: Option<String>,
+    #[serde(default)]
+    pub model: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -78,6 +78,10 @@ export interface MemoryInfo {
   availableBytes: number | null;
   isUnifiedMemory: boolean;
   source: string;
+  memoryType?: string | null;
+  speedMhz?: number | null;
+  manufacturer?: string | null;
+  model?: string | null;
 }
 
 export interface GpuInfo {
@@ -98,6 +102,8 @@ export interface DiskInfo {
   totalBytes: number | null;
   availableBytes: number | null;
   source: string;
+  mediaType?: string | null;
+  model?: string | null;
 }
 
 export interface HardwareCapabilities {

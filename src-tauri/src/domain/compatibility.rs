@@ -933,6 +933,10 @@ mod tests {
                 available_bytes: Some((total_ram_gib - 2) * GIB),
                 is_unified_memory: unified,
                 source: "test".to_string(),
+                memory_type: None,
+                speed_mhz: None,
+                manufacturer: None,
+                model: None,
             },
             gpus,
             target_disk: DiskInfo {
@@ -941,6 +945,8 @@ mod tests {
                 total_bytes: Some(500 * GIB),
                 available_bytes: Some(free_disk_gib * GIB),
                 source: "test".to_string(),
+                media_type: None,
+                model: None,
             },
             capabilities: HardwareCapabilities {
                 recommended_backend,

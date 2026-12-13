@@ -3,7 +3,7 @@ use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Deserialize;
-use sysinfo::{Disks, System};
+use sysinfo::{DiskKind, Disks, System};
 
 use crate::domain::hardware::{classify_gpu_vendor, derive_capabilities};
 use crate::domain::{
@@ -383,6 +383,235 @@ fn probe_gpus() -> Vec<GpuInfo> {
     gpus
 }
 
+#[derive(Debug, Default)]
+struct MemoryHardwareDetails {
+    memory_type: Option<String>,
+    speed_mhz: Option<u32>,
+    manufacturer: Option<String>,
+    model: Option<String>,
+}
+
+fn clean_hw_string(raw: Option<String>) -> Option<String> {
+    let trimmed = raw?.trim().to_string();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let lower = trimmed.to_ascii_lowercase();
+    if lower == "unknown"
+        || lower == "undefined"
+        || lower == "none"
+        || lower == "unspecified"
+        || lower == "not specified"
+        || lower == "to be filled by o.e.m."
+        || trimmed.chars().all(|c| c == '0')
+    {
+        return None;
+    }
+    Some(trimmed)
+}
+
+fn smbios_memory_type_label(code: u32) -> Option<&'static str> {
+    match code {
+        20 => Some("DDR"),
+        21 => Some("DDR2"),
+        24 => Some("DDR3"),
+        26 => Some("DDR4"),
+        27 => Some("LPDDR"),
+        28 => Some("LPDDR2"),
+        29 => Some("LPDDR3"),
+        30 => Some("LPDDR4"),
+        34 => Some("DDR5"),
+        35 => Some("LPDDR5"),
+        _ => None,
+    }
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "PascalCase")]
+struct Win32PhysicalMemory {
+    manufacturer: Option<String>,
+    part_number: Option<String>,
+    #[serde(rename = "SMBIOSMemoryType")]
+    smbios_memory_type: Option<u32>,
+    configured_clock_speed: Option<u32>,
+    speed: Option<u32>,
+}
+
+/// Parses JSON output from `Get-CimInstance Win32_PhysicalMemory | Select-Object Manufacturer,PartNumber,SMBIOSMemoryType,ConfiguredClockSpeed,Speed | ConvertTo-Json -Compress`.
+pub fn parse_windows_cim_memory(
+    stdout: &str,
+) -> (Option<String>, Option<u32>, Option<String>, Option<String>) {
+    let trimmed = stdout.trim();
+    if trimmed.is_empty() {
+        return (None, None, None, None);
+    }
+    let modules: Vec<Win32PhysicalMemory> = if trimmed.starts_with('[') {
+        serde_json::from_str(trimmed).unwrap_or_default()
+    } else {
+        serde_json::from_str::<Win32PhysicalMemory>(trimmed)
+            .map(|one| vec![one])
+            .unwrap_or_default()
+    };
+
+    let mut memory_type: Option<String> = None;
+    let mut speed_mhz: Option<u32> = None;
+    let mut manufacturer: Option<String> = None;
+    let mut model: Option<String> = None;
+
+    for m in modules {
+        if memory_type.is_none() {
+            memory_type = m
+                .smbios_memory_type
+                .and_then(smbios_memory_type_label)
+                .map(ToOwned::to_owned);
+        }
+        if speed_mhz.is_none() {
+            speed_mhz = m
+                .configured_clock_speed
+                .filter(|&v| v > 0)
+                .or_else(|| m.speed.filter(|&v| v > 0));
+        }
+        if manufacturer.is_none() {
+            manufacturer = clean_hw_string(m.manufacturer);
+        }
+        if model.is_none() {
+            model = clean_hw_string(m.part_number);
+        }
+    }
+
+    (memory_type, speed_mhz, manufacturer, model)
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "PascalCase")]
+struct Win32PhysicalDisk {
+    friendly_name: Option<String>,
+    media_type: Option<String>,
+    bus_type: Option<String>,
+    model: Option<String>,
+}
+
+/// Parses JSON output from Windows `Get-PhysicalDisk` for the target drive letter.
+pub fn parse_windows_cim_disk(stdout: &str) -> (Option<String>, Option<String>) {
+    let trimmed = stdout.trim();
+    if trimmed.is_empty() {
+        return (None, None);
+    }
+    let disk: Option<Win32PhysicalDisk> = if trimmed.starts_with('[') {
+        serde_json::from_str::<Vec<Win32PhysicalDisk>>(trimmed)
+            .ok()
+            .and_then(|mut v| {
+                if v.is_empty() {
+                    None
+                } else {
+                    Some(v.remove(0))
+                }
+            })
+    } else {
+        serde_json::from_str::<Win32PhysicalDisk>(trimmed).ok()
+    };
+
+    let Some(d) = disk else {
+        return (None, None);
+    };
+
+    let bus = clean_hw_string(d.bus_type);
+    let media = clean_hw_string(d.media_type);
+    let media_type = match (bus.as_deref(), media.as_deref()) {
+        (Some(b), Some(m)) if b.eq_ignore_ascii_case("nvme") && m.eq_ignore_ascii_case("ssd") => {
+            Some("NVMe SSD".to_string())
+        }
+        (Some(b), Some(m)) if b.eq_ignore_ascii_case("sata") && m.eq_ignore_ascii_case("ssd") => {
+            Some("SATA SSD".to_string())
+        }
+        (Some(b), None) if b.eq_ignore_ascii_case("nvme") => Some("NVMe SSD".to_string()),
+        (_, Some(m)) => Some(m.to_string()),
+        _ => None,
+    };
+
+    let model = clean_hw_string(d.friendly_name).or_else(|| clean_hw_string(d.model));
+    (media_type, model)
+}
+
+fn probe_memory_details() -> MemoryHardwareDetails {
+    #[cfg(target_os = "windows")]
+    {
+        if let Some(stdout) = run_optional_command(
+            "powershell",
+            &[
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                "Get-CimInstance Win32_PhysicalMemory | Select-Object Manufacturer,PartNumber,SMBIOSMemoryType,ConfiguredClockSpeed,Speed | ConvertTo-Json -Compress",
+            ],
+        ) {
+            let (memory_type, speed_mhz, manufacturer, model) = parse_windows_cim_memory(&stdout);
+            return MemoryHardwareDetails {
+                memory_type,
+                speed_mhz,
+                manufacturer,
+                model,
+            };
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        if let Some(stdout) =
+            run_optional_command("system_profiler", &["SPMemoryDataType", "-json"])
+        {
+            if let Ok(val) = serde_json::from_str::<serde_json::Value>(&stdout) {
+                if let Some(arr) = val.get("SPMemoryDataType").and_then(|v| v.as_array()) {
+                    for entry in arr {
+                        let mem_type = entry
+                            .get("dimm_type")
+                            .and_then(|v| v.as_str())
+                            .map(|s| s.to_string());
+                        let mfg = entry
+                            .get("dimm_manufacturer")
+                            .and_then(|v| v.as_str())
+                            .map(|s| s.to_string());
+                        if mem_type.is_some() || mfg.is_some() {
+                            return MemoryHardwareDetails {
+                                memory_type: clean_hw_string(mem_type),
+                                speed_mhz: None,
+                                manufacturer: clean_hw_string(mfg),
+                                model: None,
+                            };
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    MemoryHardwareDetails::default()
+}
+
+fn probe_windows_disk_details(mount_point: &str) -> (Option<String>, Option<String>) {
+    #[cfg(target_os = "windows")]
+    {
+        let drive_letter = mount_point
+            .chars()
+            .next()
+            .filter(|c| c.is_ascii_alphabetic());
+        if let Some(letter) = drive_letter {
+            let script = format!(
+                "$d = Get-Partition -DriveLetter {letter} -ErrorAction SilentlyContinue | Get-Disk -ErrorAction SilentlyContinue; if ($d) {{ Get-PhysicalDisk | Where-Object DeviceId -eq $d.Number | Select-Object FriendlyName,MediaType,BusType,Model | ConvertTo-Json -Compress }}"
+            );
+            if let Some(stdout) = run_optional_command(
+                "powershell",
+                &["-NoProfile", "-NonInteractive", "-Command", &script],
+            ) {
+                return parse_windows_cim_disk(&stdout);
+            }
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    let _ = mount_point;
+    (None, None)
+}
+
 fn resolve_target_path(explicit_path: Option<&Path>) -> PathBuf {
     if let Some(path) = explicit_path {
         return path.to_path_buf();
@@ -398,7 +627,7 @@ fn probe_target_disk(target_path: &Path) -> DiskInfo {
     let normalized_target = target_str.trim_start_matches(r"\\?\").to_lowercase();
 
     let disks = Disks::new_with_refreshed_list();
-    let mut best_match: Option<(usize, String, u64, u64)> = None;
+    let mut best_match: Option<(usize, String, u64, u64, DiskKind)> = None;
 
     for disk in disks.list() {
         let mount = disk.mount_point().to_string_lossy().to_string();
@@ -407,28 +636,50 @@ fn probe_target_disk(target_path: &Path) -> DiskInfo {
             let match_len = normalized_mount.len();
             if best_match
                 .as_ref()
-                .map(|(len, _, _, _)| match_len > *len)
+                .map(|(len, _, _, _, _)| match_len > *len)
                 .unwrap_or(true)
             {
-                best_match = Some((match_len, mount, disk.total_space(), disk.available_space()));
+                best_match = Some((
+                    match_len,
+                    mount,
+                    disk.total_space(),
+                    disk.available_space(),
+                    disk.kind(),
+                ));
             }
         }
     }
 
     match best_match {
-        Some((_, mount, total, avail)) => DiskInfo {
-            target_path: target_str.trim_start_matches(r"\\?\").to_string(),
-            mount_point: Some(mount),
-            total_bytes: if total > 0 { Some(total) } else { None },
-            available_bytes: Some(avail),
-            source: "sysinfo".to_string(),
-        },
+        Some((_, mount, total, avail, kind)) => {
+            let sysinfo_kind = match kind {
+                DiskKind::SSD => Some("SSD".to_string()),
+                DiskKind::HDD => Some("HDD".to_string()),
+                DiskKind::Unknown(_) => None,
+            };
+            let (cim_media, cim_model) = probe_windows_disk_details(&mount);
+            DiskInfo {
+                target_path: target_str.trim_start_matches(r"\\?\").to_string(),
+                mount_point: Some(mount),
+                total_bytes: if total > 0 { Some(total) } else { None },
+                available_bytes: Some(avail),
+                source: if cim_model.is_some() || cim_media.is_some() {
+                    "sysinfo+cim".to_string()
+                } else {
+                    "sysinfo".to_string()
+                },
+                media_type: cim_media.or(sysinfo_kind),
+                model: cim_model,
+            }
+        }
         None => DiskInfo {
             target_path: target_str.trim_start_matches(r"\\?\").to_string(),
             mount_point: None,
             total_bytes: None,
             available_bytes: None,
             source: "sysinfo".to_string(),
+            media_type: None,
+            model: None,
         },
     }
 }
@@ -460,6 +711,7 @@ pub fn scan_system_hardware(target_path: Option<&Path>) -> HardwareSnapshot {
 
     let total_mem = sys.total_memory();
     let available_mem = sys.available_memory();
+    let mem_details = probe_memory_details();
 
     let gpus = probe_gpus();
     let is_unified_memory = (std::env::consts::OS == "macos"
@@ -510,7 +762,18 @@ pub fn scan_system_hardware(target_path: Option<&Path>) -> HardwareSnapshot {
                 None
             },
             is_unified_memory,
-            source: "sysinfo".to_string(),
+            source: if mem_details.memory_type.is_some()
+                || mem_details.manufacturer.is_some()
+                || mem_details.model.is_some()
+            {
+                "sysinfo+cim".to_string()
+            } else {
+                "sysinfo".to_string()
+            },
+            memory_type: mem_details.memory_type,
+            speed_mhz: mem_details.speed_mhz,
+            manufacturer: mem_details.manufacturer,
+            model: mem_details.model,
         },
         gpus,
         target_disk,
@@ -605,6 +868,23 @@ NVIDIA RTX A2000, 566.36, [N/A], [N/A]
         assert_eq!(gpus[0].total_vram_bytes, None);
         assert_eq!(gpus[1].vendor, GpuVendor::Amd);
         assert_eq!(gpus[1].backend, AccelerationBackend::Vulkan);
+    }
+
+    #[test]
+    fn parses_windows_cim_memory_and_disk_details() {
+        let mem_json = r#"[
+            {"Manufacturer":"Kingston","PartNumber":"KF556C36-16","SMBIOSMemoryType":34,"ConfiguredClockSpeed":5600,"Speed":4800}
+        ]"#;
+        let (mem_type, speed, mfg, model) = parse_windows_cim_memory(mem_json);
+        assert_eq!(mem_type.as_deref(), Some("DDR5"));
+        assert_eq!(speed, Some(5600));
+        assert_eq!(mfg.as_deref(), Some("Kingston"));
+        assert_eq!(model.as_deref(), Some("KF556C36-16"));
+
+        let disk_json = r#"{"FriendlyName":"Samsung SSD 990 PRO 2TB","MediaType":"SSD","BusType":"NVMe","Model":"Samsung SSD 990 PRO 2TB"}"#;
+        let (media, disk_model) = parse_windows_cim_disk(disk_json);
+        assert_eq!(media.as_deref(), Some("NVMe SSD"));
+        assert_eq!(disk_model.as_deref(), Some("Samsung SSD 990 PRO 2TB"));
     }
 
     #[test]

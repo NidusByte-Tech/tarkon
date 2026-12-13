@@ -28,8 +28,8 @@ export function AboutPage({
         className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6"
         style={{ boxShadow: "var(--shadow-card)" }}
       >
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-          <div className="flex items-start gap-4">
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div className="flex items-center gap-4">
             <img
               src={
                 resolvedTheme === "dark"
@@ -52,9 +52,6 @@ export function AboutPage({
               <p className="mt-0.5 font-mono text-xs text-[var(--text-muted)]">
                 {t("brand.motto")}
               </p>
-              <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[var(--text-secondary)]">
-                {t("pages.settings.aboutDescription")}
-              </p>
             </div>
           </div>
 
@@ -70,7 +67,7 @@ export function AboutPage({
                   })
                   .finally(() => setIsCheckingUpdate(false));
               }}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] disabled:opacity-50"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] disabled:opacity-50"
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 ${isCheckingUpdate ? "animate-spin" : ""}`}
@@ -84,6 +81,10 @@ export function AboutPage({
             </button>
           ) : null}
         </div>
+
+        <p className="mt-4 w-full text-justify text-sm leading-relaxed text-[var(--text-secondary)]">
+          {t("pages.settings.aboutDescription")}
+        </p>
 
         {updateInfo ? (
           <div className="mt-4 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-4 text-xs">

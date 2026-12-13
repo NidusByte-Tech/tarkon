@@ -582,27 +582,33 @@ export function DiscoverPage({
           <button
             type="submit"
             disabled={isLoading}
-            className="inline-flex h-9 items-center justify-center gap-2 rounded-[var(--radius-sm)] border border-transparent bg-[var(--accent-primary)] px-4 text-xs font-semibold text-[var(--accent-primary-fg)] transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-60"
-          >
-            <Search className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>
-              {isLoading
+            title={
+              isLoading
                 ? t("pages.discover.searching")
-                : t("pages.discover.searchAction")}
-            </span>
+                : t("pages.discover.searchAction")
+            }
+            aria-label={
+              isLoading
+                ? t("pages.discover.searching")
+                : t("pages.discover.searchAction")
+            }
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border border-transparent bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-60"
+          >
+            <Search className="h-4 w-4" aria-hidden="true" />
           </button>
 
           <button
             type="button"
             disabled={isLoading || offlineMode}
+            title={t("pages.discover.refresh")}
+            aria-label={t("pages.discover.refresh")}
             onClick={() => void runSearch({ forceRefresh: true })}
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] disabled:opacity-50"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] disabled:opacity-50"
           >
             <RefreshCw
-              className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`}
+              className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`}
               aria-hidden="true"
             />
-            <span>{t("pages.discover.refresh")}</span>
           </button>
         </div>
 

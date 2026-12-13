@@ -1065,6 +1065,7 @@ export function App() {
             activeDownloadsCount={activeDownloadsCount}
             runtimeStatus={runtimeStatus}
             apiServerStatus={apiServerStatus}
+            lanWebStatus={lanWebStatus}
             hardwareSnapshot={hardwareSnapshot}
             onNavigate={setActiveRoute}
             onOpenOnboarding={() => setShowOnboarding(true)}
@@ -1104,6 +1105,8 @@ export function App() {
         return (
           <DownloadsPage
             jobs={downloadJobs}
+            installedModels={installedModels}
+            onNavigate={setActiveRoute}
             onRefresh={handleRefreshDownloads}
             onPause={handlePauseDownload}
             onResume={handleResumeDownload}
