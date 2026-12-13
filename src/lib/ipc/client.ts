@@ -23,6 +23,7 @@ import type {
   InferenceStartResult,
   InstallationPlan,
   InstalledModelManifest,
+  LanWebStatus,
   ModelPreferences,
   ModelUpdateCheckResult,
   OfflineExportResult,
@@ -492,6 +493,41 @@ export const ipcClient = {
       throw desktopRuntimeRequiredError("API key rotation");
     }
     return invokeTyped<ApiServerStatus>("api_server_rotate_key");
+  },
+
+  async lanWebStatus(): Promise<LanWebStatus> {
+    if (!isTauriRuntime()) {
+      return {
+        running: false,
+        bindIp: "127.0.0.1",
+        port: 11436,
+        url: "http://127.0.0.1:11436",
+        pin: "000000",
+        activeClients: [],
+      };
+    }
+    return invokeTyped<LanWebStatus>("lan_web_status");
+  },
+
+  async lanWebStart(port?: number): Promise<LanWebStatus> {
+    if (!isTauriRuntime()) {
+      throw desktopRuntimeRequiredError("LAN Web UI broadcast");
+    }
+    return invokeTyped<LanWebStatus>("lan_web_start", { port: port ?? null });
+  },
+
+  async lanWebStop(): Promise<LanWebStatus> {
+    if (!isTauriRuntime()) {
+      return this.lanWebStatus();
+    }
+    return invokeTyped<LanWebStatus>("lan_web_stop");
+  },
+
+  async lanWebRotatePin(): Promise<LanWebStatus> {
+    if (!isTauriRuntime()) {
+      throw desktopRuntimeRequiredError("LAN PIN rotation");
+    }
+    return invokeTyped<LanWebStatus>("lan_web_rotate_pin");
   },
 
   async chatSessionsList(): Promise<ChatSession[]> {

@@ -2,7 +2,7 @@
   "brand": {
     "name": "NidusByte",
     "motto": "Native by Nature. Intelligent by Design.",
-    "stageBadge": "v0.6.0 — LoRA & Özel Asistanlar"
+    "stageBadge": "v0.7.0 — Yerel Ağ Web Arayüzü"
   },
   "common": {
     "unknown": "Bilinmiyor"
@@ -416,7 +416,15 @@
       "showKey": "Göster",
       "hideKey": "Gizle",
       "rotateKey": "Anahtarı Yenile",
-      "exampleTitle": "Örnek İstek (/v1/models ve /v1/chat/completions)"
+      "exampleTitle": "Örnek İstek (/v1/models ve /v1/chat/completions)",
+      "lanTitle": "İsteğe Bağlı Yerel Ağ (LAN) Web Arayüzü",
+      "lanNotice": "Varsayılan kapalıdır. Açıldığında yalnızca özel yerel ağ IP'sine bağlanır (0.0.0.0 kullanılmaz) ve 6 haneli PIN + Bearer anahtarı zorunlu kılar.",
+      "lanStartAction": "LAN Yayınını Başlat",
+      "lanStopAction": "Yayını Durdur / Tümünü Kes",
+      "lanUrlLabel": "Yerel Ağ Adresi (Tarayıcıda Açın)",
+      "lanPinLabel": "6 Haneli Bağlantı PIN'i",
+      "lanRotatePin": "PIN Yenile",
+      "lanClientsLabel": "Bağlı Cihazlar"
     },
     "settings": {
       "title": "Ayarlar",

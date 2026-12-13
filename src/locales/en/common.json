@@ -2,7 +2,7 @@
   "brand": {
     "name": "NidusByte",
     "motto": "Native by Nature. Intelligent by Design.",
-    "stageBadge": "v0.6.0 — LoRA & Assistants"
+    "stageBadge": "v0.7.0 — LAN Web UI"
   },
   "common": {
     "unknown": "Unknown"
@@ -416,7 +416,15 @@
       "showKey": "Show",
       "hideKey": "Hide",
       "rotateKey": "Rotate Key",
-      "exampleTitle": "Example Request (/v1/models and /v1/chat/completions)"
+      "exampleTitle": "Example Request (/v1/models and /v1/chat/completions)",
+      "lanTitle": "Opt-In Local Network (LAN) Web UI",
+      "lanNotice": "Disabled by default. When started, binds strictly to your private LAN IPv4 (never 0.0.0.0) and enforces 6-digit PIN + Bearer authentication.",
+      "lanStartAction": "Start LAN Broadcast",
+      "lanStopAction": "Stop Broadcast / Disconnect All",
+      "lanUrlLabel": "LAN Browser Address",
+      "lanPinLabel": "6-Digit Pairing PIN",
+      "lanRotatePin": "Rotate PIN",
+      "lanClientsLabel": "Active Clients"
     },
     "settings": {
       "title": "Settings",

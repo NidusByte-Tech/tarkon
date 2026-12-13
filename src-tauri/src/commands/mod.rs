@@ -1020,6 +1020,42 @@ pub fn assistant_delete(state: State<'_, AppState>, id: String) -> Result<bool, 
     crate::services::assistants::delete_assistant(&state.storage.root, &id)
 }
 
+/// Returns the current opt-in LAN Web UI status (disabled by default).
+#[tauri::command]
+pub fn lan_web_status(
+    state: State<'_, AppState>,
+) -> Result<crate::services::lan_web::LanWebStatus, AppError> {
+    Ok(state.lan_web.status())
+}
+
+/// Starts the opt-in LAN Web UI server on the host's private LAN IPv4 (never 0.0.0.0) with PIN auth.
+#[tauri::command]
+pub async fn lan_web_start(
+    state: State<'_, AppState>,
+    port: Option<u16>,
+) -> Result<crate::services::lan_web::LanWebStatus, AppError> {
+    state
+        .lan_web
+        .start(port, false, Arc::clone(&state.runtime))
+        .await
+}
+
+/// Stops the LAN Web UI server and disconnects all active client sessions.
+#[tauri::command]
+pub fn lan_web_stop(
+    state: State<'_, AppState>,
+) -> Result<crate::services::lan_web::LanWebStatus, AppError> {
+    state.lan_web.stop()
+}
+
+/// Rotates the LAN Web UI 6-digit PIN and Bearer token (disconnecting prior sessions).
+#[tauri::command]
+pub fn lan_web_rotate_pin(
+    state: State<'_, AppState>,
+) -> Result<crate::services::lan_web::LanWebStatus, AppError> {
+    state.lan_web.rotate_pin()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -435,6 +435,21 @@ export interface ApiServerStartConfig {
   rateLimitPerMin?: number;
 }
 
+export interface LanClientSession {
+  ip: string;
+  lastSeen: string;
+  requestCount: number;
+}
+
+export interface LanWebStatus {
+  running: boolean;
+  bindIp: string;
+  port: number;
+  url: string;
+  pin: string;
+  activeClients: LanClientSession[];
+}
+
 export interface OfflineExportResult {
   bundleId: string;
   bundleDir: string;

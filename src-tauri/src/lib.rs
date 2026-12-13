@@ -17,6 +17,7 @@ use domain::{HardwareSnapshot, Settings};
 use services::api_server::LocalApiGateway;
 use services::catalog::CatalogService;
 use services::downloads::DownloadManager;
+use services::lan_web::LanWebGateway;
 use services::runtime::RuntimeSupervisor;
 use services::system::extract_gguf_arg;
 use storage::AppStoragePaths;
@@ -31,6 +32,7 @@ pub struct AppState {
     pub downloads: Arc<DownloadManager>,
     pub runtime: Arc<RuntimeSupervisor>,
     pub api_gateway: LocalApiGateway,
+    pub lan_web: LanWebGateway,
     pub pending_gguf_open: Mutex<Option<PathBuf>>,
 }
 
@@ -50,6 +52,7 @@ impl Default for AppState {
             downloads,
             runtime,
             api_gateway: LocalApiGateway::new(),
+            lan_web: LanWebGateway::new(),
             pending_gguf_open: Mutex::new(pending_gguf),
         }
     }
@@ -169,6 +172,10 @@ pub fn run() {
             commands::api_server_start,
             commands::api_server_stop,
             commands::api_server_rotate_key,
+            commands::lan_web_status,
+            commands::lan_web_start,
+            commands::lan_web_stop,
+            commands::lan_web_rotate_pin,
             commands::chat_sessions_list,
             commands::chat_session_save,
             commands::chat_session_delete,

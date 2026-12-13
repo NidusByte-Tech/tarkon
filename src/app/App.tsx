@@ -44,6 +44,7 @@ import type {
   InferenceOptions,
   InstallationPlan,
   InstalledModelManifest,
+  LanWebStatus,
   ModelPreferences,
   ModelUpdateCheckResult,
   OfflineExportResult,
@@ -139,6 +140,14 @@ export function App() {
     allowedOrigins: [],
     rateLimitPerMin: 60,
   });
+  const [lanWebStatus, setLanWebStatus] = useState<LanWebStatus>({
+    running: false,
+    bindIp: "127.0.0.1",
+    port: 11436,
+    url: "http://127.0.0.1:11436",
+    pin: "000000",
+    activeClients: [],
+  });
   const [hardwareSnapshot, setHardwareSnapshot] =
     useState<HardwareSnapshot | null>(null);
   const [runtimeBackends, setRuntimeBackends] = useState<RuntimeBackendInfo[]>(
@@ -178,6 +187,7 @@ export function App() {
           datasetStatus,
           detectedBackends,
           savedAssistants,
+          lanStatus,
         ] = await Promise.all([
           ipcClient.appInfo(),
           ipcClient.settingsGet(),
@@ -192,6 +202,7 @@ export function App() {
           ipcClient.trainingDatasetStatus(),
           ipcClient.runtimeBackends(),
           ipcClient.assistantsList(),
+          ipcClient.lanWebStatus(),
         ]);
 
         if (!active) return;
@@ -208,6 +219,7 @@ export function App() {
         setTrainingDataset(datasetStatus);
         setRuntimeBackends(detectedBackends);
         setAssistants(savedAssistants);
+        setLanWebStatus(lanStatus);
 
         if (!userModifiedSettingsRef.current) {
           const initialLanguage = isTauriRuntime()
@@ -1054,9 +1066,31 @@ export function App() {
         return (
           <ApiServerPage
             status={apiServerStatus}
+            lanWebStatus={lanWebStatus}
             onStart={handleStartApiServer}
             onStop={handleStopApiServer}
             onRotateKey={handleRotateApiKey}
+            onStartLanWeb={async (port) => {
+              try {
+                setLanWebStatus(await ipcClient.lanWebStart(port));
+              } catch (err) {
+                setIpcError(normalizeIpcError(err));
+              }
+            }}
+            onStopLanWeb={async () => {
+              try {
+                setLanWebStatus(await ipcClient.lanWebStop());
+              } catch (err) {
+                setIpcError(normalizeIpcError(err));
+              }
+            }}
+            onRotateLanPin={async () => {
+              try {
+                setLanWebStatus(await ipcClient.lanWebRotatePin());
+              } catch (err) {
+                setIpcError(normalizeIpcError(err));
+              }
+            }}
           />
         );
       case "settings":

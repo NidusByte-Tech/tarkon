@@ -9,11 +9,16 @@ import {
   RefreshCw,
   Shield,
   Square,
+  Wifi,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { SegmentedControl } from "@/components/SegmentedControl";
-import type { ApiServerStartConfig, ApiServerStatus } from "@/lib/ipc/types";
+import type {
+  ApiServerStartConfig,
+  ApiServerStatus,
+  LanWebStatus,
+} from "@/lib/ipc/types";
 
 type IntegrationTemplate = "curl" | "vscode" | "python" | "node";
 
@@ -29,16 +34,24 @@ const TEMPLATE_OPTIONS: readonly {
 
 interface ApiServerPageProps {
   status: ApiServerStatus;
+  lanWebStatus?: LanWebStatus;
   onStart: (config: ApiServerStartConfig) => Promise<void>;
   onStop: () => Promise<void>;
   onRotateKey: () => Promise<void>;
+  onStartLanWeb?: (port?: number) => Promise<void>;
+  onStopLanWeb?: () => Promise<void>;
+  onRotateLanPin?: () => Promise<void>;
 }
 
 export function ApiServerPage({
   status,
+  lanWebStatus,
   onStart,
   onStop,
   onRotateKey,
+  onStartLanWeb,
+  onStopLanWeb,
+  onRotateLanPin,
 }: ApiServerPageProps) {
   const { t } = useTranslation();
   const [port, setPort] = useState(status.port);
@@ -49,6 +62,8 @@ export function ApiServerPage({
   const [showKey, setShowKey] = useState(false);
   const [template, setTemplate] = useState<IntegrationTemplate>("curl");
   const [copiedTemplate, setCopiedTemplate] = useState(false);
+  const [lanPort, setLanPort] = useState(lanWebStatus?.port ?? 11436);
+  const [copiedLanUrl, setCopiedLanUrl] = useState(false);
 
   const parsedOrigins = originsInput
     .split(",")
@@ -263,6 +278,151 @@ export function ApiServerPage({
           </pre>
         </div>
       </section>
+
+      {/* Opt-In LAN Web UI (Multi-Device Browser Access) */}
+      {lanWebStatus && onStartLanWeb && onStopLanWeb ? (
+        <section className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div
+                className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-md)] bg-[var(--accent-secondary-soft)] text-[var(--accent-secondary)]"
+                aria-hidden="true"
+              >
+                <Wifi className="h-5 w-5" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 className="font-display text-base font-semibold text-[var(--text-primary)]">
+                    {t("pages.apiServer.lanTitle")}
+                  </h2>
+                  <span
+                    className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-medium ${
+                      lanWebStatus.running
+                        ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
+                        : "border-[var(--border-subtle)] bg-[var(--status-muted-bg)] text-[var(--text-muted)]"
+                    }`}
+                  >
+                    {lanWebStatus.running
+                      ? t("pages.apiServer.running")
+                      : t("pages.apiServer.stopped")}
+                  </span>
+                </div>
+                <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                  {t("pages.apiServer.lanNotice")}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {!lanWebStatus.running ? (
+                <input
+                  type="number"
+                  min={1024}
+                  max={65535}
+                  value={lanPort}
+                  onChange={(e) => setLanPort(Number(e.target.value))}
+                  aria-label={t("pages.apiServer.portLabel")}
+                  className="w-24 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1.5 font-mono text-xs text-[var(--text-primary)]"
+                />
+              ) : null}
+              {lanWebStatus.running ? (
+                <button
+                  type="button"
+                  onClick={() => void onStopLanWeb()}
+                  className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--status-error-fg)] px-4 py-2 text-xs font-semibold text-[var(--status-error-fg)] hover:bg-[var(--status-error-bg)]"
+                >
+                  <Square className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{t("pages.apiServer.lanStopAction")}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void onStartLanWeb(lanPort)}
+                  className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-[var(--accent-primary-fg)] hover:bg-[var(--accent-primary-hover)]"
+                >
+                  <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{t("pages.apiServer.lanStartAction")}</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {lanWebStatus.running ? (
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
+                <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                  {t("pages.apiServer.lanUrlLabel")}
+                </p>
+                <div className="mt-1.5 flex items-center justify-between gap-2">
+                  <code className="truncate font-mono text-xs text-[var(--accent-primary)]">
+                    {lanWebStatus.url}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(
+                        `${lanWebStatus.url}/?pin=${lanWebStatus.pin}`,
+                      );
+                      setCopiedLanUrl(true);
+                      window.setTimeout(() => setCopiedLanUrl(false), 1600);
+                    }}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] px-2 py-1 text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  >
+                    {copiedLanUrl ? (
+                      <Check className="h-3 w-3 text-[var(--accent-primary)]" />
+                    ) : (
+                      <Copy className="h-3 w-3" />
+                    )}
+                    <span>
+                      {copiedLanUrl ? t("actions.copied") : t("actions.copy")}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
+                <div className="flex items-center justify-between">
+                  <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                    {t("pages.apiServer.lanPinLabel")}
+                  </p>
+                  {onRotateLanPin ? (
+                    <button
+                      type="button"
+                      onClick={() => void onRotateLanPin()}
+                      className="inline-flex items-center gap-1 text-[11px] text-[var(--accent-primary)] hover:underline"
+                    >
+                      <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                      <span>{t("pages.apiServer.lanRotatePin")}</span>
+                    </button>
+                  ) : null}
+                </div>
+                <p className="mt-1.5 font-mono text-lg font-bold tracking-[0.25em] text-[var(--text-primary)]">
+                  {lanWebStatus.pin}
+                </p>
+              </div>
+            </div>
+          ) : null}
+
+          {lanWebStatus.running && lanWebStatus.activeClients.length > 0 ? (
+            <div className="mt-3 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3">
+              <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                {t("pages.apiServer.lanClientsLabel")} (
+                {lanWebStatus.activeClients.length})
+              </p>
+              <ul className="mt-1.5 space-y-1 font-mono text-[11px] text-[var(--text-secondary)]">
+                {lanWebStatus.activeClients.map((c) => (
+                  <li key={c.ip} className="flex justify-between">
+                    <span>{c.ip}</span>
+                    <span>
+                      {c.requestCount} req • {c.lastSeen}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
     </div>
   );
 }
