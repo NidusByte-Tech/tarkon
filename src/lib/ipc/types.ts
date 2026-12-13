@@ -347,6 +347,7 @@ export interface RuntimeConfig {
   gpuLayers: number;
   batchSize: number;
   mmprojPath?: string | null;
+  loraPath?: string | null;
 }
 
 export interface RuntimeStatusSnapshot {
@@ -489,6 +490,43 @@ export interface RuntimeBackendInfo {
   platformSupported: boolean;
   binaryPath: string | null;
   installHint: string;
+}
+
+export interface GgufMetadataEntry {
+  key: string;
+  value: string;
+}
+
+export interface GgufMetadataReport {
+  filePath: string;
+  fileSizeBytes: number;
+  version: number;
+  tensorCount: number;
+  kvCount: number;
+  architecture: string | null;
+  modelName: string | null;
+  contextLength: number | null;
+  embeddingLength: number | null;
+  blockCount: number | null;
+  quantizationVersion: number | null;
+  fileType: number | null;
+  chatTemplatePresent: boolean;
+  entries: GgufMetadataEntry[];
+}
+
+export interface CustomAssistantProfile {
+  id: string;
+  name: string;
+  description: string;
+  baseModelId: string;
+  loraPath: string | null;
+  systemPrompt: string;
+  profile: RuntimeProfile;
+  temperature: number;
+  maxTokens: number;
+  enableThinking: boolean;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface TrainingDatasetStatus {

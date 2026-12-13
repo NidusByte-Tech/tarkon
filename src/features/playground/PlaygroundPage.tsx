@@ -936,6 +936,14 @@ export function PlaygroundPage({
                   Vision (mmproj)
                 </span>
               ) : null}
+              {runtimeStatus.config?.loraPath ? (
+                <span
+                  title={runtimeStatus.config.loraPath}
+                  className="hidden rounded-full border border-[var(--accent-secondary)] bg-[var(--accent-secondary-soft)] px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--accent-secondary)] md:inline"
+                >
+                  LoRA
+                </span>
+              ) : null}
             </div>
 
             <div className="flex items-center gap-2">

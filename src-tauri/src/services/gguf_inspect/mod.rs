@@ -1,0 +1,325 @@
+//! Real GGUF v2/v3 binary header & metadata inspector (pure Rust, streaming, bounded RAM).
+
+use std::fs::File;
+use std::io::{BufReader, Read, Seek, SeekFrom};
+use std::path::Path;
+
+use serde::{Deserialize, Serialize};
+
+use crate::domain::downloads::GGUF_MAGIC_BYTES;
+use crate::domain::{AppError, ErrorCode};
+
+const MAX_STRING_LEN: u64 = 128 * 1024;
+const MAX_DISPLAY_ENTRIES: usize = 48;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GgufMetadataEntry {
+    pub key: String,
+    pub value: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GgufMetadataReport {
+    pub file_path: String,
+    pub file_size_bytes: u64,
+    pub version: u32,
+    pub tensor_count: u64,
+    pub kv_count: u64,
+    pub architecture: Option<String>,
+    pub model_name: Option<String>,
+    pub context_length: Option<u64>,
+    pub embedding_length: Option<u64>,
+    pub block_count: Option<u64>,
+    pub quantization_version: Option<u64>,
+    pub file_type: Option<u64>,
+    pub chat_template_present: bool,
+    pub entries: Vec<GgufMetadataEntry>,
+}
+
+fn io_err(context: &str, e: std::io::Error) -> AppError {
+    AppError {
+        code: ErrorCode::InvalidInput,
+        message: format!("{context}: {e}"),
+        retryable: false,
+        details: None,
+    }
+}
+
+fn read_u32_le<R: Read>(r: &mut R) -> Result<u32, AppError> {
+    let mut b = [0u8; 4];
+    r.read_exact(&mut b)
+        .map_err(|e| io_err("Unexpected EOF reading GGUF u32", e))?;
+    Ok(u32::from_le_bytes(b))
+}
+
+fn read_u64_le<R: Read>(r: &mut R) -> Result<u64, AppError> {
+    let mut b = [0u8; 8];
+    r.read_exact(&mut b)
+        .map_err(|e| io_err("Unexpected EOF reading GGUF u64", e))?;
+    Ok(u64::from_le_bytes(b))
+}
+
+fn read_gguf_string<R: Read + Seek>(r: &mut R) -> Result<String, AppError> {
+    let len = read_u64_le(r)?;
+    if len > MAX_STRING_LEN {
+        r.seek(SeekFrom::Current(len as i64))
+            .map_err(|e| io_err("Failed skipping oversized GGUF string", e))?;
+        return Ok(format!("<string {len} bytes>"));
+    }
+    let mut buf = vec![0u8; len as usize];
+    r.read_exact(&mut buf)
+        .map_err(|e| io_err("Unexpected EOF reading GGUF string", e))?;
+    Ok(String::from_utf8_lossy(&buf).into_owned())
+}
+
+fn scalar_size(val_type: u32) -> Option<u64> {
+    match val_type {
+        0 | 1 | 7 => Some(1), // uint8, int8, bool
+        2 | 3 => Some(2),     // uint16, int16
+        4..=6 => Some(4),     // uint32, int32, float32
+        10..=12 => Some(8),   // uint64, int64, float64
+        _ => None,
+    }
+}
+
+fn read_gguf_value<R: Read + Seek>(
+    r: &mut R,
+    val_type: u32,
+) -> Result<(String, Option<u64>), AppError> {
+    match val_type {
+        0 => {
+            let mut b = [0u8; 1];
+            r.read_exact(&mut b).map_err(|e| io_err("EOF", e))?;
+            Ok((b[0].to_string(), Some(u64::from(b[0]))))
+        }
+        1 => {
+            let mut b = [0u8; 1];
+            r.read_exact(&mut b).map_err(|e| io_err("EOF", e))?;
+            Ok(((b[0] as i8).to_string(), None))
+        }
+        2 => {
+            let mut b = [0u8; 2];
+            r.read_exact(&mut b).map_err(|e| io_err("EOF", e))?;
+            let v = u16::from_le_bytes(b);
+            Ok((v.to_string(), Some(u64::from(v))))
+        }
+        3 => {
+            let mut b = [0u8; 2];
+            r.read_exact(&mut b).map_err(|e| io_err("EOF", e))?;
+            Ok((i16::from_le_bytes(b).to_string(), None))
+        }
+        4 => {
+            let v = read_u32_le(r)?;
+            Ok((v.to_string(), Some(u64::from(v))))
+        }
+        5 => {
+            let mut b = [0u8; 4];
+            r.read_exact(&mut b).map_err(|e| io_err("EOF", e))?;
+            Ok((i32::from_le_bytes(b).to_string(), None))
+        }
+        6 => {
+            let mut b = [0u8; 4];
+            r.read_exact(&mut b).map_err(|e| io_err("EOF", e))?;
+            Ok((format!("{:.4}", f32::from_le_bytes(b)), None))
+        }
+        7 => {
+            let mut b = [0u8; 1];
+            r.read_exact(&mut b).map_err(|e| io_err("EOF", e))?;
+            Ok(((b[0] != 0).to_string(), None))
+        }
+        8 => {
+            let s = read_gguf_string(r)?;
+            let preview = if s.chars().count() > 140 {
+                let truncated: String = s.chars().take(140).collect();
+                format!("{truncated}…")
+            } else {
+                s
+            };
+            Ok((preview, None))
+        }
+        9 => {
+            // Array: element_type (u32) + count (u64)
+            let elem_type = read_u32_le(r)?;
+            let count = read_u64_le(r)?;
+            if let Some(sz) = scalar_size(elem_type) {
+                let skip = count.saturating_mul(sz);
+                r.seek(SeekFrom::Current(skip as i64))
+                    .map_err(|e| io_err("Failed skipping GGUF scalar array", e))?;
+            } else if elem_type == 8 {
+                for _ in 0..count {
+                    let slen = read_u64_le(r)?;
+                    r.seek(SeekFrom::Current(slen as i64))
+                        .map_err(|e| io_err("Failed skipping GGUF string array element", e))?;
+                }
+            } else {
+                return Err(AppError::invalid_input(format!(
+                    "Unsupported nested GGUF array element type {elem_type}."
+                )));
+            }
+            Ok((format!("[array of {count} items]"), None))
+        }
+        10 => {
+            let v = read_u64_le(r)?;
+            Ok((v.to_string(), Some(v)))
+        }
+        11 => {
+            let mut b = [0u8; 8];
+            r.read_exact(&mut b).map_err(|e| io_err("EOF", e))?;
+            Ok((i64::from_le_bytes(b).to_string(), None))
+        }
+        12 => {
+            let mut b = [0u8; 8];
+            r.read_exact(&mut b).map_err(|e| io_err("EOF", e))?;
+            Ok((format!("{:.4}", f64::from_le_bytes(b)), None))
+        }
+        other => Err(AppError::invalid_input(format!(
+            "Unknown GGUF metadata value type {other}."
+        ))),
+    }
+}
+
+/// Inspects a real GGUF v2/v3 file header without loading tensor weights into memory.
+pub fn inspect_gguf_file(path: &Path) -> Result<GgufMetadataReport, AppError> {
+    let meta =
+        std::fs::metadata(path).map_err(|e| io_err("Unable to read GGUF file metadata", e))?;
+    let file = File::open(path).map_err(|e| io_err("Unable to open GGUF file", e))?;
+    let mut reader = BufReader::new(file);
+
+    let mut magic = [0u8; 4];
+    reader
+        .read_exact(&mut magic)
+        .map_err(|e| io_err("File is too small to be a valid GGUF file", e))?;
+    if magic != GGUF_MAGIC_BYTES {
+        return Err(AppError::invalid_input(
+            "File does not have a valid GGUF magic header.",
+        ));
+    }
+
+    let version = read_u32_le(&mut reader)?;
+    if !(2..=3).contains(&version) {
+        return Err(AppError::invalid_input(format!(
+            "Unsupported GGUF format version {version} (expected 2 or 3)."
+        )));
+    }
+
+    let tensor_count = read_u64_le(&mut reader)?;
+    let kv_count = read_u64_le(&mut reader)?;
+
+    let mut architecture = None;
+    let mut model_name = None;
+    let mut context_length = None;
+    let mut embedding_length = None;
+    let mut block_count = None;
+    let mut quantization_version = None;
+    let mut file_type = None;
+    let mut chat_template_present = false;
+    let mut entries = Vec::new();
+
+    let safe_kv_limit = kv_count.min(4096);
+    for _ in 0..safe_kv_limit {
+        let key = read_gguf_string(&mut reader)?;
+        let val_type = read_u32_le(&mut reader)?;
+        let (value_str, num_val) = read_gguf_value(&mut reader, val_type)?;
+
+        if key == "general.architecture" {
+            architecture = Some(value_str.clone());
+        } else if key == "general.name" {
+            model_name = Some(value_str.clone());
+        } else if key == "general.quantization_version" {
+            quantization_version = num_val;
+        } else if key == "general.file_type" {
+            file_type = num_val;
+        } else if key == "tokenizer.chat_template" {
+            chat_template_present = true;
+        } else if key.ends_with(".context_length") && context_length.is_none() {
+            context_length = num_val;
+        } else if key.ends_with(".embedding_length") && embedding_length.is_none() {
+            embedding_length = num_val;
+        } else if key.ends_with(".block_count") && block_count.is_none() {
+            block_count = num_val;
+        }
+
+        if entries.len() < MAX_DISPLAY_ENTRIES && !key.starts_with("tokenizer.ggml.tokens") {
+            entries.push(GgufMetadataEntry {
+                key,
+                value: value_str,
+            });
+        }
+    }
+
+    Ok(GgufMetadataReport {
+        file_path: path.to_string_lossy().to_string(),
+        file_size_bytes: meta.len(),
+        version,
+        tensor_count,
+        kv_count,
+        architecture,
+        model_name,
+        context_length,
+        embedding_length,
+        block_count,
+        quantization_version,
+        file_type,
+        chat_template_present,
+        entries,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn push_str(buf: &mut Vec<u8>, s: &str) {
+        buf.extend_from_slice(&(s.len() as u64).to_le_bytes());
+        buf.extend_from_slice(s.as_bytes());
+    }
+
+    #[test]
+    fn parses_real_gguf_v3_binary_header_and_metadata() {
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(b"GGUF");
+        bytes.extend_from_slice(&3u32.to_le_bytes()); // version 3
+        bytes.extend_from_slice(&128u64.to_le_bytes()); // tensor_count
+        bytes.extend_from_slice(&4u64.to_le_bytes()); // kv_count
+
+        // 1: general.architecture = "qwen2"
+        push_str(&mut bytes, "general.architecture");
+        bytes.extend_from_slice(&8u32.to_le_bytes());
+        push_str(&mut bytes, "qwen2");
+
+        // 2: general.name = "Qwen2.5-7B-Instruct"
+        push_str(&mut bytes, "general.name");
+        bytes.extend_from_slice(&8u32.to_le_bytes());
+        push_str(&mut bytes, "Qwen2.5-7B-Instruct");
+
+        // 3: qwen2.context_length = 32768 (u32)
+        push_str(&mut bytes, "qwen2.context_length");
+        bytes.extend_from_slice(&4u32.to_le_bytes());
+        bytes.extend_from_slice(&32768u32.to_le_bytes());
+
+        // 4: tokenizer.chat_template = "{% for m in messages %}..."
+        push_str(&mut bytes, "tokenizer.chat_template");
+        bytes.extend_from_slice(&8u32.to_le_bytes());
+        push_str(
+            &mut bytes,
+            "{% for m in messages %}{{ m.content }}{% endfor %}",
+        );
+
+        let tmp = std::env::temp_dir().join("nidusbyte-test-gguf-inspect.gguf");
+        std::fs::write(&tmp, &bytes).expect("write temp gguf");
+
+        let report = inspect_gguf_file(&tmp).expect("inspect gguf");
+        let _ = std::fs::remove_file(&tmp);
+
+        assert_eq!(report.version, 3);
+        assert_eq!(report.tensor_count, 128);
+        assert_eq!(report.kv_count, 4);
+        assert_eq!(report.architecture.as_deref(), Some("qwen2"));
+        assert_eq!(report.model_name.as_deref(), Some("Qwen2.5-7B-Instruct"));
+        assert_eq!(report.context_length, Some(32768));
+        assert!(report.chat_template_present);
+        assert_eq!(report.entries.len(), 4);
+    }
+}

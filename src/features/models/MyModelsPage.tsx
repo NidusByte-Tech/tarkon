@@ -2,25 +2,36 @@ import { useState } from "react";
 import {
   Archive,
   Box,
+  Cpu,
+  Database,
   Download,
   FolderPlus,
   PackageCheck,
+  Play,
+  Plus,
   RefreshCw,
   ShieldCheck,
+  Sparkles,
   Trash2,
+  X,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { EmptyState } from "@/components/EmptyState";
 import { formatBytes } from "@/lib/format/bytes";
 import type {
+  CustomAssistantProfile,
+  GgufMetadataReport,
   InstalledModelManifest,
   ModelUpdateCheckResult,
   OfflineExportResult,
+  TrainingDatasetStatus,
 } from "@/lib/ipc/types";
 
 interface MyModelsPageProps {
   models: InstalledModelManifest[];
+  assistants?: CustomAssistantProfile[];
+  trainingDataset?: TrainingDatasetStatus;
   offlineMode: boolean;
   onImportLocal: (sourcePath: string) => Promise<void>;
   onImportOfflineBundle?: (bundleDir: string) => Promise<void>;
@@ -29,17 +40,27 @@ interface MyModelsPageProps {
   ) => Promise<OfflineExportResult | null>;
   onCheckUpdate?: (modelId: string) => Promise<ModelUpdateCheckResult | null>;
   onInstallUpdate?: (update: ModelUpdateCheckResult) => Promise<void>;
+  onInspectGguf?: (modelId: string) => Promise<GgufMetadataReport | null>;
+  onSaveAssistant?: (profile: CustomAssistantProfile) => Promise<void>;
+  onDeleteAssistant?: (id: string) => Promise<void>;
+  onLaunchAssistant?: (profile: CustomAssistantProfile) => Promise<void>;
   onDeleteModel: (modelId: string) => Promise<void>;
 }
 
 export function MyModelsPage({
   models,
+  assistants = [],
+  trainingDataset,
   offlineMode,
   onImportLocal,
   onImportOfflineBundle,
   onExportOfflineBundle,
   onCheckUpdate,
   onInstallUpdate,
+  onInspectGguf,
+  onSaveAssistant,
+  onDeleteAssistant,
+  onLaunchAssistant,
   onDeleteModel,
 }: MyModelsPageProps) {
   const { t } = useTranslation();
@@ -56,6 +77,47 @@ export function MyModelsPage({
     Record<string, ModelUpdateCheckResult>
   >({});
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [ggufReport, setGgufReport] = useState<GgufMetadataReport | null>(null);
+  const [showAssistantForm, setShowAssistantForm] = useState(false);
+  const [asstName, setAsstName] = useState("");
+  const [asstDesc, setAsstDesc] = useState("");
+  const [asstModelId, setAsstModelId] = useState("");
+  const [asstLoraPath, setAsstLoraPath] = useState("");
+  const [asstSystemPrompt, setAsstSystemPrompt] = useState("");
+  const [asstTemp, setAsstTemp] = useState(0.7);
+  const [copiedDatasetCmd, setCopiedDatasetCmd] = useState(false);
+
+  async function handleSaveAssistantSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const baseId = asstModelId || models[0]?.id || "";
+    if (!asstName.trim() || !baseId || !onSaveAssistant) return;
+    const slug =
+      asstName
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "")
+        .slice(0, 32) || `asst-${Date.now()}`;
+    await onSaveAssistant({
+      id: `${slug}-${Date.now().toString(36)}`,
+      name: asstName.trim(),
+      description: asstDesc.trim(),
+      baseModelId: baseId,
+      loraPath: asstLoraPath.trim() || null,
+      systemPrompt: asstSystemPrompt.trim(),
+      profile: "balanced",
+      temperature: asstTemp,
+      maxTokens: 1024,
+      enableThinking: false,
+      createdAt: "",
+      updatedAt: "",
+    });
+    setAsstName("");
+    setAsstDesc("");
+    setAsstLoraPath("");
+    setAsstSystemPrompt("");
+    setShowAssistantForm(false);
+  }
 
   async function handleImport(e: React.FormEvent) {
     e.preventDefault();
@@ -233,6 +295,21 @@ export function MyModelsPage({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
+                    {(model.format ?? "gguf") === "gguf" && onInspectGguf ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void onInspectGguf(model.id).then((rep) => {
+                            if (rep) setGgufReport(rep);
+                          })
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                      >
+                        <Cpu className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{t("pages.models.inspectGguf")}</span>
+                      </button>
+                    ) : null}
+
                     {onExportOfflineBundle ? (
                       <button
                         type="button"
@@ -339,6 +416,294 @@ export function MyModelsPage({
           })}
         </ul>
       )}
+
+      {/* Custom Assistants & LoRA Profiles Studio */}
+      {onSaveAssistant ? (
+        <section className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="flex items-center gap-2">
+                <Sparkles
+                  className="h-4 w-4 text-[var(--accent-primary)]"
+                  aria-hidden="true"
+                />
+                <h2 className="font-display text-sm font-semibold text-[var(--text-primary)]">
+                  {t("pages.models.assistantsTitle")}
+                </h2>
+              </div>
+              <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                {t("pages.models.assistantsHint")}
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={models.length === 0}
+              onClick={() => setShowAssistantForm((prev) => !prev)}
+              className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-primary-fg)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t("pages.models.newAssistant")}</span>
+            </button>
+          </div>
+
+          {showAssistantForm ? (
+            <form
+              onSubmit={(e) => void handleSaveAssistantSubmit(e)}
+              className="mt-4 space-y-3 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-4"
+            >
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <input
+                  type="text"
+                  required
+                  value={asstName}
+                  onChange={(e) => setAsstName(e.target.value)}
+                  placeholder={t("pages.models.assistantNamePlaceholder")}
+                  className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
+                />
+                <select
+                  value={asstModelId || models[0]?.id || ""}
+                  onChange={(e) => setAsstModelId(e.target.value)}
+                  aria-label={t("pages.models.assistantBaseModel")}
+                  className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+                >
+                  {models.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.repoId}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <input
+                  type="text"
+                  value={asstLoraPath}
+                  onChange={(e) => setAsstLoraPath(e.target.value)}
+                  placeholder={t("pages.models.assistantLoraPlaceholder")}
+                  className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
+                />
+                <input
+                  type="text"
+                  value={asstDesc}
+                  onChange={(e) => setAsstDesc(e.target.value)}
+                  placeholder={t("pages.models.assistantDescPlaceholder")}
+                  className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
+                />
+              </div>
+              <textarea
+                rows={2}
+                value={asstSystemPrompt}
+                onChange={(e) => setAsstSystemPrompt(e.target.value)}
+                placeholder={t("pages.models.assistantSystemPromptPlaceholder")}
+                className="w-full rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
+              />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+                  <span>Temperature: {asstTemp.toFixed(1)}</span>
+                  <input
+                    type="range"
+                    min="0"
+                    max="1.5"
+                    step="0.1"
+                    value={asstTemp}
+                    onChange={(e) => setAsstTemp(Number(e.target.value))}
+                    className="accent-[var(--accent-primary)]"
+                  />
+                </label>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowAssistantForm(false)}
+                    className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] px-3 py-1.5 text-xs text-[var(--text-secondary)]"
+                  >
+                    {t("pages.models.cancelDelete")}
+                  </button>
+                  <button
+                    type="submit"
+                    className="rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-primary-fg)]"
+                  >
+                    {t("pages.settings.hfTokenSave")}
+                  </button>
+                </div>
+              </div>
+            </form>
+          ) : null}
+
+          {assistants.length > 0 ? (
+            <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+              {assistants.map((asst) => (
+                <div
+                  key={asst.id}
+                  className="flex flex-col justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5"
+                >
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-display text-xs font-semibold text-[var(--text-primary)]">
+                        {asst.name}
+                      </span>
+                      {asst.loraPath ? (
+                        <span className="rounded-full border border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] px-2 py-0.5 font-mono text-[10px] text-[var(--accent-primary)]">
+                          LoRA
+                        </span>
+                      ) : null}
+                    </div>
+                    {asst.description ? (
+                      <p className="mt-1 text-xs text-[var(--text-muted)]">
+                        {asst.description}
+                      </p>
+                    ) : null}
+                    <p className="mt-1 font-mono text-[10px] text-[var(--text-muted)]">
+                      {asst.baseModelId} • T={asst.temperature.toFixed(1)}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {onLaunchAssistant ? (
+                      <button
+                        type="button"
+                        onClick={() => void onLaunchAssistant(asst)}
+                        className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-2.5 py-1 text-[11px] font-semibold text-[var(--accent-primary-fg)] hover:bg-[var(--accent-primary-hover)]"
+                      >
+                        <Play className="h-3 w-3" aria-hidden="true" />
+                        <span>{t("pages.models.launchAssistant")}</span>
+                      </button>
+                    ) : null}
+                    {onDeleteAssistant ? (
+                      <button
+                        type="button"
+                        onClick={() => void onDeleteAssistant(asst.id)}
+                        className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] px-2.5 py-1 text-[11px] text-[var(--status-error-fg)] hover:border-[var(--status-error-fg)]"
+                      >
+                        <Trash2 className="h-3 w-3" aria-hidden="true" />
+                        <span>{t("pages.models.delete")}</span>
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : null}
+
+          {trainingDataset ? (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-4 text-xs">
+              <div className="flex items-center gap-2 text-[var(--text-secondary)]">
+                <Database
+                  className="h-4 w-4 text-[var(--accent-secondary)]"
+                  aria-hidden="true"
+                />
+                <span>
+                  {t("pages.models.datasetSummary", {
+                    count: trainingDataset.count,
+                  })}
+                </span>
+              </div>
+              {trainingDataset.path ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const cmd = `llama-finetune -m <base-model.gguf> -f "${trainingDataset.path}" --lora-out custom-lora.gguf`;
+                    void navigator.clipboard?.writeText(cmd);
+                    setCopiedDatasetCmd(true);
+                    window.setTimeout(() => setCopiedDatasetCmd(false), 1800);
+                  }}
+                  className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1 font-mono text-[11px] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                >
+                  {copiedDatasetCmd
+                    ? t("actions.copied")
+                    : t("pages.models.copyLoraTrainCmd")}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
+      {/* GGUF Binary Header Inspector Modal */}
+      {ggufReport ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={t("pages.models.ggufModalTitle")}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+          onClick={() => setGgufReport(null)}
+        >
+          <div
+            className="max-h-[82vh] w-full max-w-2xl overflow-y-auto rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-3">
+              <div>
+                <h3 className="font-display text-base font-semibold text-[var(--text-primary)]">
+                  {t("pages.models.ggufModalTitle")}
+                </h3>
+                <p className="font-mono text-[11px] text-[var(--text-muted)]">
+                  GGUF v{ggufReport.version} •{" "}
+                  {formatBytes(ggufReport.fileSizeBytes, unknown)} •{" "}
+                  {ggufReport.tensorCount} tensors
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label={t("actions.dismiss")}
+                onClick={() => setGgufReport(null)}
+                className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-canvas)] hover:text-[var(--text-primary)]"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              <div className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2.5">
+                <p className="text-[10px] uppercase text-[var(--text-muted)]">
+                  Arch
+                </p>
+                <p className="mt-0.5 font-mono text-xs font-semibold text-[var(--text-primary)]">
+                  {ggufReport.architecture ?? unknown}
+                </p>
+              </div>
+              <div className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2.5">
+                <p className="text-[10px] uppercase text-[var(--text-muted)]">
+                  Context
+                </p>
+                <p className="mt-0.5 font-mono text-xs font-semibold text-[var(--text-primary)]">
+                  {ggufReport.contextLength ?? unknown}
+                </p>
+              </div>
+              <div className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2.5">
+                <p className="text-[10px] uppercase text-[var(--text-muted)]">
+                  Layers
+                </p>
+                <p className="mt-0.5 font-mono text-xs font-semibold text-[var(--text-primary)]">
+                  {ggufReport.blockCount ?? unknown}
+                </p>
+              </div>
+              <div className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2.5">
+                <p className="text-[10px] uppercase text-[var(--text-muted)]">
+                  Chat Template
+                </p>
+                <p className="mt-0.5 font-mono text-xs font-semibold text-[var(--text-primary)]">
+                  {ggufReport.chatTemplatePresent ? "Yes" : "No"}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-4 max-h-64 overflow-y-auto rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
+              <table className="w-full text-left font-mono text-[11px]">
+                <tbody className="divide-y divide-[var(--border-subtle)]">
+                  {ggufReport.entries.map((entry) => (
+                    <tr key={entry.key}>
+                      <td className="px-3 py-1.5 text-[var(--text-muted)]">
+                        {entry.key}
+                      </td>
+                      <td className="break-all px-3 py-1.5 text-[var(--text-primary)]">
+                        {entry.value}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -593,6 +593,7 @@ pub async fn runtime_start(
     model_id: String,
     profile: Option<RuntimeProfile>,
     force_cpu: Option<bool>,
+    lora_path: Option<String>,
 ) -> Result<RuntimeStatusSnapshot, AppError> {
     let models_dir = {
         let settings = state
@@ -621,7 +622,10 @@ pub async fn runtime_start(
         .and_then(|g| g.clone());
     let chosen_profile = profile.unwrap_or_default();
     let cpu_only = force_cpu.unwrap_or(false);
-    let config = build_auto_config(snapshot.as_ref(), chosen_profile, cpu_only);
+    let mut config = build_auto_config(snapshot.as_ref(), chosen_profile, cpu_only);
+    config.lora_path = lora_path
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
     let backend = if cpu_only {
         AccelerationBackend::Cpu
     } else {
@@ -957,6 +961,63 @@ pub fn runtime_backends(
     state: State<'_, AppState>,
 ) -> Result<Vec<crate::adapters::backends::RuntimeBackendInfo>, AppError> {
     Ok(state.runtime.available_backends())
+}
+
+/// Inspects the real binary GGUF v2/v3 header & metadata of an installed model.
+#[tauri::command]
+pub fn models_inspect_gguf(
+    state: State<'_, AppState>,
+    model_id: String,
+) -> Result<crate::services::gguf_inspect::GgufMetadataReport, AppError> {
+    let models_dir = {
+        let settings = state
+            .settings
+            .lock()
+            .map_err(|_| AppError::state_lock_failed())?;
+        state
+            .storage
+            .models_dir_or_override(settings.models_dir.as_deref())
+    };
+    let manifests = list_installed_models(&models_dir)?;
+    let manifest = manifests
+        .into_iter()
+        .find(|m| m.id == model_id)
+        .ok_or_else(|| AppError {
+            code: ErrorCode::NotFound,
+            message: "Selected model is not installed.".to_string(),
+            retryable: false,
+            details: None,
+        })?;
+    let primary = manifest
+        .files
+        .first()
+        .ok_or_else(|| AppError::invalid_input("Model manifest contains no files."))?;
+    crate::services::gguf_inspect::inspect_gguf_file(std::path::Path::new(&primary.local_path))
+}
+
+/// Lists all locally saved Custom Assistant profiles.
+#[tauri::command]
+pub fn assistants_list(
+    state: State<'_, AppState>,
+) -> Result<Vec<crate::services::assistants::CustomAssistantProfile>, AppError> {
+    Ok(crate::services::assistants::list_assistants(
+        &state.storage.root,
+    ))
+}
+
+/// Saves or updates a local Custom Assistant profile atomically.
+#[tauri::command]
+pub fn assistant_save(
+    state: State<'_, AppState>,
+    profile: crate::services::assistants::CustomAssistantProfile,
+) -> Result<crate::services::assistants::CustomAssistantProfile, AppError> {
+    crate::services::assistants::save_assistant(&state.storage.root, profile)
+}
+
+/// Deletes a local Custom Assistant profile by ID.
+#[tauri::command]
+pub fn assistant_delete(state: State<'_, AppState>, id: String) -> Result<bool, AppError> {
+    crate::services::assistants::delete_assistant(&state.storage.root, &id)
 }
 
 #[cfg(test)]

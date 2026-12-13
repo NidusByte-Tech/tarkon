@@ -10,11 +10,13 @@
 //! - `offline` (Stage 8)
 
 pub mod api_server;
+pub mod assistants;
 pub mod benchmark;
 pub mod catalog;
 pub mod chats;
 pub mod compatibility;
 pub mod downloads;
+pub mod gguf_inspect;
 pub mod hardware;
 pub mod models;
 pub mod offline;

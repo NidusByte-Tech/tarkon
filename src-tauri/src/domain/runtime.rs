@@ -25,6 +25,8 @@ pub struct RuntimeConfig {
     pub batch_size: u32,
     #[serde(default)]
     pub mmproj_path: Option<String>,
+    #[serde(default)]
+    pub lora_path: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -143,6 +145,7 @@ pub fn build_auto_config(
         gpu_layers,
         batch_size,
         mmproj_path: None,
+        lora_path: None,
     }
 }
 

@@ -14,7 +14,9 @@ import type {
   ChatMessage,
   ChatSession,
   CompatibilityReport,
+  CustomAssistantProfile,
   DownloadJob,
+  GgufMetadataReport,
   HardwareSnapshot,
   HfTokenStatus,
   InferenceOptions,
@@ -365,6 +367,7 @@ export const ipcClient = {
     modelId: string,
     profile: RuntimeProfile = "balanced",
     forceCpu = false,
+    loraPath?: string | null,
   ): Promise<RuntimeStatusSnapshot> {
     if (!isTauriRuntime()) {
       throw desktopRuntimeRequiredError("Local llama.cpp runtime execution");
@@ -373,6 +376,7 @@ export const ipcClient = {
       modelId,
       profile,
       forceCpu,
+      loraPath: loraPath ?? null,
     });
   },
 
@@ -530,6 +534,36 @@ export const ipcClient = {
       return { count: 0, path: "" };
     }
     return invokeTyped<TrainingDatasetStatus>("training_dataset_status");
+  },
+
+  async modelsInspectGguf(modelId: string): Promise<GgufMetadataReport> {
+    if (!isTauriRuntime()) {
+      throw desktopRuntimeRequiredError("GGUF binary header inspection");
+    }
+    return invokeTyped<GgufMetadataReport>("models_inspect_gguf", { modelId });
+  },
+
+  async assistantsList(): Promise<CustomAssistantProfile[]> {
+    if (!isTauriRuntime()) {
+      return [];
+    }
+    return invokeTyped<CustomAssistantProfile[]>("assistants_list");
+  },
+
+  async assistantSave(
+    profile: CustomAssistantProfile,
+  ): Promise<CustomAssistantProfile> {
+    if (!isTauriRuntime()) {
+      return { ...profile, updatedAt: new Date().toISOString() };
+    }
+    return invokeTyped<CustomAssistantProfile>("assistant_save", { profile });
+  },
+
+  async assistantDelete(id: string): Promise<boolean> {
+    if (!isTauriRuntime()) {
+      return true;
+    }
+    return invokeTyped<boolean>("assistant_delete", { id });
   },
 
   async systemTakePendingGguf(): Promise<string | null> {

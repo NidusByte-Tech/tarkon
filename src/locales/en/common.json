@@ -2,7 +2,7 @@
   "brand": {
     "name": "NidusByte",
     "motto": "Native by Nature. Intelligent by Design.",
-    "stageBadge": "v0.5.0 — Multi-Format Backends"
+    "stageBadge": "v0.6.0 — LoRA & Assistants"
   },
   "common": {
     "unknown": "Unknown"
@@ -208,7 +208,20 @@
       "checkUpdate": "Check Update",
       "updateAvailable": "New revision available: {{sha}} (installed separately; old revision kept for rollback)",
       "upToDate": "This model is already on the latest revision.",
-      "installNewRevision": "Install New Revision"
+      "installNewRevision": "Install New Revision",
+      "inspectGguf": "Inspect GGUF",
+      "ggufModalTitle": "GGUF Binary Header & Metadata Inspector",
+      "assistantsTitle": "Custom Assistants & LoRA Studio",
+      "assistantsHint": "Package a base model with an optional local LoRA adapter (.gguf), system prompt, and parameters for one-click launch.",
+      "newAssistant": "New Assistant",
+      "assistantNamePlaceholder": "Assistant name (e.g. Rust Coach)...",
+      "assistantBaseModel": "Base model",
+      "assistantLoraPlaceholder": "Optional local LoRA .gguf path...",
+      "assistantDescPlaceholder": "Short description (optional)...",
+      "assistantSystemPromptPlaceholder": "System prompt (role, tone, constraints)...",
+      "launchAssistant": "Launch in Playground",
+      "datasetSummary": "Local JSONL training dataset: {{count}} curated example(s)",
+      "copyLoraTrainCmd": "Copy Local LoRA Train Command"
     },
     "downloads": {
       "title": "Downloads",

@@ -2,7 +2,7 @@
   "brand": {
     "name": "NidusByte",
     "motto": "Native by Nature. Intelligent by Design.",
-    "stageBadge": "v0.5.0 — Çoklu Format & Motor"
+    "stageBadge": "v0.6.0 — LoRA & Özel Asistanlar"
   },
   "common": {
     "unknown": "Bilinmiyor"
@@ -208,7 +208,20 @@
       "checkUpdate": "Güncelleme Kontrol",
       "updateAvailable": "Yeni revision bulundu: {{sha}} (eski sürüm silinmeden ayrı kurulur)",
       "upToDate": "Bu model güncel revision üzerinde.",
-      "installNewRevision": "Yeni Sürümü İndir"
+      "installNewRevision": "Yeni Sürümü İndir",
+      "inspectGguf": "GGUF İncele",
+      "ggufModalTitle": "GGUF İkili Başlık & Üst Veri İnceleyici",
+      "assistantsTitle": "Özel Asistan Profilleri & LoRA Stüdyosu",
+      "assistantsHint": "Bir temel modeli isteğe bağlı yerel LoRA adaptörü (.gguf), sistem yönergesi ve parametrelerle paketleyip tek tıkla başlatın.",
+      "newAssistant": "Yeni Asistan",
+      "assistantNamePlaceholder": "Asistan adı (örn. Rust Uzmanı)...",
+      "assistantBaseModel": "Temel model",
+      "assistantLoraPlaceholder": "İsteğe bağlı LoRA .gguf dosya yolu...",
+      "assistantDescPlaceholder": "Kısa açıklama (isteğe bağlı)...",
+      "assistantSystemPromptPlaceholder": "Sistem yönergesi (rol, dil, kurallar)...",
+      "launchAssistant": "Sohbet Alanında Başlat",
+      "datasetSummary": "Yerel JSONL eğitim veri seti: {{count}} örnek hazır",
+      "copyLoraTrainCmd": "Yerel LoRA Eğitim Komutunu Kopyala"
     },
     "downloads": {
       "title": "İndirmeler",

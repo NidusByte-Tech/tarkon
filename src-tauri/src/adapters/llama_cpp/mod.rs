@@ -71,6 +71,12 @@ pub fn build_llama_server_args(
             args.push(mmproj.clone());
         }
     }
+    if let Some(ref lora) = config.lora_path {
+        if !lora.trim().is_empty() {
+            args.push("--lora".to_string());
+            args.push(lora.clone());
+        }
+    }
     args
 }
 
@@ -448,6 +454,7 @@ mod tests {
             gpu_layers: 0,
             batch_size: 512,
             mmproj_path: Some("/models/mmproj-f16.gguf".to_string()),
+            lora_path: Some("/models/custom-lora.gguf".to_string()),
         };
         let args = build_llama_server_args(Path::new("/models/demo.gguf"), 18473, &cfg);
         assert!(args.windows(2).any(|w| w == ["--host", "127.0.0.1"]));
@@ -457,6 +464,9 @@ mod tests {
         assert!(args
             .windows(2)
             .any(|w| w == ["--mmproj", "/models/mmproj-f16.gguf"]));
+        assert!(args
+            .windows(2)
+            .any(|w| w == ["--lora", "/models/custom-lora.gguf"]));
     }
 
     #[test]

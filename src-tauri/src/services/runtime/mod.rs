@@ -200,6 +200,18 @@ impl RuntimeSupervisor {
                         config.mmproj_path = Some(mmproj.to_string_lossy().to_string());
                     }
                 }
+                if let Some(ref lora) = config.lora_path {
+                    let trimmed = lora.trim();
+                    if !trimmed.is_empty() {
+                        let lora_file = Path::new(trimmed);
+                        if !lora_file.is_file() {
+                            let msg = format!("LoRA adapter file not found: {trimmed}");
+                            self.set_state(RuntimeState::Error);
+                            self.set_error(&msg);
+                            return Err(AppError::invalid_input(msg));
+                        }
+                    }
+                }
                 let llama_args = build_llama_server_args(model_path, port, &config);
                 (bin, llama_args)
             }

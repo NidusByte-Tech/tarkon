@@ -35,7 +35,9 @@ import type {
   BenchmarkResult,
   ChatMessage,
   ChatSession,
+  CustomAssistantProfile,
   DownloadJob,
+  GgufMetadataReport,
   HardwareSnapshot,
   InferenceDeltaEvent,
   InferenceDoneEvent,
@@ -113,6 +115,7 @@ export function App() {
     count: 0,
     path: "",
   });
+  const [assistants, setAssistants] = useState<CustomAssistantProfile[]>([]);
   const [activeRequestId, setActiveRequestId] = useState<string | null>(null);
   const lastInferenceSeqRef = useRef<number>(0);
   const latestChatRef = useRef<{
@@ -174,6 +177,7 @@ export function App() {
           loadedPrefs,
           datasetStatus,
           detectedBackends,
+          savedAssistants,
         ] = await Promise.all([
           ipcClient.appInfo(),
           ipcClient.settingsGet(),
@@ -187,6 +191,7 @@ export function App() {
           ipcClient.modelPrefsGetAll(),
           ipcClient.trainingDatasetStatus(),
           ipcClient.runtimeBackends(),
+          ipcClient.assistantsList(),
         ]);
 
         if (!active) return;
@@ -202,6 +207,7 @@ export function App() {
         setModelPrefs(loadedPrefs);
         setTrainingDataset(datasetStatus);
         setRuntimeBackends(detectedBackends);
+        setAssistants(savedAssistants);
 
         if (!userModifiedSettingsRef.current) {
           const initialLanguage = isTauriRuntime()
@@ -633,11 +639,21 @@ export function App() {
   }, []);
 
   const handleStartModel = useCallback(
-    async (modelId: string, profile: RuntimeProfile, forceCpu: boolean) => {
+    async (
+      modelId: string,
+      profile: RuntimeProfile,
+      forceCpu: boolean,
+      loraPath?: string | null,
+    ) => {
       setIsStartingRuntime(true);
       setIpcError(null);
       try {
-        const status = await ipcClient.runtimeStart(modelId, profile, forceCpu);
+        const status = await ipcClient.runtimeStart(
+          modelId,
+          profile,
+          forceCpu,
+          loraPath,
+        );
         setRuntimeStatus(status);
       } catch (err) {
         setIpcError(normalizeIpcError(err));
@@ -648,6 +664,59 @@ export function App() {
       }
     },
     [],
+  );
+
+  const handleInspectGguf = useCallback(
+    async (modelId: string): Promise<GgufMetadataReport | null> => {
+      setIpcError(null);
+      try {
+        return await ipcClient.modelsInspectGguf(modelId);
+      } catch (err) {
+        setIpcError(normalizeIpcError(err));
+        return null;
+      }
+    },
+    [],
+  );
+
+  const handleSaveAssistant = useCallback(
+    async (profile: CustomAssistantProfile) => {
+      setIpcError(null);
+      try {
+        const saved = await ipcClient.assistantSave(profile);
+        setAssistants((prev) => [
+          saved,
+          ...prev.filter((a) => a.id !== saved.id),
+        ]);
+      } catch (err) {
+        setIpcError(normalizeIpcError(err));
+      }
+    },
+    [],
+  );
+
+  const handleDeleteAssistant = useCallback(async (id: string) => {
+    setIpcError(null);
+    try {
+      await ipcClient.assistantDelete(id);
+      setAssistants((prev) => prev.filter((a) => a.id !== id));
+    } catch (err) {
+      setIpcError(normalizeIpcError(err));
+    }
+  }, []);
+
+  const handleLaunchAssistant = useCallback(
+    async (profile: CustomAssistantProfile) => {
+      setActiveSystemPrompt(profile.systemPrompt);
+      setActiveRoute("playground");
+      await handleStartModel(
+        profile.baseModelId,
+        profile.profile,
+        false,
+        profile.loraPath,
+      );
+    },
+    [handleStartModel],
   );
 
   const handleStopModel = useCallback(async () => {
@@ -908,12 +977,18 @@ export function App() {
         return (
           <MyModelsPage
             models={installedModels}
+            assistants={assistants}
+            trainingDataset={trainingDataset}
             offlineMode={settings.offlineMode}
             onImportLocal={handleImportLocal}
             onImportOfflineBundle={handleImportOfflineBundle}
             onExportOfflineBundle={handleExportOfflineBundle}
             onCheckUpdate={handleCheckModelUpdate}
             onInstallUpdate={handleInstallRevisionUpdate}
+            onInspectGguf={handleInspectGguf}
+            onSaveAssistant={handleSaveAssistant}
+            onDeleteAssistant={handleDeleteAssistant}
+            onLaunchAssistant={handleLaunchAssistant}
             onDeleteModel={handleDeleteModel}
           />
         );
