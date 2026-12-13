@@ -2,7 +2,7 @@
   "brand": {
     "name": "NidusByte",
     "motto": "Native by Nature. Intelligent by Design.",
-    "stageBadge": "v0.3.0 — Vision & IDE API"
+    "stageBadge": "v0.4.0 — System Integration"
   },
   "common": {
     "unknown": "Unknown"
@@ -407,6 +407,13 @@
       "languageHint": "All interface strings switch immediately to the selected language.",
       "themeLabel": "Color Theme",
       "themeHint": "Night Ink (dark e-book) or Archival Paper & Ink (light e-book) reading palette.",
+      "systemTitle": "System Integration",
+      "minimizeToTrayLabel": "Minimize to System Tray on Close",
+      "minimizeToTrayHint": "Keep NidusByte running in the system tray when closing the window so active models and Local API stay alive.",
+      "launchAtLoginLabel": "Launch at OS Login",
+      "launchAtLoginHint": "Optionally start NidusByte automatically when you sign in to your computer (disabled by default).",
+      "fileAssocLabel": ".gguf File Association & Shortcuts",
+      "fileAssocHint": "Open .gguf files with NidusByte to import them directly. Press Ctrl+K / Cmd+K for Quick Chat or Ctrl+B for sidebar.",
       "privacyTitle": "Privacy & Network",
       "offlineLabel": "Offline Mode (Network Control)",
       "offlineHint": "Choose freely whether to allow or block internet access during model installation and usage. When enabled, all catalog, download, and update requests are blocked.",

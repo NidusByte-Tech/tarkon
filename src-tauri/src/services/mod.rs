@@ -19,4 +19,5 @@ pub mod hardware;
 pub mod models;
 pub mod offline;
 pub mod runtime;
+pub mod system;
 pub mod updater;

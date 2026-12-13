@@ -25,6 +25,10 @@ pub struct Settings {
     pub theme: ThemeMode,
     pub offline_mode: bool,
     pub models_dir: Option<String>,
+    #[serde(default)]
+    pub minimize_to_tray: bool,
+    #[serde(default)]
+    pub launch_at_login: bool,
 }
 
 impl Default for Settings {
@@ -35,6 +39,8 @@ impl Default for Settings {
             theme: ThemeMode::Dark,
             offline_mode: false,
             models_dir: None,
+            minimize_to_tray: false,
+            launch_at_login: false,
         }
     }
 }
@@ -47,6 +53,8 @@ pub struct SettingsPatch {
     pub offline_mode: Option<bool>,
     /// `Some("")` clears custom directory back to default; `Some("/path")` sets custom directory.
     pub models_dir: Option<String>,
+    pub minimize_to_tray: Option<bool>,
+    pub launch_at_login: Option<bool>,
 }
 
 impl Settings {
@@ -67,6 +75,12 @@ impl Settings {
             } else {
                 Some(trimmed.to_string())
             };
+        }
+        if let Some(minimize_to_tray) = patch.minimize_to_tray {
+            self.minimize_to_tray = minimize_to_tray;
+        }
+        if let Some(launch_at_login) = patch.launch_at_login {
+            self.launch_at_login = launch_at_login;
         }
     }
 }
@@ -107,6 +121,8 @@ mod tests {
             theme: None,
             offline_mode: Some(true),
             models_dir: Some("D:\\Models".to_string()),
+            minimize_to_tray: Some(true),
+            launch_at_login: Some(false),
         });
 
         assert_eq!(settings.language, Language::Tr);

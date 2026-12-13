@@ -65,6 +65,8 @@ let previewSettings: Settings = {
   theme: "dark",
   offlineMode: false,
   modelsDir: null,
+  minimizeToTray: false,
+  launchAtLogin: false,
 };
 
 async function invokeTyped<T>(
@@ -134,6 +136,12 @@ export const ipcClient = {
           : {}),
         ...(patch.modelsDir !== undefined
           ? { modelsDir: patch.modelsDir.trim() || null }
+          : {}),
+        ...(patch.minimizeToTray !== undefined
+          ? { minimizeToTray: patch.minimizeToTray }
+          : {}),
+        ...(patch.launchAtLogin !== undefined
+          ? { launchAtLogin: patch.launchAtLogin }
           : {}),
       };
       return { ...previewSettings };
@@ -514,6 +522,13 @@ export const ipcClient = {
       return { count: 0, path: "" };
     }
     return invokeTyped<TrainingDatasetStatus>("training_dataset_status");
+  },
+
+  async systemTakePendingGguf(): Promise<string | null> {
+    if (!isTauriRuntime()) {
+      return null;
+    }
+    return invokeTyped<string | null>("system_take_pending_gguf");
   },
 
   async trainingExampleSave(params: {

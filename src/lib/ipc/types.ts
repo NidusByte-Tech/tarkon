@@ -27,6 +27,8 @@ export interface Settings {
   theme: ThemeMode;
   offlineMode: boolean;
   modelsDir: string | null;
+  minimizeToTray?: boolean;
+  launchAtLogin?: boolean;
 }
 
 export interface SettingsPatch {
@@ -34,6 +36,8 @@ export interface SettingsPatch {
   theme?: ThemeMode;
   offlineMode?: boolean;
   modelsDir?: string;
+  minimizeToTray?: boolean;
+  launchAtLogin?: boolean;
 }
 
 export interface AppInfo {

@@ -147,6 +147,8 @@ export function App() {
     theme: "dark",
     offlineMode: false,
     modelsDir: null,
+    minimizeToTray: false,
+    launchAtLogin: false,
   }));
   const userModifiedSettingsRef = useRef(false);
 
@@ -203,6 +205,24 @@ export function App() {
         }
 
         if (isTauriRuntime()) {
+          try {
+            const pendingGguf = await ipcClient.systemTakePendingGguf();
+            if (pendingGguf && active) {
+              const imported = await ipcClient.modelsImportLocal(pendingGguf);
+              if (active) {
+                setInstalledModels((prev) => [
+                  imported,
+                  ...prev.filter((m) => m.id !== imported.id),
+                ]);
+                setActiveRoute("models");
+              }
+            }
+          } catch (importErr) {
+            if (active) {
+              setIpcError(normalizeIpcError(importErr));
+            }
+          }
+
           setIsScanningHardware(true);
           try {
             const snapshot = await ipcClient.hardwareScan(false);
@@ -289,6 +309,9 @@ export function App() {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") {
         e.preventDefault();
         setSidebarCollapsed((prev) => !prev);
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setActiveRoute("playground");
       }
     };
     window.addEventListener("keydown", onKeyDown);

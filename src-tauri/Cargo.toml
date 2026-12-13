@@ -1,6 +1,6 @@
 [package]
 name = "nidusbyte"
-version = "0.3.0"
+version = "0.4.0"
 description = "NidusByte — Local AI model discovery, installation, and management desktop app"
 authors = ["NidusByte Contributors"]
 license = "Apache-2.0"
@@ -16,7 +16,7 @@ crate-type = ["rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["tray-icon"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sysinfo = "0.33"

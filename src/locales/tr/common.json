@@ -2,7 +2,7 @@
   "brand": {
     "name": "NidusByte",
     "motto": "Native by Nature. Intelligent by Design.",
-    "stageBadge": "v0.3.0 — Vision & IDE API"
+    "stageBadge": "v0.4.0 — Sistem Entegrasyonu"
   },
   "common": {
     "unknown": "Bilinmiyor"
@@ -407,6 +407,13 @@
       "languageHint": "Tüm arayüz metinleri anında seçilen dile geçer.",
       "themeLabel": "Renk Teması",
       "themeHint": "Mürekkep & Kömür (koyu e-kitap) veya Beyaz Kağıt & Mürekkep (aydınlık e-kitap) teması.",
+      "systemTitle": "Sistem Entegrasyonu",
+      "minimizeToTrayLabel": "Kapatırken Sistem Tepsisine Küçült",
+      "minimizeToTrayHint": "Pencere kapatıldığında NidusByte sistem tepsisinde çalışmaya devam eder; yerel model ve API sunucusu kesilmez.",
+      "launchAtLoginLabel": "Sistem Açılışında Otomatik Başlat",
+      "launchAtLoginHint": "İsteğe bağlı olarak işletim sistemi oturumu açıldığında NidusByte'ı başlatır (varsayılan: kapalı).",
+      "fileAssocLabel": ".gguf Dosya İlişkilendirme & Kısayollar",
+      "fileAssocHint": ".gguf dosyalarına çift tıklayarak doğrudan içe aktarın. Ctrl+K / Cmd+K ile Sohbet Alanı'na, Ctrl+B ile kenar çubuğuna geçin.",
       "privacyTitle": "Gizlilik ve Ağ",
       "offlineLabel": "Çevrimdışı Mod (Ağ Kontrolü)",
       "offlineHint": "Model kurulumu ve kullanımı sırasında internet erişimini istediğiniz zaman açıp kapatabilirsiniz. Etkinleştirildiğinde tüm katalog, indirme ve güncelleme istekleri engellenir.",

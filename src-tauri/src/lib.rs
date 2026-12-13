@@ -5,14 +5,20 @@ pub mod security;
 pub mod services;
 pub mod storage;
 
+use std::path::PathBuf;
 use std::sync::atomic::AtomicU64;
 use std::sync::{Arc, Mutex};
+
+use tauri::menu::{Menu, MenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{Manager, WindowEvent};
 
 use domain::{HardwareSnapshot, Settings};
 use services::api_server::LocalApiGateway;
 use services::catalog::CatalogService;
 use services::downloads::DownloadManager;
 use services::runtime::RuntimeSupervisor;
+use services::system::extract_gguf_arg;
 use storage::AppStoragePaths;
 
 /// Shared application state managed by Tauri.
@@ -25,6 +31,7 @@ pub struct AppState {
     pub downloads: Arc<DownloadManager>,
     pub runtime: Arc<RuntimeSupervisor>,
     pub api_gateway: LocalApiGateway,
+    pub pending_gguf_open: Mutex<Option<PathBuf>>,
 }
 
 impl Default for AppState {
@@ -33,6 +40,7 @@ impl Default for AppState {
         let initial_settings = storage.load_settings();
         let downloads = Arc::new(DownloadManager::default_hub(storage.clone()));
         let runtime = Arc::new(RuntimeSupervisor::new(storage.root.join("runtimes")));
+        let pending_gguf = extract_gguf_arg(std::env::args());
         Self {
             settings: Mutex::new(initial_settings),
             last_hardware_snapshot: Mutex::new(None),
@@ -42,6 +50,7 @@ impl Default for AppState {
             downloads,
             runtime,
             api_gateway: LocalApiGateway::new(),
+            pending_gguf_open: Mutex::new(pending_gguf),
         }
     }
 }
@@ -49,6 +58,74 @@ impl Default for AppState {
 pub fn run() {
     tauri::Builder::default()
         .manage(AppState::default())
+        .setup(|app| {
+            let show_i = MenuItem::with_id(app, "show", "Show NidusByte", true, None::<&str>)?;
+            let hide_i = MenuItem::with_id(app, "hide", "Hide to Tray", true, None::<&str>)?;
+            let quit_i = MenuItem::with_id(app, "quit", "Quit NidusByte", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&show_i, &hide_i, &quit_i])?;
+
+            let mut tray_builder = TrayIconBuilder::new()
+                .menu(&menu)
+                .tooltip("NidusByte — Local AI")
+                .show_menu_on_left_click(false)
+                .on_menu_event(|app, event| match event.id.as_ref() {
+                    "show" => {
+                        if let Some(window) = app.get_webview_window("main") {
+                            let _ = window.show();
+                            let _ = window.unminimize();
+                            let _ = window.set_focus();
+                        }
+                    }
+                    "hide" => {
+                        if let Some(window) = app.get_webview_window("main") {
+                            let _ = window.hide();
+                        }
+                    }
+                    "quit" => {
+                        if let Some(state) = app.try_state::<AppState>() {
+                            let _ = state.runtime.stop_model();
+                        }
+                        app.exit(0);
+                    }
+                    _ => {}
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        let app = tray.app_handle();
+                        if let Some(window) = app.get_webview_window("main") {
+                            let _ = window.show();
+                            let _ = window.unminimize();
+                            let _ = window.set_focus();
+                        }
+                    }
+                });
+
+            if let Some(icon) = app.default_window_icon() {
+                tray_builder = tray_builder.icon(icon.clone());
+            }
+
+            let _ = tray_builder.build(app)?;
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                let minimize_to_tray = window
+                    .try_state::<AppState>()
+                    .and_then(|s| s.settings.lock().ok().map(|g| g.minimize_to_tray))
+                    .unwrap_or(false);
+                if minimize_to_tray {
+                    api.prevent_close();
+                    let _ = window.hide();
+                } else if let Some(state) = window.try_state::<AppState>() {
+                    let _ = state.runtime.stop_model();
+                }
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
             commands::app_check_update,
@@ -94,6 +171,7 @@ pub fn run() {
             commands::model_prefs_save,
             commands::training_dataset_status,
             commands::training_example_save,
+            commands::system_take_pending_gguf,
         ])
         .run(tauri::generate_context!())
         .expect("error while running NidusByte application");

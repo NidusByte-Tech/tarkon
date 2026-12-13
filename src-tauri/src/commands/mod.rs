@@ -29,6 +29,7 @@ use crate::services::hardware::perform_hardware_scan;
 use crate::services::models::{delete_installed_model, import_local_gguf, list_installed_models};
 use crate::services::offline::{export_offline_bundle, import_offline_bundle, OfflineExportResult};
 use crate::services::runtime::installer::{install_llama_cpp_release, LLAMA_CPP_RELEASES_API};
+use crate::services::system::set_os_autostart;
 use crate::services::updater::{check_github_release, AppUpdateInfo, DEFAULT_GITHUB_API_BASE};
 use crate::AppState;
 
@@ -85,6 +86,10 @@ pub fn settings_update(
                 "Custom models directory path cannot contain parent traversal segments.",
             ));
         }
+    }
+
+    if let Some(autostart_enabled) = patch.launch_at_login {
+        set_os_autostart(autostart_enabled)?;
     }
 
     let updated = {
@@ -934,6 +939,16 @@ pub fn training_example_save(
         &assistant_content,
         model_id.as_deref(),
     )
+}
+
+/// Returns and clears any `.gguf` file path passed via OS file association on app launch.
+#[tauri::command]
+pub fn system_take_pending_gguf(state: State<'_, AppState>) -> Result<Option<String>, AppError> {
+    let mut guard = state
+        .pending_gguf_open
+        .lock()
+        .map_err(|_| AppError::state_lock_failed())?;
+    Ok(guard.take().map(|p| p.to_string_lossy().to_string()))
 }
 
 #[cfg(test)]

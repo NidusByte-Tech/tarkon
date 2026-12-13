@@ -107,6 +107,92 @@ export function SettingsPage({
 
       <section className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6">
         <h2 className="font-display text-base font-semibold text-[var(--text-primary)]">
+          {t("pages.settings.systemTitle")}
+        </h2>
+
+        <div className="mt-5 divide-y divide-[var(--border-subtle)]">
+          <div className="flex flex-col justify-between gap-4 pb-5 sm:flex-row sm:items-center">
+            <div>
+              <p className="text-sm font-medium text-[var(--text-primary)]">
+                {t("pages.settings.minimizeToTrayLabel")}
+              </p>
+              <p className="text-xs text-[var(--text-muted)]">
+                {t("pages.settings.minimizeToTrayHint")}
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={Boolean(settings.minimizeToTray)}
+              onClick={() =>
+                void onUpdateSettings({
+                  minimizeToTray: !settings.minimizeToTray,
+                })
+              }
+              className={`inline-flex shrink-0 items-center gap-2 rounded-[var(--radius-sm)] border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                settings.minimizeToTray
+                  ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
+                  : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]"
+              }`}
+            >
+              <span>
+                {settings.minimizeToTray
+                  ? t("pages.settings.offlineEnabled")
+                  : t("pages.settings.offlineDisabled")}
+              </span>
+            </button>
+          </div>
+
+          <div className="flex flex-col justify-between gap-4 py-5 sm:flex-row sm:items-center">
+            <div>
+              <p className="text-sm font-medium text-[var(--text-primary)]">
+                {t("pages.settings.launchAtLoginLabel")}
+              </p>
+              <p className="text-xs text-[var(--text-muted)]">
+                {t("pages.settings.launchAtLoginHint")}
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={Boolean(settings.launchAtLogin)}
+              onClick={() =>
+                void onUpdateSettings({
+                  launchAtLogin: !settings.launchAtLogin,
+                })
+              }
+              className={`inline-flex shrink-0 items-center gap-2 rounded-[var(--radius-sm)] border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                settings.launchAtLogin
+                  ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
+                  : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]"
+              }`}
+            >
+              <span>
+                {settings.launchAtLogin
+                  ? t("pages.settings.offlineEnabled")
+                  : t("pages.settings.offlineDisabled")}
+              </span>
+            </button>
+          </div>
+
+          <div className="flex flex-col justify-between gap-4 pt-5 sm:flex-row sm:items-center">
+            <div>
+              <p className="text-sm font-medium text-[var(--text-primary)]">
+                {t("pages.settings.fileAssocLabel")}
+              </p>
+              <p className="text-xs text-[var(--text-muted)]">
+                {t("pages.settings.fileAssocHint")}
+              </p>
+            </div>
+            <span className="inline-flex shrink-0 items-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-0.5 font-mono text-[11px] text-[var(--text-muted)]">
+              .gguf • Ctrl+K
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <section className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6">
+        <h2 className="font-display text-base font-semibold text-[var(--text-primary)]">
           {t("pages.settings.privacyTitle")}
         </h2>
         <div className="mt-4 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
