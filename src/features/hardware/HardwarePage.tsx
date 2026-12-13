@@ -10,10 +10,16 @@ import { useTranslation } from "react-i18next";
 
 import { EmptyState } from "@/components/EmptyState";
 import { formatBytes } from "@/lib/format/bytes";
-import type { AppError, Confidence, HardwareSnapshot } from "@/lib/ipc/types";
+import type {
+  AppError,
+  Confidence,
+  HardwareSnapshot,
+  RuntimeBackendInfo,
+} from "@/lib/ipc/types";
 
 interface HardwarePageProps {
   snapshot: HardwareSnapshot | null;
+  backends?: RuntimeBackendInfo[];
   isScanning: boolean;
   error: AppError | null;
   onScan: (force: boolean) => Promise<void>;
@@ -32,6 +38,7 @@ function confidenceBadgeClass(confidence: Confidence): string {
 
 export function HardwarePage({
   snapshot,
+  backends = [],
   isScanning,
   error,
   onScan,
@@ -447,6 +454,57 @@ export function HardwarePage({
           </ul>
         </section>
       </div>
+
+      {backends.length > 0 ? (
+        <section className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+          <h2 className="font-display text-base font-semibold text-[var(--text-primary)]">
+            {t("pages.hardware.backendsSection")}
+          </h2>
+          <p className="mt-1 text-xs text-[var(--text-muted)]">
+            {t("pages.hardware.backendsHint")}
+          </p>
+          <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
+            {backends.map((backend) => (
+              <div
+                key={backend.id}
+                className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-display text-xs font-semibold text-[var(--text-primary)]">
+                    {backend.name}
+                  </p>
+                  <span
+                    className={`rounded-full border px-2 py-0.5 font-mono text-[10px] ${
+                      backend.available
+                        ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
+                        : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)]"
+                    }`}
+                  >
+                    {backend.available
+                      ? t("pages.hardware.backendReady")
+                      : backend.platformSupported
+                        ? t("pages.hardware.backendMissing")
+                        : t("pages.hardware.backendUnsupported")}
+                  </span>
+                </div>
+                <div className="mt-2 flex flex-wrap gap-1">
+                  {backend.supportedFormats.map((fmt) => (
+                    <span
+                      key={fmt}
+                      className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-[10px] uppercase text-[var(--text-secondary)]"
+                    >
+                      {fmt}
+                    </span>
+                  ))}
+                </div>
+                <p className="mt-2 font-mono text-[10px] text-[var(--text-muted)]">
+                  {backend.binaryPath ?? backend.installHint}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }

@@ -152,6 +152,7 @@ pub fn run() {
             commands::offline_export,
             commands::offline_import,
             commands::runtime_status,
+            commands::runtime_backends,
             commands::runtime_rescan,
             commands::runtime_install_llama_cpp,
             commands::runtime_start,

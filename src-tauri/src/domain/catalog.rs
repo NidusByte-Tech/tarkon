@@ -13,6 +13,8 @@ pub enum CatalogSort {
 pub enum ArtifactFormat {
     Gguf,
     Safetensors,
+    Onnx,
+    Mlx,
     Other,
 }
 
@@ -20,6 +22,7 @@ pub enum ArtifactFormat {
 #[serde(rename_all = "camelCase")]
 pub struct CatalogSearchFilters {
     pub gguf_only: Option<bool>,
+    pub format: Option<ArtifactFormat>,
     pub task: Option<String>,
     pub sort: Option<CatalogSort>,
     pub limit: Option<u32>,
@@ -127,15 +130,19 @@ pub fn classify_artifact_format(path: &str) -> ArtifactFormat {
         ArtifactFormat::Gguf
     } else if lower.ends_with(".safetensors") {
         ArtifactFormat::Safetensors
+    } else if lower.ends_with(".onnx") || lower.ends_with(".onnx_data") {
+        ArtifactFormat::Onnx
     } else {
         ArtifactFormat::Other
     }
 }
 
-/// Detects split GGUF shard info like `model-Q4_K_M-00001-of-00003.gguf`.
-pub fn parse_gguf_shard_info(path: &str) -> Option<(u32, u32)> {
+/// Detects split shard info like `model-Q4_K_M-00001-of-00003.gguf` or `model-00001-of-00004.safetensors`.
+pub fn parse_shard_info(path: &str) -> Option<(u32, u32)> {
     let lower = path.to_ascii_lowercase();
-    let stem = lower.strip_suffix(".gguf")?;
+    let stem = lower
+        .strip_suffix(".gguf")
+        .or_else(|| lower.strip_suffix(".safetensors"))?;
     let of_pos = stem.rfind("-of-")?;
     let total_str = &stem[of_pos + 4..];
     let prefix = &stem[..of_pos];
@@ -152,6 +159,14 @@ pub fn parse_gguf_shard_info(path: &str) -> Option<(u32, u32)> {
     } else {
         None
     }
+}
+
+/// Detects split GGUF shard info like `model-Q4_K_M-00001-of-00003.gguf`.
+pub fn parse_gguf_shard_info(path: &str) -> Option<(u32, u32)> {
+    if !path.to_ascii_lowercase().ends_with(".gguf") {
+        return None;
+    }
+    parse_shard_info(path)
 }
 
 /// Extracts common GGUF quantization tokens (e.g. `Q4_K_M`, `Q8_0`, `IQ4_XS`, `F16`, `BF16`) from a filename.

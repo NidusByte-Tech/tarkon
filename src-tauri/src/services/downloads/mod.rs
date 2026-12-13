@@ -19,11 +19,11 @@ use crate::adapters::platform::utc_now_iso8601;
 use crate::domain::catalog::{parse_gguf_quantization, validate_repo_id};
 use crate::domain::downloads::MANIFEST_SCHEMA_VERSION;
 use crate::domain::{
-    AppError, CatalogArtifactFile, DownloadJob, DownloadState, ErrorCode, InstalledFileRecord,
-    InstalledModelManifest, ModelProvenance,
+    AppError, ArtifactFormat, CatalogArtifactFile, DownloadJob, DownloadState, ErrorCode,
+    InstalledFileRecord, InstalledModelManifest, ModelProvenance,
 };
 use crate::security::safe_join;
-use crate::services::models::{compute_file_sha256_and_check_gguf, write_manifest_atomic};
+use crate::services::models::{compute_file_sha256_and_validate_format, write_manifest_atomic};
 use crate::storage::AppStoragePaths;
 
 const MAX_REDIRECTS: usize = 5;
@@ -399,17 +399,22 @@ impl DownloadManager {
             downloaded_parts.push((file.clone(), part_path));
         }
 
-        // Verification stage: GGUF magic header + expected size + SHA-256
+        // Verification stage: format header + expected size + SHA-256
         self.transition(job_id, DownloadState::Verifying, None, &on_event);
         let mut verified_files: Vec<(CatalogArtifactFile, PathBuf, String, u64, bool)> = Vec::new();
+        let primary_format = downloaded_parts
+            .first()
+            .map(|(f, _)| f.format)
+            .unwrap_or(ArtifactFormat::Gguf);
 
         for (file, part_path) in downloaded_parts {
-            let (sha256, actual_size, valid_gguf) = compute_file_sha256_and_check_gguf(&part_path)?;
-            if !valid_gguf {
+            let (sha256, actual_size, valid_header) =
+                compute_file_sha256_and_validate_format(&part_path, file.format)?;
+            if !valid_header {
                 let _ = std::fs::remove_file(&part_path);
                 let err = AppError::invalid_input(format!(
-                    "Downloaded file '{}' failed GGUF header verification.",
-                    file.path
+                    "Downloaded file '{}' failed {:?} header verification.",
+                    file.path, file.format
                 ));
                 self.transition(job_id, DownloadState::Failed, Some(&err), &on_event);
                 return Err(err);
@@ -508,6 +513,7 @@ impl DownloadManager {
             repo_id: params.repo_id,
             commit_sha: params.commit_sha,
             group_id: params.group_id,
+            format: primary_format,
             quantization,
             provenance: ModelProvenance::Huggingface,
             install_dir: install_dir.to_string_lossy().to_string(),

@@ -2,7 +2,7 @@
   "brand": {
     "name": "NidusByte",
     "motto": "Native by Nature. Intelligent by Design.",
-    "stageBadge": "v0.4.0 — Sistem Entegrasyonu"
+    "stageBadge": "v0.5.0 — Çoklu Format & Motor"
   },
   "common": {
     "unknown": "Bilinmiyor"
@@ -113,6 +113,7 @@
       "quickTopics": "Hızlı Aramalar",
       "loadPopular": "Popüler GGUF Modellerini Getir",
       "ggufOnly": "Yalnızca GGUF",
+      "formatFilterLabel": "Model formatı filtresi",
       "sortLabel": "Sıralama",
       "sort": {
         "downloads": "İndirme",
@@ -187,8 +188,8 @@
       "emptyTitle": "Henüz Kurulu Model Yok",
       "emptyBody": "Keşfet ekranından bir GGUF modeli indirin veya yukarıdaki alandan yerel bir .gguf dosyasını içe aktarın.",
       "stageTag": "Aşama 4 — Model Deposu",
-      "importTitle": "Yerel GGUF Dosyası İçe Aktar (Çevrimdışı Çalışır)",
-      "importHint": "Bilgisayarınızda zaten bulunan bir .gguf dosyasının tam yolunu girin. Harici dosya kopyalanmaz ve silinmez.",
+      "importTitle": "Yerel Model Dosyası İçe Aktar (Çevrimdışı Çalışır)",
+      "importHint": "Bilgisayarınızda bulunan .gguf, .safetensors veya .onnx dosyasının tam yolunu girin. Harici dosya kopyalanmaz ve silinmez.",
       "importPlaceholder": "Örn. C:\\Models\\qwen2.5-7b-q4_k_m.gguf",
       "importAction": "İçe Aktar",
       "importing": "Doğrulanıyor...",
@@ -362,7 +363,12 @@
       "targetPath": "Hedef Dizin",
       "freeSpace": "Boş Alan",
       "totalSpace": "Toplam Kapasite",
-      "notesSection": "Yetenek ve Ölçüm Notları"
+      "notesSection": "Yetenek ve Ölçüm Notları",
+      "backendsSection": "Algılanan Çıkarım Motorları (Backends)",
+      "backendsHint": "Cihazınızda kurulu yerel çalışma motorları ve destekledikleri model formatları (gerçek tarama).",
+      "backendReady": "Hazır",
+      "backendMissing": "Kurulu Değil",
+      "backendUnsupported": "Platform Desteklemiyor"
     },
     "benchmark": {
       "title": "Performans Testi",

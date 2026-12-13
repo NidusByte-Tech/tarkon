@@ -207,6 +207,9 @@ export function MyModelsPage({
                           ? t("pages.models.provenanceLocal")
                           : t("pages.models.provenanceHf")}
                       </span>
+                      <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-0.5 font-mono text-[10px] uppercase text-[var(--text-primary)]">
+                        {model.format ?? "gguf"}
+                      </span>
                       {model.quantization ? (
                         <span className="rounded-full border border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] px-2 py-0.5 font-mono text-[10px] text-[var(--accent-primary)]">
                           {model.quantization}

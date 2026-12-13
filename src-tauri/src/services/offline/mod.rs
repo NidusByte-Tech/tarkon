@@ -348,6 +348,11 @@ pub fn import_offline_bundle(
         });
     }
 
+    let inferred_format = installed_files
+        .first()
+        .map(|f| crate::domain::catalog::classify_artifact_format(&f.relative_path))
+        .unwrap_or(crate::domain::ArtifactFormat::Gguf);
+
     let manifest = InstalledModelManifest {
         schema_version: MANIFEST_SCHEMA_VERSION,
         id: format!(
@@ -358,6 +363,7 @@ pub fn import_offline_bundle(
         repo_id: bundle.repo_id,
         commit_sha: bundle.commit_sha,
         group_id: bundle.group_id,
+        format: inferred_format,
         quantization: bundle.quantization,
         provenance: ModelProvenance::Local,
         install_dir: install_dir.to_string_lossy().to_string(),

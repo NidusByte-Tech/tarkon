@@ -2,7 +2,7 @@
   "brand": {
     "name": "NidusByte",
     "motto": "Native by Nature. Intelligent by Design.",
-    "stageBadge": "v0.4.0 — System Integration"
+    "stageBadge": "v0.5.0 — Multi-Format Backends"
   },
   "common": {
     "unknown": "Unknown"
@@ -113,6 +113,7 @@
       "quickTopics": "Quick Queries",
       "loadPopular": "Load Popular GGUF Models",
       "ggufOnly": "GGUF Only",
+      "formatFilterLabel": "Model format filter",
       "sortLabel": "Sort",
       "sort": {
         "downloads": "Downloads",
@@ -187,8 +188,8 @@
       "emptyTitle": "No Models Installed Yet",
       "emptyBody": "Download a GGUF model from Discover or import an existing local .gguf file above.",
       "stageTag": "Stage 4 — Model Store",
-      "importTitle": "Import Local GGUF File (Works Offline)",
-      "importHint": "Enter the full path to an existing .gguf file on your computer. The external file is never copied or deleted.",
+      "importTitle": "Import Local Model File (Works Offline)",
+      "importHint": "Enter the full path to an existing .gguf, .safetensors, or .onnx file on your computer. The external file is never copied or deleted.",
       "importPlaceholder": "e.g. C:\\Models\\qwen2.5-7b-q4_k_m.gguf",
       "importAction": "Import",
       "importing": "Verifying...",
@@ -362,7 +363,12 @@
       "targetPath": "Target Path",
       "freeSpace": "Free Space",
       "totalSpace": "Total Capacity",
-      "notesSection": "Capabilities & Probe Notes"
+      "notesSection": "Capabilities & Probe Notes",
+      "backendsSection": "Detected Inference Backends",
+      "backendsHint": "Local inference runtimes detected on this machine and their supported model formats.",
+      "backendReady": "Ready",
+      "backendMissing": "Not Installed",
+      "backendUnsupported": "Unsupported OS"
     },
     "benchmark": {
       "title": "Benchmark",

@@ -481,8 +481,9 @@ mod tests {
         assert_eq!(details.files[0].format, ArtifactFormat::Gguf);
         assert_eq!(details.files[0].quantization.as_deref(), Some("Q4_K_M"));
         assert!(details.files[0].installable_in_mvp);
-        assert!(!details.files[1].installable_in_mvp); // mmproj excluded in MVP
-        assert!(!details.files[2].installable_in_mvp); // safetensors not installable in MVP
+        assert!(!details.files[1].installable_in_mvp); // mmproj excluded standalone
+        assert_eq!(details.files[2].format, ArtifactFormat::Safetensors);
+        assert!(details.files[2].installable_in_mvp); // v0.5.0 multi-format support
 
         let excerpt = details.sanitized_card_excerpt.expect("excerpt");
         assert!(excerpt.contains("Safe text for users."));

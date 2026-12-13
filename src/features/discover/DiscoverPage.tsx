@@ -25,6 +25,7 @@ import { formatBytes } from "@/lib/format/bytes";
 import { ipcClient, normalizeIpcError } from "@/lib/ipc/client";
 import type {
   AppError,
+  ArtifactFormat,
   CatalogArtifactFile,
   CatalogModelDetails,
   CatalogModelSummary,
@@ -40,6 +41,15 @@ import type {
 
 type ModelCategory = "all" | "recommended" | "compatible" | "incompatible";
 type ClassifiedCategory = Exclude<ModelCategory, "all">;
+type FormatFilter = "gguf" | "safetensors" | "onnx" | "mlx" | "all";
+
+const FORMAT_FILTERS: readonly FormatFilter[] = [
+  "gguf",
+  "safetensors",
+  "onnx",
+  "mlx",
+  "all",
+];
 
 const CATEGORY_TABS: readonly ModelCategory[] = [
   "all",
@@ -60,7 +70,21 @@ function classifyModel(
   model: CatalogModelSummary,
   hardwareSnapshot?: HardwareSnapshot | null,
 ): ClassifiedCategory {
-  if (!model.hasGguf) {
+  const tagsLower = model.tags.map((t) => t.toLowerCase());
+  const isSupportedFormat =
+    model.hasGguf ||
+    tagsLower.includes("safetensors") ||
+    tagsLower.includes("onnx") ||
+    tagsLower.includes("mlx");
+  if (!isSupportedFormat) {
+    return "incompatible";
+  }
+  if (
+    tagsLower.includes("mlx") &&
+    !model.hasGguf &&
+    hardwareSnapshot &&
+    !hardwareSnapshot.memory.isUnifiedMemory
+  ) {
     return "incompatible";
   }
 
@@ -198,7 +222,7 @@ export function DiscoverPage({
   const unknown = t("common.unknown");
 
   const [query, setQuery] = useState(initialQuery);
-  const [ggufOnly, setGgufOnly] = useState(true);
+  const [formatFilter, setFormatFilter] = useState<FormatFilter>("gguf");
   const [sort, setSort] = useState<CatalogSort>("downloads");
   const [categoryFilter, setCategoryFilter] = useState<ModelCategory>("all");
   const [profile, setProfile] = useState<RuntimeProfile>("balanced");
@@ -222,7 +246,11 @@ export function DiscoverPage({
         const resp = await searchFn({
           query: query.trim() || undefined,
           filters: {
-            ggufOnly,
+            ggufOnly: formatFilter === "gguf",
+            format:
+              formatFilter === "all"
+                ? undefined
+                : (formatFilter as ArtifactFormat),
             sort,
             limit: 20,
           },
@@ -236,7 +264,7 @@ export function DiscoverPage({
         setIsLoading(false);
       }
     },
-    [ggufOnly, query, searchFn, sort],
+    [formatFilter, query, searchFn, sort],
   );
 
   const openDetails = useCallback(
@@ -450,15 +478,30 @@ export function DiscoverPage({
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-xs">
           <div className="flex flex-wrap items-center gap-3">
-            <label className="inline-flex cursor-pointer items-center gap-2 text-[var(--text-secondary)]">
-              <input
-                type="checkbox"
-                checked={ggufOnly}
-                onChange={(e) => setGgufOnly(e.target.checked)}
-                className="h-3.5 w-3.5 accent-[var(--accent-primary)]"
-              />
-              <span>{t("pages.discover.ggufOnly")}</span>
-            </label>
+            <div
+              className="flex flex-wrap items-center gap-1"
+              role="group"
+              aria-label={t("pages.discover.formatFilterLabel")}
+            >
+              {FORMAT_FILTERS.map((fmt) => {
+                const active = formatFilter === fmt;
+                return (
+                  <button
+                    key={fmt}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setFormatFilter(fmt)}
+                    className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] uppercase transition-colors ${
+                      active
+                        ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
+                        : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    {fmt === "all" ? t("pages.discover.categories.all") : fmt}
+                  </button>
+                );
+              })}
+            </div>
 
             <div className="flex items-center gap-1.5">
               <span className="text-[var(--text-muted)]">

@@ -24,6 +24,7 @@ import type {
   ModelPreferences,
   ModelUpdateCheckResult,
   OfflineExportResult,
+  RuntimeBackendInfo,
   RuntimeProfile,
   RuntimeStatusSnapshot,
   Settings,
@@ -387,6 +388,13 @@ export const ipcClient = {
       return this.runtimeStatus();
     }
     return invokeTyped<RuntimeStatusSnapshot>("runtime_rescan");
+  },
+
+  async runtimeBackends(): Promise<RuntimeBackendInfo[]> {
+    if (!isTauriRuntime()) {
+      return [];
+    }
+    return invokeTyped<RuntimeBackendInfo[]>("runtime_backends");
   },
 
   async runtimeInstallLlamaCpp(): Promise<RuntimeStatusSnapshot> {

@@ -139,12 +139,18 @@ pub struct InstallationPlan {
     pub blocking_reasons: Vec<String>,
 }
 
-/// Groups raw repository files into executable artifact groups (merging split GGUF shards).
+/// Groups raw repository files into executable artifact groups (merging split GGUF/Safetensors shards and ONNX data pairs).
 pub fn group_model_artifacts(files: &[CatalogArtifactFile]) -> Vec<ArtifactGroup> {
     let mut grouped: BTreeMap<String, Vec<CatalogArtifactFile>> = BTreeMap::new();
 
     for file in files {
-        if file.format != ArtifactFormat::Gguf && file.format != ArtifactFormat::Safetensors {
+        if !matches!(
+            file.format,
+            ArtifactFormat::Gguf
+                | ArtifactFormat::Safetensors
+                | ArtifactFormat::Onnx
+                | ArtifactFormat::Mlx
+        ) {
             continue;
         }
         let key = artifact_group_key(file);
@@ -183,8 +189,14 @@ pub fn group_model_artifacts(files: &[CatalogArtifactFile]) -> Vec<ArtifactGroup
             None
         };
 
-        let installable_in_mvp =
-            group_files.iter().all(|f| f.installable_in_mvp) && format == ArtifactFormat::Gguf;
+        let installable_in_mvp = group_files.iter().all(|f| f.installable_in_mvp)
+            && matches!(
+                format,
+                ArtifactFormat::Gguf
+                    | ArtifactFormat::Safetensors
+                    | ArtifactFormat::Onnx
+                    | ArtifactFormat::Mlx
+            );
 
         let display_name = if let Some(ref q) = quantization {
             if let Some(total) = expected_shards {
@@ -193,12 +205,17 @@ pub fn group_model_artifacts(files: &[CatalogArtifactFile]) -> Vec<ArtifactGroup
                 q.clone()
             }
         } else {
-            first
+            let base = first
                 .path
                 .rsplit('/')
                 .next()
                 .unwrap_or(&first.path)
-                .to_string()
+                .to_string();
+            if let Some(total) = expected_shards {
+                format!("{base} ({total} shards)")
+            } else {
+                base
+            }
         };
 
         result.push(ArtifactGroup {
@@ -218,13 +235,29 @@ pub fn group_model_artifacts(files: &[CatalogArtifactFile]) -> Vec<ArtifactGroup
 }
 
 fn artifact_group_key(file: &CatalogArtifactFile) -> String {
-    if file.format == ArtifactFormat::Gguf && file.shard_total.is_some() {
+    if matches!(
+        file.format,
+        ArtifactFormat::Gguf | ArtifactFormat::Safetensors | ArtifactFormat::Mlx
+    ) && file.shard_total.is_some()
+    {
         let lower = file.path.to_ascii_lowercase();
+        let ext = if lower.ends_with(".safetensors") {
+            "safetensors"
+        } else {
+            "gguf"
+        };
         if let Some(of_pos) = lower.rfind("-of-") {
             let prefix = &file.path[..of_pos];
             if let Some(idx_pos) = prefix.rfind('-') {
-                return format!("{}.gguf", &prefix[..idx_pos]);
+                return format!("{}.{ext}", &prefix[..idx_pos]);
             }
+        }
+    }
+    if file.format == ArtifactFormat::Onnx {
+        let lower = file.path.to_ascii_lowercase();
+        if lower.ends_with(".onnx_data") {
+            let stem_len = file.path.len().saturating_sub(".onnx_data".len());
+            return format!("{}.onnx", &file.path[..stem_len]);
         }
     }
     file.path.clone()
@@ -393,10 +426,33 @@ fn evaluate_single_group(
         context_tokens,
     };
 
-    // Hard Gate 1: Format / MVP support
+    // Hard Gate 1: Format / role support
     if !group.installable_in_mvp {
         limitations.push(
-            "Artifact format or role (e.g. Safetensors or vision projector) is not supported for MVP text chat execution."
+            "Artifact role (e.g. auxiliary projector or unsupported file type) cannot be installed standalone."
+                .to_string(),
+        );
+        return ArtifactCompatibility {
+            group,
+            status: CompatibilityStatus::Incompatible,
+            execution_mode: ExecutionMode::Insufficient,
+            recommended_backend: AccelerationBackend::Cpu,
+            recommended_profile: profile,
+            recommended_context: context_tokens,
+            score: None,
+            memory_estimate,
+            required_disk_bytes,
+            disk_sufficient,
+            reasons,
+            limitations,
+            confidence: Confidence::High,
+        };
+    }
+
+    // Hard Gate 1b: Apple Silicon requirement for MLX format
+    if group.format == ArtifactFormat::Mlx && !snapshot.memory.is_unified_memory {
+        limitations.push(
+            "MLX models require Apple Silicon unified memory (macOS) and cannot run on this hardware."
                 .to_string(),
         );
         return ArtifactCompatibility {
@@ -661,10 +717,33 @@ fn evaluate_single_group(
         };
     }
 
-    if let Some(ref q) = group.quantization {
-        reasons.push(format!(
-            "GGUF quantization {q} selected for local llama.cpp execution."
-        ));
+    match group.format {
+        ArtifactFormat::Gguf => {
+            if let Some(ref q) = group.quantization {
+                reasons.push(format!(
+                    "GGUF quantization {q} selected for local llama.cpp execution."
+                ));
+            }
+        }
+        ArtifactFormat::Mlx => {
+            reasons.push(
+                "MLX format matched to Apple Silicon unified memory (requires mlx-lm backend)."
+                    .to_string(),
+            );
+        }
+        ArtifactFormat::Onnx => {
+            reasons.push(
+                "ONNX GenAI format ready for download (requires ONNX Runtime GenAI backend to execute)."
+                    .to_string(),
+            );
+        }
+        ArtifactFormat::Safetensors => {
+            reasons.push(
+                "Safetensors weights ready for download (run via mlx-lm on macOS or convert to GGUF for llama.cpp)."
+                    .to_string(),
+            );
+        }
+        ArtifactFormat::Other => {}
     }
     if disk_sufficient == Some(true) {
         reasons.push("Sufficient free disk space verified for download and staging.".to_string());
@@ -736,6 +815,14 @@ pub fn build_installation_plan(
 
     let can_proceed = blocking_reasons.is_empty();
 
+    let runtime_name = match artifact.group.format {
+        ArtifactFormat::Gguf => "llama.cpp (llama-server)",
+        ArtifactFormat::Mlx => "mlx-lm (Apple Silicon)",
+        ArtifactFormat::Onnx => "ONNX Runtime GenAI",
+        ArtifactFormat::Safetensors => "Safetensors (mlx-lm / GGUF convert)",
+        ArtifactFormat::Other => "Unsupported",
+    };
+
     InstallationPlan {
         plan_id: format!(
             "plan-{}-{}",
@@ -750,7 +837,7 @@ pub fn build_installation_plan(
         required_disk_bytes: artifact.required_disk_bytes,
         available_disk_bytes: snapshot.target_disk.available_bytes,
         target_path: snapshot.target_disk.target_path.clone(),
-        runtime_name: "llama.cpp (llama-server)".to_string(),
+        runtime_name: runtime_name.to_string(),
         recommended_backend: artifact.recommended_backend,
         recommended_profile: artifact.recommended_profile,
         recommended_context: artifact.recommended_context,

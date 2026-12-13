@@ -12,7 +12,7 @@ use url::Url;
 
 use crate::adapters::platform::utc_now_iso8601;
 use crate::domain::catalog::{
-    classify_artifact_format, parse_gguf_quantization, parse_gguf_shard_info, sanitize_model_card,
+    classify_artifact_format, parse_gguf_quantization, parse_shard_info, sanitize_model_card,
     validate_repo_id,
 };
 use crate::domain::{
@@ -230,7 +230,23 @@ impl HuggingFaceClient {
                 {
                     pairs.append_pair("search", q);
                 }
-                if gguf_only {
+                if let Some(fmt) = filters.format {
+                    match fmt {
+                        ArtifactFormat::Gguf => {
+                            pairs.append_pair("filter", "gguf");
+                        }
+                        ArtifactFormat::Safetensors => {
+                            pairs.append_pair("filter", "safetensors");
+                        }
+                        ArtifactFormat::Onnx => {
+                            pairs.append_pair("filter", "onnx");
+                        }
+                        ArtifactFormat::Mlx => {
+                            pairs.append_pair("filter", "mlx");
+                        }
+                        ArtifactFormat::Other => {}
+                    }
+                } else if gguf_only {
                     pairs.append_pair("filter", "gguf");
                 }
                 if let Some(task) = filters
@@ -303,6 +319,12 @@ impl HuggingFaceClient {
             details: None,
         })?;
 
+        let is_mlx_repo = summary.tags.iter().any(|t| t.eq_ignore_ascii_case("mlx"))
+            || summary
+                .repo_id
+                .to_ascii_lowercase()
+                .starts_with("mlx-community/");
+
         // Fetch file tree with sizes/LFS info (best-effort; falls back to siblings if tree fails).
         let tree_rev = commit_sha.as_deref().unwrap_or(rev);
         let mut files = Vec::new();
@@ -320,6 +342,7 @@ impl HuggingFaceClient {
                             item.path,
                             item.lfs.as_ref().and_then(|l| l.size).or(item.size),
                             item.lfs.and_then(|l| l.oid),
+                            is_mlx_repo,
                         ));
                     }
                 }
@@ -332,6 +355,7 @@ impl HuggingFaceClient {
                     sibling.rfilename,
                     sibling.lfs.as_ref().and_then(|l| l.size).or(sibling.size),
                     sibling.lfs.and_then(|l| l.oid),
+                    is_mlx_repo,
                 ));
             }
         }
@@ -370,15 +394,22 @@ fn build_artifact_file(
     path: String,
     size_bytes: Option<u64>,
     sha256: Option<String>,
+    is_mlx_repo: bool,
 ) -> CatalogArtifactFile {
-    let format = classify_artifact_format(&path);
+    let mut format = classify_artifact_format(&path);
+    if is_mlx_repo && format == ArtifactFormat::Safetensors {
+        format = ArtifactFormat::Mlx;
+    }
     let quantization = if format == ArtifactFormat::Gguf {
         parse_gguf_quantization(&path)
     } else {
         None
     };
-    let (shard_index, shard_total) = if format == ArtifactFormat::Gguf {
-        parse_gguf_shard_info(&path)
+    let (shard_index, shard_total) = if matches!(
+        format,
+        ArtifactFormat::Gguf | ArtifactFormat::Safetensors | ArtifactFormat::Mlx
+    ) {
+        parse_shard_info(&path)
             .map(|(i, t)| (Some(i), Some(t)))
             .unwrap_or((None, None))
     } else {
@@ -387,7 +418,13 @@ fn build_artifact_file(
 
     let lower = path.to_ascii_lowercase();
     let is_mmproj = lower.contains("mmproj") || lower.contains("projector");
-    let installable_in_mvp = format == ArtifactFormat::Gguf && !is_mmproj;
+    let installable_in_mvp = matches!(
+        format,
+        ArtifactFormat::Gguf
+            | ArtifactFormat::Safetensors
+            | ArtifactFormat::Onnx
+            | ArtifactFormat::Mlx
+    ) && !is_mmproj;
 
     CatalogArtifactFile {
         path,

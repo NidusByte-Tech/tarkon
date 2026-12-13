@@ -951,6 +951,14 @@ pub fn system_take_pending_gguf(state: State<'_, AppState>) -> Result<Option<Str
     Ok(guard.take().map(|p| p.to_string_lossy().to_string()))
 }
 
+/// Returns real detection status for all supported local inference backends (llama.cpp, MLX, ONNX).
+#[tauri::command]
+pub fn runtime_backends(
+    state: State<'_, AppState>,
+) -> Result<Vec<crate::adapters::backends::RuntimeBackendInfo>, AppError> {
+    Ok(state.runtime.available_backends())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

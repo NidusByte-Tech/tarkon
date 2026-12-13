@@ -1,7 +1,13 @@
 use serde::{Deserialize, Serialize};
 
+use crate::domain::ArtifactFormat;
+
 pub const MANIFEST_SCHEMA_VERSION: u32 = 1;
 pub const GGUF_MAGIC_BYTES: [u8; 4] = *b"GGUF";
+
+fn default_gguf_format() -> ArtifactFormat {
+    ArtifactFormat::Gguf
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -99,6 +105,8 @@ pub struct InstalledModelManifest {
     pub repo_id: String,
     pub commit_sha: String,
     pub group_id: String,
+    #[serde(default = "default_gguf_format")]
+    pub format: ArtifactFormat,
     pub quantization: Option<String>,
     pub provenance: ModelProvenance,
     pub install_dir: String,
@@ -111,6 +119,17 @@ pub struct InstalledModelManifest {
 /// Validates GGUF magic header (`GGUF`).
 pub fn has_valid_gguf_magic(header: &[u8]) -> bool {
     header.len() >= 4 && header[..4] == GGUF_MAGIC_BYTES
+}
+
+/// Validates Safetensors header (8-byte LE header length between 2 and 100 MiB, followed by JSON `{`).
+pub fn has_valid_safetensors_header(header: &[u8]) -> bool {
+    if header.len() < 9 {
+        return false;
+    }
+    let len = u64::from_le_bytes([
+        header[0], header[1], header[2], header[3], header[4], header[5], header[6], header[7],
+    ]);
+    (2..=100 * 1024 * 1024).contains(&len) && header[8] == b'{'
 }
 
 #[cfg(test)]
@@ -134,5 +153,17 @@ mod tests {
         assert!(has_valid_gguf_magic(b"GGUF\x03\x00\x00\x00"));
         assert!(!has_valid_gguf_magic(b"PK\x03\x04"));
         assert!(!has_valid_gguf_magic(b"GGU"));
+    }
+
+    #[test]
+    fn checks_safetensors_header() {
+        let mut valid = 16u64.to_le_bytes().to_vec();
+        valid.extend_from_slice(b"{\"__metadata__\"}");
+        assert!(has_valid_safetensors_header(&valid));
+
+        let mut invalid_json = 16u64.to_le_bytes().to_vec();
+        invalid_json.extend_from_slice(b"not-json-header!");
+        assert!(!has_valid_safetensors_header(&invalid_json));
+        assert!(!has_valid_safetensors_header(b"short"));
     }
 }

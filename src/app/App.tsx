@@ -45,6 +45,7 @@ import type {
   ModelPreferences,
   ModelUpdateCheckResult,
   OfflineExportResult,
+  RuntimeBackendInfo,
   RuntimeProfile,
   RuntimeStatusSnapshot,
   Settings,
@@ -137,6 +138,9 @@ export function App() {
   });
   const [hardwareSnapshot, setHardwareSnapshot] =
     useState<HardwareSnapshot | null>(null);
+  const [runtimeBackends, setRuntimeBackends] = useState<RuntimeBackendInfo[]>(
+    [],
+  );
   const [isScanningHardware, setIsScanningHardware] = useState<boolean>(false);
   const [hardwareError, setHardwareError] = useState<AppError | null>(null);
   const [hfTokenConfigured, setHfTokenConfigured] = useState<boolean>(false);
@@ -169,6 +173,7 @@ export function App() {
           sessions,
           loadedPrefs,
           datasetStatus,
+          detectedBackends,
         ] = await Promise.all([
           ipcClient.appInfo(),
           ipcClient.settingsGet(),
@@ -181,6 +186,7 @@ export function App() {
           ipcClient.chatSessionsList(),
           ipcClient.modelPrefsGetAll(),
           ipcClient.trainingDatasetStatus(),
+          ipcClient.runtimeBackends(),
         ]);
 
         if (!active) return;
@@ -195,6 +201,7 @@ export function App() {
         setChatSessions(sessions);
         setModelPrefs(loadedPrefs);
         setTrainingDataset(datasetStatus);
+        setRuntimeBackends(detectedBackends);
 
         if (!userModifiedSettingsRef.current) {
           const initialLanguage = isTauriRuntime()
@@ -952,6 +959,7 @@ export function App() {
         return (
           <HardwarePage
             snapshot={hardwareSnapshot}
+            backends={runtimeBackends}
             isScanning={isScanningHardware}
             error={hardwareError}
             onScan={handleHardwareScan}

@@ -11,13 +11,16 @@ use std::time::{Duration, Instant};
 
 use reqwest::Client;
 
+use crate::adapters::backends::{
+    detect_available_backends, locate_mlx_server_binary, RuntimeBackendInfo,
+};
 use crate::adapters::llama_cpp::{
     build_llama_server_args, check_health, detect_llama_server_version, find_mmproj_for_model,
     locate_llama_server_binary, pick_loopback_port, stream_chat_completion, HealthStatus,
 };
 use crate::domain::runtime::classify_runtime_error;
 use crate::domain::{
-    AccelerationBackend, AppError, ChatMessage, ErrorCode, InferenceOptions,
+    AccelerationBackend, AppError, ArtifactFormat, ChatMessage, ErrorCode, InferenceOptions,
     InstalledModelManifest, RuntimeConfig, RuntimeState, RuntimeStatusSnapshot,
 };
 
@@ -70,6 +73,11 @@ impl RuntimeSupervisor {
 
     pub fn runtimes_dir(&self) -> &Path {
         &self.runtimes_dir
+    }
+
+    /// Returns real detection status for all supported local inference backends.
+    pub fn available_backends(&self) -> Vec<RuntimeBackendInfo> {
+        detect_available_backends(&self.runtimes_dir)
     }
 
     pub fn rescan(&self) -> RuntimeStatusSnapshot {
@@ -161,37 +169,88 @@ impl RuntimeSupervisor {
         let _ = self.stop_model();
         self.clear_errors();
 
-        let Some(binary) = locate_llama_server_binary(&self.runtimes_dir) else {
-            self.set_state(RuntimeState::NotInstalled);
-            let msg = "llama-server binary was not found in app-data/runtimes/llama_cpp or PATH. Install a verified llama.cpp release binary first."
-                .to_string();
-            self.set_error(&msg);
-            return Err(AppError {
-                code: ErrorCode::NotFound,
-                message: msg,
-                retryable: false,
-                details: None,
-            });
-        };
-
         let primary_file = manifest.files.first().ok_or_else(|| {
-            AppError::invalid_input("Installed model manifest has no GGUF files.")
+            AppError::invalid_input("Installed model manifest has no model files.")
         })?;
         let model_path = Path::new(&primary_file.local_path);
         if !model_path.is_file() {
-            let msg = "Model GGUF file no longer exists on disk.".to_string();
+            let msg = "Model file no longer exists on disk.".to_string();
             self.set_state(RuntimeState::Error);
             self.set_error(&msg);
             return Err(AppError::invalid_input(msg));
         }
 
         let port = pick_loopback_port()?;
-        if config.mmproj_path.is_none() {
-            if let Some(mmproj) = find_mmproj_for_model(model_path) {
-                config.mmproj_path = Some(mmproj.to_string_lossy().to_string());
+        let (binary, args): (PathBuf, Vec<String>) = match manifest.format {
+            ArtifactFormat::Gguf => {
+                let Some(bin) = locate_llama_server_binary(&self.runtimes_dir) else {
+                    self.set_state(RuntimeState::NotInstalled);
+                    let msg = "llama-server binary was not found in app-data/runtimes/llama_cpp or PATH. Install a verified llama.cpp release binary first."
+                        .to_string();
+                    self.set_error(&msg);
+                    return Err(AppError {
+                        code: ErrorCode::NotFound,
+                        message: msg,
+                        retryable: false,
+                        details: None,
+                    });
+                };
+                if config.mmproj_path.is_none() {
+                    if let Some(mmproj) = find_mmproj_for_model(model_path) {
+                        config.mmproj_path = Some(mmproj.to_string_lossy().to_string());
+                    }
+                }
+                let llama_args = build_llama_server_args(model_path, port, &config);
+                (bin, llama_args)
             }
-        }
-        let args = build_llama_server_args(model_path, port, &config);
+            ArtifactFormat::Mlx | ArtifactFormat::Safetensors => {
+                if let Some(mlx_bin) = locate_mlx_server_binary(&self.runtimes_dir) {
+                    let model_dir = model_path
+                        .parent()
+                        .unwrap_or_else(|| Path::new(&manifest.install_dir));
+                    let mlx_args = vec![
+                        "--model".to_string(),
+                        model_dir.to_string_lossy().to_string(),
+                        "--host".to_string(),
+                        "127.0.0.1".to_string(),
+                        "--port".to_string(),
+                        port.to_string(),
+                    ];
+                    (mlx_bin, mlx_args)
+                } else {
+                    let msg = format!(
+                        "Model format {:?} requires `mlx_lm.server` (Apple Silicon macOS: `pip install mlx-lm`) or local conversion to GGUF for llama.cpp.",
+                        manifest.format
+                    );
+                    self.set_state(RuntimeState::Error);
+                    self.set_error(&msg);
+                    return Err(AppError {
+                        code: ErrorCode::NotFound,
+                        message: msg,
+                        retryable: false,
+                        details: None,
+                    });
+                }
+            }
+            ArtifactFormat::Onnx => {
+                let msg = "ONNX models require an ONNX Runtime GenAI OpenAI-compatible server (`pip install onnxruntime-genai`) to execute locally."
+                    .to_string();
+                self.set_state(RuntimeState::Error);
+                self.set_error(&msg);
+                return Err(AppError {
+                    code: ErrorCode::NotFound,
+                    message: msg,
+                    retryable: false,
+                    details: None,
+                });
+            }
+            ArtifactFormat::Other => {
+                let msg = "Unsupported model artifact format for local execution.".to_string();
+                self.set_state(RuntimeState::Error);
+                self.set_error(&msg);
+                return Err(AppError::invalid_input(msg));
+            }
+        };
 
         self.set_state(RuntimeState::Starting);
         let mut cmd = Command::new(&binary);

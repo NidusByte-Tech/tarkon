@@ -120,10 +120,11 @@ export interface HardwareSnapshot {
 }
 
 export type CatalogSort = "downloads" | "likes" | "lastmodified";
-export type ArtifactFormat = "gguf" | "safetensors" | "other";
+export type ArtifactFormat = "gguf" | "safetensors" | "onnx" | "mlx" | "other";
 
 export interface CatalogSearchFilters {
   ggufOnly?: boolean;
+  format?: ArtifactFormat | null;
   task?: string | null;
   sort?: CatalogSort;
   limit?: number;
@@ -319,6 +320,7 @@ export interface InstalledModelManifest {
   repoId: string;
   commitSha: string;
   groupId: string;
+  format?: ArtifactFormat;
   quantization: string | null;
   provenance: ModelProvenance;
   installDir: string;
@@ -477,6 +479,16 @@ export interface ModelPreferences {
   maxTokens: number;
   systemPrompt: string;
   enableThinking: boolean;
+}
+
+export interface RuntimeBackendInfo {
+  id: string;
+  name: string;
+  supportedFormats: ArtifactFormat[];
+  available: boolean;
+  platformSupported: boolean;
+  binaryPath: string | null;
+  installHint: string;
 }
 
 export interface TrainingDatasetStatus {

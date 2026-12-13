@@ -7,17 +7,23 @@ use std::path::{Path, PathBuf};
 use sha2::{Digest, Sha256};
 
 use crate::adapters::platform::utc_now_iso8601;
-use crate::domain::catalog::parse_gguf_quantization;
-use crate::domain::downloads::{has_valid_gguf_magic, MANIFEST_SCHEMA_VERSION};
+use crate::domain::catalog::{classify_artifact_format, parse_gguf_quantization};
+use crate::domain::downloads::{
+    has_valid_gguf_magic, has_valid_safetensors_header, MANIFEST_SCHEMA_VERSION,
+};
 use crate::domain::{
-    AppError, ErrorCode, InstalledFileRecord, InstalledModelManifest, ModelProvenance,
+    AppError, ArtifactFormat, ErrorCode, InstalledFileRecord, InstalledModelManifest,
+    ModelProvenance,
 };
 use crate::security::safe_join;
 
 const HASH_BUFFER_SIZE: usize = 64 * 1024;
 
-/// Computes SHA-256 of a file using streaming 64 KiB reads (never loads full model into RAM).
-pub fn compute_file_sha256_and_check_gguf(path: &Path) -> Result<(String, u64, bool), AppError> {
+/// Computes SHA-256 of a file using streaming 64 KiB reads and validates format-specific header.
+pub fn compute_file_sha256_and_validate_format(
+    path: &Path,
+    format: ArtifactFormat,
+) -> Result<(String, u64, bool), AppError> {
     let file = File::open(path).map_err(|e| AppError {
         code: ErrorCode::InvalidInput,
         message: format!("Unable to open model file: {e}"),
@@ -28,7 +34,7 @@ pub fn compute_file_sha256_and_check_gguf(path: &Path) -> Result<(String, u64, b
     let mut hasher = Sha256::new();
     let mut buf = [0u8; HASH_BUFFER_SIZE];
     let mut total_bytes = 0u64;
-    let mut header = Vec::with_capacity(4);
+    let mut header = Vec::with_capacity(16);
 
     loop {
         let n = reader.read(&mut buf).map_err(|e| AppError {
@@ -40,8 +46,8 @@ pub fn compute_file_sha256_and_check_gguf(path: &Path) -> Result<(String, u64, b
         if n == 0 {
             break;
         }
-        if header.len() < 4 {
-            let need = (4 - header.len()).min(n);
+        if header.len() < 16 {
+            let need = (16 - header.len()).min(n);
             header.extend_from_slice(&buf[..need]);
         }
         hasher.update(&buf[..n]);
@@ -53,7 +59,18 @@ pub fn compute_file_sha256_and_check_gguf(path: &Path) -> Result<(String, u64, b
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect::<String>();
-    Ok((hex, total_bytes, has_valid_gguf_magic(&header)))
+    let valid_format = match format {
+        ArtifactFormat::Gguf => has_valid_gguf_magic(&header),
+        ArtifactFormat::Safetensors | ArtifactFormat::Mlx => has_valid_safetensors_header(&header),
+        ArtifactFormat::Onnx => total_bytes > 0,
+        ArtifactFormat::Other => total_bytes > 0,
+    };
+    Ok((hex, total_bytes, valid_format))
+}
+
+/// Computes SHA-256 of a file using streaming 64 KiB reads (never loads full model into RAM).
+pub fn compute_file_sha256_and_check_gguf(path: &Path) -> Result<(String, u64, bool), AppError> {
+    compute_file_sha256_and_validate_format(path, ArtifactFormat::Gguf)
 }
 
 /// Atomically writes a `manifest.json` inside `install_dir`.
@@ -142,26 +159,26 @@ pub fn import_local_gguf(
         ));
     }
 
-    let is_gguf_ext = path
-        .extension()
-        .and_then(|e| e.to_str())
-        .map(|e| e.eq_ignore_ascii_case("gguf"))
-        .unwrap_or(false);
-    if !is_gguf_ext {
+    let format = classify_artifact_format(trimmed);
+    if !matches!(
+        format,
+        ArtifactFormat::Gguf | ArtifactFormat::Safetensors | ArtifactFormat::Onnx
+    ) {
         return Err(AppError::invalid_input(
-            "Only .gguf files can be imported in MVP.",
+            "Only .gguf, .safetensors, and .onnx model files can be imported.",
         ));
     }
 
     let canonical = path
         .canonicalize()
-        .map_err(|_| AppError::invalid_input("Unable to canonicalize local GGUF path."))?;
+        .map_err(|_| AppError::invalid_input("Unable to canonicalize local model path."))?;
 
-    let (sha256, size_bytes, valid_magic) = compute_file_sha256_and_check_gguf(&canonical)?;
+    let (sha256, size_bytes, valid_magic) =
+        compute_file_sha256_and_validate_format(&canonical, format)?;
     if !valid_magic {
-        return Err(AppError::invalid_input(
-            "Selected file does not have a valid GGUF magic header.",
-        ));
+        return Err(AppError::invalid_input(format!(
+            "Selected file does not have a valid {format:?} header."
+        )));
     }
 
     let file_name = canonical
@@ -169,7 +186,11 @@ pub fn import_local_gguf(
         .and_then(|n| n.to_str())
         .unwrap_or("local-model.gguf")
         .to_string();
-    let quantization = parse_gguf_quantization(&file_name);
+    let quantization = if format == ArtifactFormat::Gguf {
+        parse_gguf_quantization(&file_name)
+    } else {
+        None
+    };
     let short_hash = &sha256[..12.min(sha256.len())];
     let id = format!("local-{short_hash}");
     let install_dir = safe_join(models_root, Path::new(&format!("local/{short_hash}")))?;
@@ -185,6 +206,7 @@ pub fn import_local_gguf(
         repo_id: format!("local/{file_name}"),
         commit_sha: "local".to_string(),
         group_id: file_name.clone(),
+        format,
         quantization,
         provenance: ModelProvenance::Local,
         install_dir: install_dir.to_string_lossy().to_string(),

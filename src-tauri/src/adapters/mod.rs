@@ -6,6 +6,7 @@
 //! - `credentials` (Stage 2: OS keychain / credential store)
 //! - `llama_cpp` (Stage 5: verified loopback `llama-server` adapter)
 
+pub mod backends;
 pub mod credentials;
 pub mod huggingface;
 pub mod llama_cpp;
