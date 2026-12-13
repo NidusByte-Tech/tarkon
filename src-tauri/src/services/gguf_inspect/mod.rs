@@ -32,6 +32,14 @@ pub struct GgufMetadataReport {
     pub context_length: Option<u64>,
     pub embedding_length: Option<u64>,
     pub block_count: Option<u64>,
+    #[serde(default)]
+    pub head_count: Option<u64>,
+    #[serde(default)]
+    pub head_count_kv: Option<u64>,
+    #[serde(default)]
+    pub key_length: Option<u64>,
+    #[serde(default)]
+    pub value_length: Option<u64>,
     pub quantization_version: Option<u64>,
     pub file_type: Option<u64>,
     pub chat_template_present: bool,
@@ -212,6 +220,10 @@ pub fn inspect_gguf_file(path: &Path) -> Result<GgufMetadataReport, AppError> {
     let mut context_length = None;
     let mut embedding_length = None;
     let mut block_count = None;
+    let mut head_count = None;
+    let mut head_count_kv = None;
+    let mut key_length = None;
+    let mut value_length = None;
     let mut quantization_version = None;
     let mut file_type = None;
     let mut chat_template_present = false;
@@ -239,6 +251,14 @@ pub fn inspect_gguf_file(path: &Path) -> Result<GgufMetadataReport, AppError> {
             embedding_length = num_val;
         } else if key.ends_with(".block_count") && block_count.is_none() {
             block_count = num_val;
+        } else if key.ends_with(".attention.head_count") && head_count.is_none() {
+            head_count = num_val;
+        } else if key.ends_with(".attention.head_count_kv") && head_count_kv.is_none() {
+            head_count_kv = num_val;
+        } else if key.ends_with(".attention.key_length") && key_length.is_none() {
+            key_length = num_val;
+        } else if key.ends_with(".attention.value_length") && value_length.is_none() {
+            value_length = num_val;
         }
 
         if entries.len() < MAX_DISPLAY_ENTRIES && !key.starts_with("tokenizer.ggml.tokens") {
@@ -260,6 +280,10 @@ pub fn inspect_gguf_file(path: &Path) -> Result<GgufMetadataReport, AppError> {
         context_length,
         embedding_length,
         block_count,
+        head_count,
+        head_count_kv,
+        key_length,
+        value_length,
         quantization_version,
         file_type,
         chat_template_present,

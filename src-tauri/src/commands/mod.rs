@@ -259,6 +259,71 @@ pub fn compatibility_evaluate(
     ))
 }
 
+/// Returns a structured Hardware Intelligence summary derived from the real OS hardware scan.
+#[tauri::command]
+pub fn hardware_intelligence(
+    state: State<'_, AppState>,
+) -> Result<crate::domain::compatibility::HardwareIntelligenceSummary, AppError> {
+    let snapshot = get_or_scan_hardware(&state)?;
+    Ok(crate::domain::compatibility::summarize_hardware_intelligence(&snapshot))
+}
+
+/// Inspects an installed GGUF model's real header dimensions to compute exact KV-cache memory,
+/// recommended `--n-gpu-layers`, multi-GPU tensor split status, and max safe context window.
+#[tauri::command]
+pub fn compatibility_inspect_installed(
+    state: State<'_, AppState>,
+    model_id: String,
+    context_tokens: Option<u32>,
+    kv_cache_q8: Option<bool>,
+) -> Result<crate::domain::compatibility::InstalledModelHardwarePlan, AppError> {
+    let snapshot = get_or_scan_hardware(&state)?;
+    let models_dir = {
+        let settings = state
+            .settings
+            .lock()
+            .map_err(|_| AppError::state_lock_failed())?;
+        state
+            .storage
+            .models_dir_or_override(settings.models_dir.as_deref())
+    };
+    let manifests = list_installed_models(&models_dir)?;
+    let model = manifests
+        .into_iter()
+        .find(|m| m.id == model_id)
+        .ok_or_else(|| AppError {
+            code: ErrorCode::NotFound,
+            message: "Selected model was not found in local library.".to_string(),
+            retryable: false,
+            details: None,
+        })?;
+    let primary_file = model
+        .files
+        .first()
+        .ok_or_else(|| AppError::invalid_input("Selected model has no installed files."))?;
+    let report = crate::services::gguf_inspect::inspect_gguf_file(std::path::Path::new(
+        &primary_file.local_path,
+    ))?;
+    let dims = crate::domain::compatibility::GgufArchitectureDims {
+        block_count: report.block_count.unwrap_or(32),
+        head_count: report.head_count,
+        head_count_kv: report.head_count_kv,
+        key_length: report.key_length,
+        value_length: report.value_length,
+        embedding_length: report.embedding_length,
+        native_context_length: report.context_length,
+    };
+    Ok(crate::domain::compatibility::evaluate_installed_gguf_plan(
+        &model.id,
+        model.total_size_bytes,
+        model.quantization.as_deref(),
+        &dims,
+        &snapshot,
+        context_tokens.unwrap_or(4096),
+        kv_cache_q8.unwrap_or(false),
+    ))
+}
+
 /// Generates a transparent installation plan (files, disk budget, backend, context) for an artifact group.
 #[tauri::command]
 pub fn installation_plan(

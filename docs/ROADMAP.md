@@ -1,4 +1,4 @@
-# NidusByte Release Roadmap (`v0.1.0` → `v1.0.0`)
+# NidusByte Release Roadmap (`v0.1.0` → `v2.0.0`)
 
 > **Motto:** *Native by Nature. Intelligent by Design.*  
 > **Primary Specification:** [`docs/PROJECT_SPEC.md`](PROJECT_SPEC.md)  
@@ -94,11 +94,11 @@
 
 | Target Version | Planned Focus |
 |---|---|
-| **`v1.0.x`** | Bug fixes, licensing & distribution compliance (`v1.0.1`), CSPRNG & runtime security hardening, checksum verification, and OS code signing |
-| **`v1.1.0`** | **Enhanced Hardware Compatibility Engine** — accurate GGUF layer & KV-cache VRAM/RAM estimation, multi-GPU hybrid offload guidance, and benchmark feedback |
-| **`v1.2.0`** | **Multi-Backend Inference Execution** — native `RuntimeSupervisor` adapters for `ONNX Runtime GenAI` and Apple Silicon `MLX` alongside `llama.cpp` |
-| **`v1.3.0`** | **Local RAG, Document Indexing & Vector Search** — 100% offline local embeddings, SQLite vector index, semantic retrieval, and source citations |
-| **`v1.4.0`** | **Automated Model Optimization** — hardware-guided auto-tuning of GPU offload layers, context size, batching, and flash-attention profiles |
-| **`v1.5.0`** | **Integrated LoRA Training Management** — local training job supervision, memory guardrails, live loss telemetry, and adapter evaluation |
-| **`v1.6.0`** | **MCP & Local Tool Integration** — permission-gated local Model Context Protocol (MCP) tool execution adhering to `docs/security.md` boundaries |
-| **`v2.0.0`** | **Advanced Local AI Platform** — unified multi-backend, local RAG, MCP tool ecosystem, and modular plugin workflows |
+| **`v1.0.x`** | *(Released — `v1.0.3`)* Bug fixes, licensing & distribution compliance, CSPRNG & runtime security hardening, checksum verification |
+| **`v1.1.0`** | **Hardware Intelligence** *(Current)* — quant-aware & exact GGUF KV-cache modeling, multi-GPU tensor-split VRAM aggregation, exact `--n-gpu-layers` offload estimation, max safe context calculation, and Hardware Intelligence dashboard |
+| **`v1.2.0`** | **Multi-Backend Inference** — native `RuntimeSupervisor` adapters for `ONNX Runtime GenAI` and Apple Silicon `MLX` alongside `llama.cpp` |
+| **`v1.3.0`** | **Local Knowledge** — 100% offline local RAG, embeddings, SQLite vector index, semantic retrieval, and source citations |
+| **`v1.4.0`** | **Auto Optimization** — hardware-guided auto-tuning of GPU offload layers, context size, batching, and flash-attention profiles |
+| **`v1.5.0`** | **Local Training** — integrated LoRA training job supervision, memory guardrails, live loss telemetry, and adapter evaluation |
+| **`v1.6.0`** | **MCP Integration** — permission-gated local Model Context Protocol (MCP) tool execution adhering to `docs/security.md` boundaries |
+| **`v2.0.0`** | **Local AI Platform** — unified multi-backend, local RAG, MCP tool ecosystem, and modular plugin workflows |

@@ -189,7 +189,7 @@ NidusByte separates its two corporate identities cleanly: **Dark Ink** uses excl
 
 ---
 
-## Release Roadmap (`v0.1.0` → `v1.0.0`)
+## Release Roadmap (`v0.1.0` → `v2.0.0`)
 
 See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the complete milestone specification.
 
@@ -207,8 +207,9 @@ See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the complete milestone specificatio
 | **`v1.0.0`** | Superseded | General availability baseline (superseded by `v1.0.1` for licensing & compliance updates) |
 | **`v1.0.1`** | Superseded | Initial P0/P1 licensing & legal documentation release (superseded by `v1.0.2`) |
 | **`v1.0.2`** | Superseded | Licensing, distribution & security hardening baseline (superseded by `v1.0.3`) |
-| **`v1.0.3`** | **Current** | Backend upstream Hugging Face license verification in `license_accept`, `MODEL_LICENSE_POLICY.md` RAIL/AUP alignment, per-platform verbatim notice/SBOM generation, and Windows/Linux/macOS CLI archive legal verification |
-| **`v1.1.0` – `v2.0.0`** | Planned | Enhanced hardware compatibility (`v1.1`), multi-backend inference (`v1.2`), local RAG & vector search (`v1.3`), auto-optimization (`v1.4`), integrated LoRA training (`v1.5`), MCP local tools (`v1.6`), and `v2.0.0` local AI platform |
+| **`v1.0.3`** | Released | Backend upstream Hugging Face license verification, RAIL/AUP policy alignment, and per-platform verbatim notice/SBOM bundling |
+| **`v1.1.0`** | **Current** | **Hardware Intelligence:** quant-aware & exact GGUF KV-cache modeling, multi-GPU tensor-split VRAM aggregation, exact `--n-gpu-layers` offload estimation, max safe context calculation, and Hardware Intelligence dashboard |
+| **`v1.2.0` – `v2.0.0`** | Planned | Multi-Backend Inference (`v1.2`), Local Knowledge / RAG (`v1.3`), Auto Optimization (`v1.4`), Local Training (`v1.5`), MCP Integration (`v1.6`), and `v2.0.0` Local AI Platform |
 
 ---
 

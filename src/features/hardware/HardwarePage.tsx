@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import {
   Cpu,
   HardDrive,
@@ -7,14 +8,17 @@ import {
   Monitor,
   RefreshCw,
   ShieldCheck,
+  Sparkles,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { EmptyState } from "@/components/EmptyState";
 import { formatBytes } from "@/lib/format/bytes";
+import { ipcClient } from "@/lib/ipc/client";
 import type {
   AppError,
   Confidence,
+  HardwareIntelligenceSummary,
   HardwareSnapshot,
   RuntimeBackendInfo,
 } from "@/lib/ipc/types";
@@ -109,6 +113,24 @@ export function HardwarePage({
 }: HardwarePageProps) {
   const { t } = useTranslation();
   const unknown = t("common.unknown");
+  const [intelligence, setIntelligence] =
+    useState<HardwareIntelligenceSummary | null>(null);
+
+  useEffect(() => {
+    if (!snapshot) return;
+    let active = true;
+    void ipcClient
+      .hardwareIntelligence()
+      .then((res) => {
+        if (active && res) setIntelligence(res);
+      })
+      .catch(() => {
+        // Ignore in browser preview mode
+      });
+    return () => {
+      active = false;
+    };
+  }, [snapshot]);
 
   if (!snapshot) {
     return (
@@ -538,6 +560,90 @@ export function HardwarePage({
           </div>
         </section>
       </div>
+
+      {/* Hardware Intelligence Summary (v1.1.0) */}
+      {intelligence ? (
+        <section
+          className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5"
+          style={{ boxShadow: "var(--shadow-card)" }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="font-display text-base font-semibold text-[var(--text-primary)]">
+                {t("pages.hardware.intelligenceTitle")}
+              </h2>
+              <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                {t("pages.hardware.intelligenceSubtitle")}
+              </p>
+            </div>
+            <Sparkles
+              className="h-4 w-4 shrink-0 text-[var(--accent-primary)]"
+              aria-hidden="true"
+            />
+          </div>
+
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3">
+              <p className="text-[11px] text-[var(--text-muted)]">
+                {t("pages.hardware.tierLabel")}
+              </p>
+              <p className="mt-1 font-display text-sm font-semibold text-[var(--accent-primary)]">
+                {t(`pages.hardware.tier.${intelligence.tier}`)}
+              </p>
+            </div>
+            <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3">
+              <p className="text-[11px] text-[var(--text-muted)]">
+                {t("pages.hardware.maxParamsLabel")}
+              </p>
+              <p className="mt-1 font-mono text-sm font-semibold text-[var(--text-primary)]">
+                {intelligence.maxRecommendedQ4Params}
+              </p>
+            </div>
+            <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3">
+              <p className="text-[11px] text-[var(--text-muted)]">
+                {t("pages.hardware.multiGpuLabel")}
+              </p>
+              <p className="mt-1 font-mono text-sm font-semibold text-[var(--text-primary)]">
+                {intelligence.multiGpuDetected
+                  ? t("pages.hardware.multiGpuYes", {
+                      count: intelligence.discreteGpuCount,
+                    })
+                  : t("pages.hardware.multiGpuNo")}
+              </p>
+            </div>
+          </div>
+
+          {intelligence.strengths.length > 0 ||
+          intelligence.bottlenecks.length > 0 ? (
+            <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
+              {intelligence.strengths.length > 0 ? (
+                <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--accent-primary)]">
+                    {t("pages.hardware.strengthsLabel")}
+                  </p>
+                  <ul className="mt-1.5 space-y-1 text-xs text-[var(--text-secondary)]">
+                    {intelligence.strengths.map((item) => (
+                      <li key={item}>• {item}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+              {intelligence.bottlenecks.length > 0 ? (
+                <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--status-warn-fg)]">
+                    {t("pages.hardware.bottlenecksLabel")}
+                  </p>
+                  <ul className="mt-1.5 space-y-1 text-xs text-[var(--text-secondary)]">
+                    {intelligence.bottlenecks.map((item) => (
+                      <li key={item}>• {item}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </section>
+      ) : null}
 
       {/* Detected Inference Backends (Original 3-Column Layout) */}
       {backends.length > 0 ? (

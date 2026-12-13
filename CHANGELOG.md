@@ -2,6 +2,13 @@
 
 All notable changes to **NidusByte** are documented in this file.
 
+## [1.1.0] — Hardware Intelligence (2026-12-13)
+
+### Highlights
+- **Quantization-Aware & Exact GGUF KV-Cache Modeling:** Upgraded `domain/compatibility.rs` to infer parameter scale from quantization bits-per-weight (`Q2`–`F32`) and extended `services/gguf_inspect` to read real GGUF v2/v3 attention dimensions (`head_count`, `head_count_kv`, `key_length`, `value_length`) for exact Transformer KV-cache memory computation (`FP16` and `Q8_0`).
+- **Multi-GPU Tensor-Split & Layer Offload Estimation:** Aggregated discrete VRAM budgets across multi-GPU systems (keeping Apple Silicon unified memory un-double-counted), added `multiGpuTensorSplit`, `estimatedGpuOffloadPct`, `maxSafeContextTokens`, and the `compatibility_inspect_installed` command computing exact recommended `--n-gpu-layers` for installed GGUF models.
+- **Hardware Intelligence Panel:** Added `hardware_intelligence` IPC command and a localized **Hardware Intelligence** summary panel on the Hardware page displaying hardware tier (`Entry`, `Standard`, `Workstation`, `Enthusiast`), recommended Q4 parameter scale, multi-GPU pool status, strengths, and real bottlenecks derived strictly from measured OS metrics.
+
 ## [1.0.3] — Backend Upstream License Verification & Per-Platform Notice Bundling (2026-12-13)
 
 ### Compliance & Integrity Improvements

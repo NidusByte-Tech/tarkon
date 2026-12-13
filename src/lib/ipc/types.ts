@@ -245,6 +245,9 @@ export interface ArtifactCompatibility {
   recommendedBackend: AccelerationBackend;
   recommendedProfile: RuntimeProfile;
   recommendedContext: number;
+  estimatedGpuOffloadPct?: number | null;
+  maxSafeContextTokens?: number | null;
+  multiGpuTensorSplit?: boolean;
   score: ScoreBreakdown | null;
   memoryEstimate: MemoryEstimate;
   requiredDiskBytes: number | null;
@@ -605,6 +608,38 @@ export interface ModelLicensePolicy {
   licenseUrl: string;
   modelRevision: string;
   licenseTextSha256: string | null;
+}
+
+export type HardwareTier = "entry" | "standard" | "workstation" | "enthusiast";
+
+export interface HardwareIntelligenceSummary {
+  tier: HardwareTier;
+  effectiveVramBytes: number | null;
+  totalRamBytes: number | null;
+  discreteGpuCount: number;
+  multiGpuDetected: boolean;
+  unifiedMemory: boolean;
+  maxRecommendedQ4Params: string;
+  recommendedBackend: AccelerationBackend;
+  strengths: string[];
+  bottlenecks: string[];
+}
+
+export interface InstalledModelHardwarePlan {
+  modelId: string;
+  weightBytes: number;
+  totalLayers: number;
+  recommendedGpuLayers: number;
+  gpuOffloadPct: number;
+  exactKvCacheBytes: number;
+  computeBufferBytes: number;
+  estimatedWorkingSetBytes: number;
+  requestedContextTokens: number;
+  maxSafeContextTokens: number | null;
+  executionMode: ExecutionMode;
+  recommendedBackend: AccelerationBackend;
+  multiGpuTensorSplit: boolean;
+  kvCacheQuantized: boolean;
 }
 
 export interface RecordLicenseAcceptanceInput {

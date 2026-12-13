@@ -17,7 +17,9 @@ import type {
   CustomAssistantProfile,
   DownloadJob,
   GgufMetadataReport,
+  HardwareIntelligenceSummary,
   HardwareSnapshot,
+  InstalledModelHardwarePlan,
   HfTokenStatus,
   InferenceOptions,
   InferenceStartResult,
@@ -649,6 +651,27 @@ export const ipcClient = {
       width,
       height,
     });
+  },
+
+  async hardwareIntelligence(): Promise<HardwareIntelligenceSummary | null> {
+    if (!isTauriRuntime()) {
+      return null;
+    }
+    return invokeTyped<HardwareIntelligenceSummary>("hardware_intelligence");
+  },
+
+  async compatibilityInspectInstalled(
+    modelId: string,
+    contextTokens?: number,
+    kvCacheQ8?: boolean,
+  ): Promise<InstalledModelHardwarePlan | null> {
+    if (!isTauriRuntime()) {
+      return null;
+    }
+    return invokeTyped<InstalledModelHardwarePlan>(
+      "compatibility_inspect_installed",
+      { modelId, contextTokens, kvCacheQ8 },
+    );
   },
 
   async licenseAcceptancesList(): Promise<LicenseAcceptanceRecord[]> {
