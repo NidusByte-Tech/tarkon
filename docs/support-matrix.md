@@ -1,6 +1,6 @@
 # NidusByte Platform & Backend Support Matrix
 
-> Last updated: 2026-12-13 (`v1.0.2` — Licensing, Distribution & Security Hardening)
+> Last updated: 2026-12-13 (`v1.0.3` — Backend Upstream License Verification & Per-Platform Notice Bundling)
 
 Untested platform, hardware, or GPU backend combinations are explicitly marked **`unverified`**. CI build success alone does not verify real-hardware GPU inference performance. Unsigned bundles are never advertised as signed.
 

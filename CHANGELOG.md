@@ -2,6 +2,13 @@
 
 All notable changes to **NidusByte** are documented in this file.
 
+## [1.0.3] — Backend Upstream License Verification & Per-Platform Notice Bundling (2026-12-13)
+
+### Compliance & Integrity Improvements
+- **Authoritative Backend License Verification (`license_accept`):** `license_accept` now independently cross-verifies `license_type`, `gated`, `publisher`, `license_url`, and `commit_sha` against the official Hugging Face Hub metadata via `state.catalog.details(...)` before recording any local acceptance, preventing client-side metadata spoofing.
+- **Policy/Code Alignment (`MODEL_LICENSE_POLICY.md`):** Removed `openrail` and `bigscience-bloom-rail-1.0` from unconditional export examples so documentation matches backend AUP/RAIL blocking 1-to-1.
+- **Per-Platform Verbatim Notice & SBOM Generation:** `release.yml` now runs `pnpm generate:notices` and `pnpm generate:sbom` on each OS runner before Tauri bundling so platform-specific Rust crates include their full verbatim upstream license texts, and verifies Windows CLI `.zip` legal contents alongside Linux `.deb` and macOS `.tar.gz`.
+
 ## [1.0.2] — Licensing, Distribution & Security Hardening (2026-12-13)
 
 ### Distribution, Licensing & Security Hardening

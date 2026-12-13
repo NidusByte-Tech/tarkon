@@ -1164,12 +1164,62 @@ pub fn license_acceptances_list(
     ))
 }
 
-/// Records the user's explicit license acceptance locally before downloading a model.
+/// Records the user's explicit license acceptance locally after independently verifying
+/// authoritative license, gated status, and revision metadata against Hugging Face Hub.
 #[tauri::command]
-pub fn license_accept(
+pub async fn license_accept(
     state: State<'_, AppState>,
-    input: crate::services::licenses::RecordLicenseAcceptanceInput,
+    mut input: crate::services::licenses::RecordLicenseAcceptanceInput,
 ) -> Result<crate::services::licenses::LicenseAcceptanceRecord, AppError> {
+    let offline_mode = {
+        let settings = state
+            .settings
+            .lock()
+            .map_err(|_| AppError::state_lock_failed())?;
+        settings.offline_mode
+    };
+    let token = credentials::get_hf_token().ok().flatten();
+    let rev_opt = Some(input.model_revision.as_str()).filter(|s| !s.trim().is_empty());
+
+    let details = state
+        .catalog
+        .details(
+            &input.model_id,
+            rev_opt,
+            false,
+            offline_mode,
+            token.as_deref(),
+        )
+        .await?;
+
+    let upstream_license = details.summary.license.as_deref().unwrap_or("").trim();
+    if crate::services::licenses::is_unspecified_license(upstream_license) {
+        return Err(AppError::invalid_input(
+            "Upstream Hugging Face repository has an unspecified license and cannot be accepted.",
+        ));
+    }
+    if !input
+        .license_type
+        .trim()
+        .eq_ignore_ascii_case(upstream_license)
+    {
+        return Err(AppError::invalid_input(format!(
+            "License type mismatch: client supplied '{}' but upstream Hugging Face metadata declares '{}'.",
+            input.license_type.trim(),
+            upstream_license
+        )));
+    }
+
+    input.license_type = upstream_license.to_string();
+    input.gated = details.summary.gated;
+    input.license_url = details.hub_url;
+    if let Some(author) = details.summary.author {
+        input.publisher = Some(author);
+    }
+    if let Some(commit_sha) = details.commit_sha.filter(|s| !s.trim().is_empty()) {
+        input.model_revision = commit_sha;
+    }
+
     crate::services::licenses::record_license_acceptance(&state.storage.root, input)
 }
 

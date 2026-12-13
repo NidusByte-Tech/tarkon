@@ -39,8 +39,8 @@ NidusByte's Offline Export feature packages an installed model into a SHA-256 ve
 To prevent accidental violation of upstream model licenses, NidusByte enforces the following strict rules during offline export:
 
 1. **Unspecified (`unknown`) Licenses:** Export is **blocked**.
-2. **Restricted / Gated / Non-Redistributable Licenses** (including gated repositories, custom/other non-permissive licenses, non-commercial licenses such as `cc-by-nc*`, and restricted family licenses such as Llama Community / Gemma / Qwen Research / DeepSeek restricted variants): Export is **blocked**.
-3. **Permissive Redistributable Licenses** (such as `apache-2.0`, `mit`, `bsd-2-clause`, `bsd-3-clause`, `isc`, `cc0-1.0`, `unlicense`, `cc-by-4.0`, `openrail`, `bigscience-bloom-rail-1.0` where verified): Export is permitted and embeds the model's `licenseType`, `licenseUrl`, `licenseHash`, `modelRevision`, and a mandatory `redistributionNotice` inside `bundle-manifest.json`.
+2. **Restricted / Gated / ShareAlike / AUP Licenses** (including gated repositories, custom/other non-permissive licenses, non-commercial licenses such as `cc-by-nc*`, ShareAlike/copyleft licenses such as `cc-by-sa*`, RAIL / Acceptable Use Policy licenses such as `openrail` and `bigscience-bloom-rail-1.0`, and restricted family licenses such as Llama Community / Gemma / Qwen Research / DeepSeek restricted variants): Export is **blocked**.
+3. **Unconditionally Redistributable Permissive Licenses** (such as `apache-2.0`, `mit`, `bsd-2-clause`, `bsd-3-clause`, `isc`, `cc0-1.0`, `unlicense`, `0bsd`, `zlib`, `bsl-1.0`, `cc-by-4.0`, `cc-by-3.0` when `gated == false`): Export is permitted and embeds the model's `licenseType`, `licenseUrl`, `licenseHash`, `licensePolicy`, a mandatory `redistributionNotice` inside `bundle-manifest.json`, and a `legal/` directory (`legal/MODEL_LICENSE.txt`, `legal/ATTRIBUTION.md`, plus any upstream `LICENSE*`/`NOTICE*`/`MODEL_CARD.md` files).
 
 Even when an export is permitted, **you remain solely responsible** for complying with all upstream attribution, notice, and redistribution obligations when sharing model files outside your own devices.
 

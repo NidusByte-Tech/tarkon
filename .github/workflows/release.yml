@@ -89,6 +89,12 @@ jobs:
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Generate platform-specific third-party notices & SBOM
+        shell: bash
+        run: |
+          pnpm generate:notices
+          pnpm generate:sbom
+
       - name: Build Tauri application bundle
         shell: bash
         env:
@@ -122,13 +128,13 @@ jobs:
           \) ! -name "linuxdeploy*" -exec cp {} release-artifacts/ \;
           CLI_BIN=$(find src-tauri/target -type f \( -name "nidusbyte-cli" -o -name "nidusbyte-cli.exe" \) -path "*/release/*" | head -n 1)
           if [ -n "$CLI_BIN" ]; then
-            pnpm generate:sbom
             mkdir -p cli-stage
             cp "$CLI_BIN" "cli-stage/$(basename "$CLI_BIN")"
             cp LICENSE NOTICE THIRD_PARTY_NOTICES.md MODEL_LICENSE_POLICY.md PRIVACY.md DISCLAIMER.md TRADEMARKS.md sbom.cdx.json cli-stage/
             cp -R licenses cli-stage/licenses
             if [ "${{ runner.os }}" = "Windows" ]; then
               powershell -Command "Compress-Archive -Path 'cli-stage/*' -DestinationPath 'release-artifacts/nidusbyte-cli-windows-x64.zip' -Force"
+              powershell -Command "Add-Type -AssemblyName System.IO.Compression.FileSystem; \$z = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path 'release-artifacts/nidusbyte-cli-windows-x64.zip')); \$names = \$z.Entries.FullName; \$z.Dispose(); if (-not (\$names -contains 'THIRD_PARTY_NOTICES.md' -and \$names -contains 'LICENSE' -and \$names -contains 'NOTICE')) { throw 'Missing legal files in Windows CLI zip' }"
             elif [ "${{ runner.os }}" = "macOS" ]; then
               tar -czf "release-artifacts/nidusbyte-cli-macos-arm64.tar.gz" -C cli-stage .
             else
