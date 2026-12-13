@@ -41,10 +41,10 @@ jobs:
         include:
           - label: Windows x64
             os: windows-latest
-            args: --bundles nsis,msi
+            args: --bundles nsis --bundles msi
           - label: Linux x64
             os: ubuntu-latest
-            args: --bundles deb,appimage
+            args: --bundles deb --bundles appimage
           - label: macOS Apple Silicon
             os: macos-latest
             args: --target aarch64-apple-darwin --bundles dmg
@@ -73,6 +73,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build Tauri application bundle (unsigned draft)
+        shell: bash
         run: pnpm tauri build ${{ matrix.args }}
 
       - name: Generate SHA-256 checksums
