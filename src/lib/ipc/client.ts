@@ -88,7 +88,7 @@ export const ipcClient = {
       return {
         name: "NidusByte",
         version: "0.1.0",
-        stage: "stage-8-offline-updates",
+        stage: "stage-9-release-ready",
         platform: "browser-preview",
         arch: "unknown",
       };

@@ -49,7 +49,7 @@ pub fn app_info() -> Result<AppInfo, AppError> {
     Ok(AppInfo {
         name: "NidusByte".to_string(),
         version: env!("CARGO_PKG_VERSION").to_string(),
-        stage: "stage-8-offline-updates".to_string(),
+        stage: "stage-9-release-ready".to_string(),
         platform: std::env::consts::OS.to_string(),
         arch: std::env::consts::ARCH.to_string(),
     })
@@ -800,11 +800,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn app_info_returns_package_version_and_stage_8() {
+    fn app_info_returns_package_version_and_stage_9() {
         let info = app_info().expect("app_info should succeed");
         assert_eq!(info.name, "NidusByte");
         assert_eq!(info.version, env!("CARGO_PKG_VERSION"));
-        assert_eq!(info.stage, "stage-8-offline-updates");
+        assert_eq!(info.stage, "stage-9-release-ready");
     }
 
     #[test]

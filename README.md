@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-0D9488?style=flat-square" alt="License: Apache-2.0" /></a>
-  <img src="https://img.shields.io/badge/Stage-8%20Offline%20%26%20Updates-0D9488?style=flat-square" alt="Stage 8 Offline & Updates" />
+  <img src="https://img.shields.io/badge/Release-v0.1.0%20(Stages%200--9)-0D9488?style=flat-square" alt="v0.1.0 Stages 0-9 Complete" />
   <img src="https://img.shields.io/badge/Platforms-Windows%20x64%20%7C%20Linux%20x64%20%7C%20macOS%20Apple%20Silicon-1C242E?style=flat-square" alt="Target Platforms" />
   <img src="https://img.shields.io/badge/Models-Hugging%20Face%20Hub-30D5C8?style=flat-square&logoColor=0D1117" alt="Hugging Face Hub" />
 </p>
@@ -28,7 +28,7 @@
 - **Nidus** *(Latin)*: *Nest* — **Byte**: *Unit of digital information*. Together, they symbolize intelligence finding a home directly on the user's device.
 - The **Anatolian Wild Sheep** emblem represents adaptability, resilience, and a grounded connection to one's native environment.
 
-> **Project Status:** **Stages 0–8 Complete** — Full MVP core, Local Benchmarking, Opt-in Loopback Local API, Verified Offline Export/Import Bundles, and Non-Destructive Revision Updates. Final **v1.0** milestone: Stage 9 (OS Packaging Matrix, Code Signing, SBOM & Real-Device QA).
+> **Project Status:** **Stages 0–9 Complete (`v0.1.0` Pre-Release)** — All planned MVP & v1.0 modules (Hardware Scanner, Hugging Face Catalog, Compatibility Engine, Resumable Downloads, Local Model Store, Loopback `llama.cpp` Runtime & Playground, Local Benchmark, Opt-in Loopback Local API, Verified Offline Export/Import Bundles, Revision Updates, and 3-Platform Draft Packaging + CycloneDX SBOM) are implemented and tested. See [`docs/release-checklist.md`](docs/release-checklist.md) for real-device QA and code signing prerequisites prior to `v1.0.0`.
 
 ---
 
@@ -156,6 +156,9 @@ corepack pnpm tauri dev
 - [`docs/support-matrix.md`](docs/support-matrix.md) — Platform and backend verification matrix
 - [`docs/security.md`](docs/security.md) — Security architecture and threat model
 - [`docs/testing.md`](docs/testing.md) — Testing strategy
+- [`docs/release-checklist.md`](docs/release-checklist.md) — Real-device QA & signing blockers for `v1.0.0`
+- [`CHANGELOG.md`](CHANGELOG.md) — Full stage-by-stage release history
+- [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) — Third-party licenses & bundled fonts
 
 ## License
 

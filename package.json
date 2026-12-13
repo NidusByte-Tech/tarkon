@@ -12,6 +12,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
+    "generate:sbom": "node scripts/generate-sbom.mjs",
     "tauri": "tauri"
   },
   "dependencies": {

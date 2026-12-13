@@ -1,0 +1,18 @@
+# NidusByte v1.0.0 Release Checklist & Open Blockers
+
+Per [`docs/PROJECT_SPEC.md`](PROJECT_SPEC.md) §14 and §19, **`v1.0.0`** must not be published until the project owner completes and signs off on the following real-device and infrastructure checks:
+
+## 1. Real-Device Platform QA
+- [ ] **Windows x64** (`x86_64-pc-windows-msvc`): fresh installer run, live hardware scan (CPU-only + NVIDIA/AMD GPU), Hugging Face download + resume, real `llama-server` GGUF inference while offline, uninstall preserving user models by default.
+- [ ] **Linux x64** (AppImage & `.deb`): fresh install, live hardware scan, Vulkan/CUDA/CPU `llama-server` smoke test, offline inference verification.
+- [ ] **macOS Apple Silicon** (`aarch64-apple-darwin`, DMG): fresh install, unified memory hardware scan, Metal `llama-server` smoke test, offline inference verification.
+
+## 2. Signing, Notarization & Supply Chain
+- [ ] Configure Windows Authenticode signing certificate in release CI (until configured, bundles are explicitly marked **`unsigned`**).
+- [ ] Configure Apple Developer ID Application signing & notarization credentials for macOS DMG.
+- [ ] Run `corepack pnpm generate:sbom` and verify `sbom.cdx.json` + `SHA256SUMS-*.txt` accompany release artifacts.
+- [ ] Verify pinned `llama.cpp` runtime release checksums per target platform.
+
+## 3. Legal, Brand & Accessibility Sign-Off
+- [ ] Confirm trademark/domain/motto clearance for `NidusByte` and `Native by Nature. Intelligent by Design.`.
+- [ ] Manual visual verification of small app icons (`16x16`–`64x64`) and WCAG 2.2 AA contrast audit in dark and light themes across TR/EN locales.
