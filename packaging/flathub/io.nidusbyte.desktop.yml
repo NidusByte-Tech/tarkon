@@ -1,0 +1,24 @@
+id: io.nidusbyte.desktop
+runtime: org.gnome.Platform
+runtime-version: '47'
+sdk: org.gnome.Sdk
+command: nidusbyte
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --share=network
+  - --talk-name=org.freedesktop.secrets
+  - --talk-name=org.kde.StatusNotifierWatcher
+modules:
+  - name: nidusbyte
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 nidusbyte /app/bin/nidusbyte
+      - install -Dm755 nidusbyte-cli /app/bin/nidusbyte-cli
+      - install -Dm644 io.nidusbyte.desktop.metainfo.xml /app/share/metainfo/io.nidusbyte.desktop.metainfo.xml
+    sources:
+      - type: file
+        path: io.nidusbyte.desktop.metainfo.xml
+      # Attach verified Linux x64 release binaries from GitHub Releases v1.0.0

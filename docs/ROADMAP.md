@@ -6,7 +6,7 @@
 
 ---
 
-## `v0.1.0` — First Cross-Platform Desktop Release *(Current)*
+## `v0.1.0` — First Cross-Platform Desktop Release *(Released)*
 - **Target Platforms:** Windows x64 (`.exe` / `.msi`), Linux x64 (`.deb` / `.AppImage`), macOS Apple Silicon (`.dmg`)
 - **Core Capabilities:**
   - Real-time hardware scanner (CPU, GPU/VRAM, Apple Silicon unified memory, RAM, target disk)
@@ -83,7 +83,7 @@
 
 ---
 
-## `v1.0.0` — General Availability, Code Signing & Package Managers
+## `v1.0.0` — General Availability, Code Signing & Package Managers *(Current)*
 - **OS Code Signing & Notarization:** Signed Windows installers (eliminating SmartScreen warnings) and notarized macOS Apple Silicon `.dmg` bundles.
 - **Official Package Manager Distribution:** Publish and automate manifests for `winget`, `Homebrew Cask`, and `Flathub`.
 - **Long-Term Support Baseline:** Frozen IPC/storage schema compatibility guarantees and complete end-to-end verification across all three Tier-1 platforms.

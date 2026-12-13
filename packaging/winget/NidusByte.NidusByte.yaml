@@ -1,0 +1,38 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.singleton.1.6.0.schema.json
+PackageIdentifier: NidusByte.NidusByte
+PackageVersion: 1.0.0
+PackageLocale: en-US
+Publisher: Berk Semerci
+PublisherUrl: https://github.com/berksemerci/nidusbyte
+PublisherSupportUrl: https://github.com/berksemerci/nidusbyte/issues
+Author: Berk Semerci
+PackageName: NidusByte
+PackageUrl: https://github.com/berksemerci/nidusbyte
+License: Apache-2.0
+LicenseUrl: https://github.com/berksemerci/nidusbyte/blob/main/LICENSE
+Copyright: Copyright (c) 2026 Berk Semerci & NidusByte Contributors
+ShortDescription: Local-first AI workspace for hardware-aware model discovery, installation, and offline execution.
+Description: >-
+  NidusByte is a free, open-source, zero-telemetry desktop application for discovering,
+  verifying, installing, optimizing, and running local AI models (GGUF, Safetensors,
+  ONNX, MLX) directly on your hardware with an OpenAI-compatible loopback API, opt-in
+  PIN-protected LAN Web Studio, and standalone CLI.
+Moniker: nidusbyte
+Tags:
+  - ai
+  - llm
+  - local-ai
+  - gguf
+  - llama-cpp
+  - huggingface
+  - openai-compatible
+  - offline
+ReleaseNotesUrl: https://github.com/berksemerci/nidusbyte/releases/tag/v1.0.0
+InstallerType: nullsoft
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/berksemerci/nidusbyte/releases/download/v1.0.0/NidusByte_1.0.0_x64-setup.exe
+    # Fill InstallerSha256 from SHA256SUMS-Windows.txt after v1.0.0 GitHub Release publishes
+    InstallerSha256: REPLACE_WITH_SHA256_FROM_RELEASE_SHA256SUMS
+ManifestType: singleton
+ManifestVersion: 1.6.0

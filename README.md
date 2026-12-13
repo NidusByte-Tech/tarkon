@@ -204,7 +204,7 @@ See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the complete milestone specificatio
 | **`v0.7.0`** | Implemented | Opt-in Private LAN Web Studio (RFC-1918 bind only, 6-digit PIN + Bearer auth, Markdown/math UI, active clients) |
 | **`v0.8.0`** | Implemented | SHA-256 verified full workspace backup & restore + air-gapped offline model bundles |
 | **`v0.9.0`** | Implemented | Standalone headless `nidusbyte-cli`, NidusByte License Manager, real RAM DDR / NVMe-SSD-HDD telemetry, redesigned Overview/Hardware/Downloads UI |
-| **`v1.0.0`** | Planned | General availability: OS code signing & notarization + `winget`, `Homebrew Cask`, and `Flathub` packages |
+| **`v1.0.0`** | Released | General availability: desktop installers + standalone `nidusbyte-cli`, full OpenAI SSE/embeddings gateway, `winget` / `Homebrew Cask` / `Flathub` manifests, and optional OS code-signing pipeline |
 
 ---
 

@@ -1,4 +1,4 @@
-name: Release (Draft Bundles)
+name: Release (Production Bundles & CLI)
 
 on:
   workflow_dispatch:
@@ -42,12 +42,18 @@ jobs:
           - label: Windows x64
             os: windows-latest
             args: --bundles nsis --bundles msi
+            cli_name: nidusbyte-cli-windows-x64.exe
+            cli_target: ""
           - label: Linux x64
             os: ubuntu-latest
             args: --bundles deb --bundles appimage
+            cli_name: nidusbyte-cli-linux-x64
+            cli_target: ""
           - label: macOS Apple Silicon
             os: macos-latest
             args: --target aarch64-apple-darwin --bundles dmg
+            cli_name: nidusbyte-cli-macos-arm64
+            cli_target: "--target aarch64-apple-darwin"
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -72,15 +78,30 @@ jobs:
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build Tauri application bundle (unsigned draft)
+      - name: Build Tauri application bundle
         shell: bash
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: pnpm tauri build ${{ matrix.args }}
 
-      - name: Generate SHA-256 checksums
+      - name: Build standalone nidusbyte-cli binary
+        shell: bash
+        run: cargo build --manifest-path src-tauri/Cargo.toml --release --bin nidusbyte-cli ${{ matrix.cli_target }}
+
+      - name: Collect artifacts & generate SHA-256 checksums
         shell: bash
         run: |
           mkdir -p release-artifacts
-          find src-tauri/target -type f \( -name "*.exe" -o -name "*.msi" -o -name "*.dmg" -o -name "*.deb" -o -name "*.AppImage" \) -exec cp {} release-artifacts/ \;
+          find src-tauri/target -type f \( -name "*.exe" -o -name "*.msi" -o -name "*.dmg" -o -name "*.deb" -o -name "*.AppImage" \) ! -name "nidusbyte-cli.exe" -exec cp {} release-artifacts/ \;
+          CLI_BIN=$(find src-tauri/target -type f \( -name "nidusbyte-cli" -o -name "nidusbyte-cli.exe" \) -path "*/release/*" | head -n 1)
+          if [ -n "$CLI_BIN" ]; then
+            cp "$CLI_BIN" "release-artifacts/${{ matrix.cli_name }}"
+          fi
           cd release-artifacts
           if command -v sha256sum >/dev/null 2>&1; then
             sha256sum * > SHA256SUMS-${{ runner.os }}.txt

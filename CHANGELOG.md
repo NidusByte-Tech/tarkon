@@ -2,6 +2,18 @@
 
 All notable changes to **NidusByte** are documented in this file.
 
+## [1.0.0] — General Availability (2026-12-13)
+
+### Highlights (`v0.2.0` → `v1.0.0`)
+- **Overview Command Center & Hardware Telemetry Dashboard:** Live SVG donut telemetry for RAM, GPU VRAM, and Target Storage; real Windows/macOS/Linux hardware probing including RAM DDR generation, speed (MHz), manufacturer/model, and storage NVMe/SSD/HDD media type & drive model; multi-backend discovery (`llama.cpp`, `ONNX Runtime`, `MLX`).
+- **Multi-Format Discovery & NidusByte License Manager:** Dynamic Hugging Face Hub search for `GGUF`, `Safetensors`, `ONNX`, and `MLX` with cursor pagination, strict available-memory compatibility classification, mandatory license badges, pre-download license confirmation modal, and local acceptance audit log.
+- **Modern Downloads Manager:** 4-column KPI strip, Active/History tabs, live speed & ETA, SHA-256 verification badges, drag-and-drop model import, and installed model history.
+- **Offline Playground, Document/Vision Analysis & LoRA Studio:** Multi-session persistent chat history, rich Markdown & math rendering, PDF/DOCX/TXT/code document context, multimodal vision (`mmproj`), direct `--lora` execution, custom assistant profiles, pure-Rust GGUF v2/v3 metadata inspector, and local JSONL training dataset curation.
+- **Full OpenAI-Compatible Loopback API & Private LAN Web Studio:** Loopback (`127.0.0.1`) OpenAI gateway with real-time **SSE streaming** (`/v1/chat/completions`, `/v1/completions`), `/v1/embeddings`, `/v1/models`, and IDE/SDK templates; plus opt-in RFC-1918 private LAN Web Studio with 6-digit PIN + Bearer auth, Dark/Light corporate themes, and Markdown/math rendering.
+- **System Integration, Verified Backups & Standalone CLI:** Minimize-to-System-Tray, opt-in OS login autostart, `.gguf` file association, floating `Ctrl+K` Command Palette, theme-synchronized taskbar/tray icons, SHA-256 workspace backup/restore, air-gapped offline bundles, and standalone `nidusbyte-cli` binary.
+- **Corporate Dual-Theme Polish:** Pure corporate turquoise Dark Ink theme and low-glare Soft Paper Light theme with pure corporate olive accents.
+- **Distribution & Packaging:** 3-platform GitHub Release workflow building desktop installers + standalone `nidusbyte-cli` + SHA-256 checksums + CycloneDX SBOM, plus `winget`, `Homebrew Cask`, and `Flathub` packaging manifests under `packaging/`.
+
 ## [0.1.0] — Pre-Release (Stages 0–9 Complete)
 
 ### Stage 0 — Foundation

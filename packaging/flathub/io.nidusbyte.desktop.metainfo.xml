@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.nidusbyte.desktop</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>Apache-2.0</project_license>
+  <name>NidusByte</name>
+  <summary>Local-first AI model discovery, installation, and offline execution studio</summary>
+  <description>
+    <p>
+      NidusByte is a free, open-source, zero-telemetry desktop application for discovering,
+      verifying, installing, optimizing, and running local AI models directly on your own hardware.
+    </p>
+    <ul>
+      <li>Real CPU, RAM (DDR/speed), GPU VRAM, and NVMe/SSD/HDD telemetry</li>
+      <li>Multi-format Hugging Face Hub discovery (GGUF, Safetensors, ONNX, MLX) with License Manager</li>
+      <li>Offline multi-session Playground with document &amp; vision context and LoRA profiles</li>
+      <li>Full OpenAI-compatible loopback Local API (SSE streaming, completions, embeddings)</li>
+      <li>Opt-in PIN-protected private LAN Web Studio and standalone nidusbyte-cli</li>
+    </ul>
+  </description>
+  <url type="homepage">https://github.com/berksemerci/nidusbyte</url>
+  <url type="bugtracker">https://github.com/berksemerci/nidusbyte/issues</url>
+  <developer id="io.nidusbyte">
+    <name>Berk Semerci</name>
+  </developer>
+  <launchable type="desktop-id">io.nidusbyte.desktop.desktop</launchable>
+  <content_rating type="oars-1.1" />
+  <releases>
+    <release version="1.0.0" date="2026-12-13">
+      <description>
+        <p>NidusByte v1.0.0 General Availability release.</p>
+      </description>
+    </release>
+  </releases>
+</component>
