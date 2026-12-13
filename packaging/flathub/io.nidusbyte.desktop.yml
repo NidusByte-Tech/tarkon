@@ -18,7 +18,33 @@ modules:
       - install -Dm755 nidusbyte /app/bin/nidusbyte
       - install -Dm755 nidusbyte-cli /app/bin/nidusbyte-cli
       - install -Dm644 io.nidusbyte.desktop.metainfo.xml /app/share/metainfo/io.nidusbyte.desktop.metainfo.xml
+      - install -Dm644 LICENSE /app/share/licenses/nidusbyte/LICENSE
+      - install -Dm644 NOTICE /app/share/licenses/nidusbyte/NOTICE
+      - install -Dm644 THIRD_PARTY_NOTICES.md /app/share/licenses/nidusbyte/THIRD_PARTY_NOTICES.md
+      - install -Dm644 MODEL_LICENSE_POLICY.md /app/share/licenses/nidusbyte/MODEL_LICENSE_POLICY.md
+      - install -Dm644 PRIVACY.md /app/share/licenses/nidusbyte/PRIVACY.md
+      - install -Dm644 DISCLAIMER.md /app/share/licenses/nidusbyte/DISCLAIMER.md
+      - install -Dm644 TRADEMARKS.md /app/share/licenses/nidusbyte/TRADEMARKS.md
+      - install -d /app/share/licenses/nidusbyte/fonts
+      - install -Dm644 licenses/fonts/*.txt /app/share/licenses/nidusbyte/fonts/
     sources:
       - type: file
         path: io.nidusbyte.desktop.metainfo.xml
-      # Attach verified Linux x64 release binaries from GitHub Releases v1.0.0
+      - type: file
+        path: ../../LICENSE
+      - type: file
+        path: ../../NOTICE
+      - type: file
+        path: ../../THIRD_PARTY_NOTICES.md
+      - type: file
+        path: ../../MODEL_LICENSE_POLICY.md
+      - type: file
+        path: ../../PRIVACY.md
+      - type: file
+        path: ../../DISCLAIMER.md
+      - type: file
+        path: ../../TRADEMARKS.md
+      - type: dir
+        path: ../../licenses/fonts
+        dest: licenses/fonts
+      # Attach verified Linux x64 release binaries from GitHub Releases

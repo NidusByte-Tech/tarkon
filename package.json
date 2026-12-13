@@ -1,7 +1,7 @@
 {
   "name": "nidusbyte",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "module",
   "packageManager": "pnpm@12.29.0",
   "scripts": {
@@ -13,6 +13,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "generate:sbom": "node scripts/generate-sbom.mjs",
+    "generate:notices": "node scripts/generate-third-party-notices.mjs",
+    "audit:licenses": "node scripts/audit-licenses.mjs",
     "tauri": "tauri"
   },
   "dependencies": {

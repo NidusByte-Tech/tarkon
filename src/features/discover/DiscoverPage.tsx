@@ -1627,6 +1627,7 @@ export function DiscoverPage({
                           modelRevision: details.commitSha ?? "main",
                           licenseType: compliance.displayLabel,
                           licenseUrl,
+                          gated: details.summary.gated,
                         });
                         const planToRun = licenseConfirmPlan;
                         setLicenseConfirmPlan(null);

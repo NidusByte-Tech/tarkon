@@ -2,6 +2,16 @@
 
 All notable changes to **NidusByte** are documented in this file.
 
+## [1.0.1] — Licensing, Distribution & Legal Compliance (2026-12-13)
+
+### Compliance & Security Updates
+- **Complete Third-Party & Font Licensing:** Added verbatim original SIL OFL-1.1 license files for all 6 bundled `@fontsource/*` font families under `licenses/fonts/`, regenerated a complete `THIRD_PARTY_NOTICES.md` covering all direct npm packages, 459 resolved Rust crates (including MPL-2.0 source-availability disclosures and Unicode-3.0 crates), and upgraded `sbom.cdx.json` with SPDX license metadata.
+- **Automated Transitive License Audit:** Added `scripts/audit-licenses.mjs` (`pnpm audit:licenses`) and wired it into both CI and Release workflows to verify zero disallowed copyleft/unknown licenses across all transitive npm and Cargo dependencies.
+- **Bundled Legal Documentation in Installers:** Configured `tauri.conf.json` (`bundle.licenseFile` + `bundle.resources`), Flathub packaging, and GitHub Release workflows so every installer package distributes `LICENSE`, `NOTICE`, `THIRD_PARTY_NOTICES.md`, `MODEL_LICENSE_POLICY.md`, `PRIVACY.md`, `DISCLAIMER.md`, `TRADEMARKS.md`, and `licenses/fonts/*`.
+- **Revision-Bound Model License Verification:** Fixed `compute_license_hash` to bind `modelId | modelRevision | licenseType | licenseUrl | licenseTextSha256`, added tamper detection and strict revision matching in `verify_license_acceptance`, and enforced pre-download license verification in `installation_start`.
+- **Strict Offline Export License Enforcement:** `export_offline_bundle` now blocks models with unspecified (`unknown`), unverified, `gated`, or redistribution-restricted licenses, and embeds verified license metadata into `bundle-manifest.json`.
+- **Legal & Governance Documentation:** Added `NOTICE`, `TRADEMARKS.md`, `PRIVACY.md`, `DISCLAIMER.md`, `MODEL_LICENSE_POLICY.md`, `SECURITY.md`, and `CONTRIBUTING.md`.
+
 ## [1.0.0] — General Availability (2026-12-13)
 
 ### Highlights (`v0.2.0` → `v1.0.0`)

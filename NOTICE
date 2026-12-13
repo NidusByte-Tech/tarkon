@@ -1,0 +1,41 @@
+NidusByte
+Copyright 2026 Berk Semerci & NidusByte Contributors
+
+This product includes software developed by the NidusByte project
+(https://github.com/berksemerci/nidusbyte).
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this software except in compliance with the License.
+You may obtain a copy of the License at:
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+
+------------------------------------------------------------------------
+Third-Party Components, Bundled Fonts, and External Runtimes
+------------------------------------------------------------------------
+
+NidusByte bundles open-source JavaScript/TypeScript libraries, Rust crates,
+and SIL Open Font License 1.1 (OFL-1.1) typefaces, and invokes the external
+llama.cpp (`llama-server`, MIT License) inference runtime.
+
+Complete third-party copyright notices, license attributions, MPL-2.0
+source-availability disclosures, and full OFL-1.1 license texts are
+included in:
+
+  - THIRD_PARTY_NOTICES.md
+  - licenses/fonts/OFL-1.1-*.txt
+  - sbom.cdx.json
+
+AI model weights downloaded from Hugging Face Hub or imported locally are
+NOT part of NidusByte and are governed exclusively by their respective
+upstream publisher licenses (see MODEL_LICENSE_POLICY.md).
+
+Trademarks, logos, and brand assets ("NidusByte", the Anatolian Wild Sheep
+emblem, and the motto "Native by Nature. Intelligent by Design.") are
+excluded from the Apache-2.0 license grant (see TRADEMARKS.md).

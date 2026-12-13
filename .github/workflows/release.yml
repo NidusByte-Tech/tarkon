@@ -22,15 +22,26 @@ jobs:
 
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
+      - uses: dtolnay/rust-toolchain@stable
+
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
+      - run: pnpm audit:licenses
       - run: pnpm generate:sbom
 
       - uses: actions/upload-artifact@v4
         with:
-          name: sbom-cyclonedx
-          path: sbom.cdx.json
+          name: sbom-and-legal
+          path: |
+            sbom.cdx.json
+            LICENSE
+            NOTICE
+            THIRD_PARTY_NOTICES.md
+            MODEL_LICENSE_POLICY.md
+            PRIVACY.md
+            DISCLAIMER.md
+            TRADEMARKS.md
 
   build-bundles:
     name: Build (${{ matrix.label }})

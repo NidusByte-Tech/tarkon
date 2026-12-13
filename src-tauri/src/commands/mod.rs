@@ -326,10 +326,24 @@ pub fn installation_start(
         )
     };
 
+    let resolved_commit_sha = commit_sha
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("main")
+        .to_string();
+
+    // Enforce revision-bound license acceptance before enqueuing any Hugging Face download.
+    crate::services::licenses::verify_license_acceptance(
+        &state.storage.root,
+        &repo_id,
+        &resolved_commit_sha,
+    )?;
+
     let job = state.downloads.enqueue_download(
         StartDownloadParams {
             repo_id,
-            commit_sha: commit_sha.unwrap_or_else(|| "main".to_string()),
+            commit_sha: resolved_commit_sha,
             group_id,
             files,
         },
@@ -564,9 +578,16 @@ pub async fn offline_export(
             .storage
             .models_dir_or_override(settings.models_dir.as_deref())
     };
+    let app_data_root = state.storage.root.clone();
     let exports_dir = state.storage.root.join("exports");
     tokio::task::spawn_blocking(move || {
-        export_offline_bundle(&models_dir, &exports_dir, &model_id, target_dir.as_deref())
+        export_offline_bundle(
+            &models_dir,
+            &exports_dir,
+            &app_data_root,
+            &model_id,
+            target_dir.as_deref(),
+        )
     })
     .await
     .map_err(|e| AppError {

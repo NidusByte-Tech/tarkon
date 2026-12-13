@@ -14,6 +14,7 @@ use crate::domain::{
     AppError, ErrorCode, InstalledFileRecord, InstalledModelManifest, ModelProvenance,
 };
 use crate::security::safe_join;
+use crate::services::licenses::verify_offline_export_allowed;
 use crate::services::models::{
     compute_file_sha256_and_check_gguf, list_installed_models, write_manifest_atomic,
 };
@@ -41,6 +42,12 @@ pub struct OfflineBundleManifest {
     pub commit_sha: String,
     pub group_id: String,
     pub quantization: Option<String>,
+    #[serde(default)]
+    pub license_type: Option<String>,
+    #[serde(default)]
+    pub license_url: Option<String>,
+    #[serde(default)]
+    pub license_hash: Option<String>,
     pub files: Vec<OfflineBundleFileEntry>,
     pub redistribution_notice: String,
 }
@@ -56,9 +63,12 @@ pub struct OfflineExportResult {
 }
 
 /// Exports an installed model into a self-contained, SHA-256 verified offline bundle directory.
+/// Strictly blocks models whose license is unspecified (`unknown`), unverified for the installed
+/// revision, gated, or redistribution-restricted.
 pub fn export_offline_bundle(
     models_root: &Path,
     exports_root: &Path,
+    app_data_root: &Path,
     model_id: &str,
     custom_target_dir: Option<&str>,
 ) -> Result<OfflineExportResult, AppError> {
@@ -72,6 +82,9 @@ pub fn export_offline_bundle(
             retryable: false,
             details: None,
         })?;
+
+    // Strict license & redistribution gate BEFORE creating directories or copying weights.
+    let verified_license = verify_offline_export_allowed(app_data_root, &model)?;
 
     if model.files.is_empty() {
         return Err(AppError::invalid_input(
@@ -150,9 +163,10 @@ pub fn export_offline_bundle(
         });
     }
 
-    let redistribution_notice =
-        "Model weights remain governed by their original upstream license. Verify redistribution permissions before sharing this bundle outside your own devices."
-            .to_string();
+    let redistribution_notice = format!(
+        "Model weights remain governed by their original upstream license ({} — {}). Verify all upstream attribution and redistribution terms before sharing this bundle outside your own devices.",
+        verified_license.license_type, verified_license.license_url
+    );
 
     let manifest = OfflineBundleManifest {
         schema_version: BUNDLE_SCHEMA_VERSION,
@@ -164,6 +178,9 @@ pub fn export_offline_bundle(
         commit_sha: model.commit_sha,
         group_id: model.group_id,
         quantization: model.quantization,
+        license_type: Some(verified_license.license_type),
+        license_url: Some(verified_license.license_url),
+        license_hash: Some(verified_license.license_hash),
         files: entries,
         redistribution_notice: redistribution_notice.clone(),
     };
@@ -380,11 +397,34 @@ pub fn import_offline_bundle(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::services::licenses::{record_license_acceptance, RecordLicenseAcceptanceInput};
     use crate::services::models::import_local_gguf;
+
+    fn accept_license(
+        app_data_root: &Path,
+        model: &InstalledModelManifest,
+        license_type: &str,
+        gated: bool,
+    ) {
+        record_license_acceptance(
+            app_data_root,
+            RecordLicenseAcceptanceInput {
+                model_id: model.repo_id.clone(),
+                publisher: Some("test-org".to_string()),
+                model_revision: model.commit_sha.clone(),
+                license_type: license_type.to_string(),
+                license_url: format!("https://huggingface.co/{}", model.repo_id),
+                license_text: None,
+                gated,
+            },
+        )
+        .unwrap();
+    }
 
     #[test]
     fn exports_and_imports_offline_bundle_completely_offline() {
         let tmp = tempfile::tempdir().unwrap();
+        let app_data = tmp.path().join("app_data");
         let src_models = tmp.path().join("src_models");
         let exports = tmp.path().join("exports");
         let dst_models = tmp.path().join("dst_models");
@@ -394,10 +434,18 @@ mod tests {
         let gguf = tmp.path().join("tiny-Q4_K_M.gguf");
         std::fs::write(&gguf, [b"GGUF".as_slice(), &[11u8; 508]].concat()).unwrap();
         let imported = import_local_gguf(&src_models, gguf.to_str().unwrap()).unwrap();
+        accept_license(&app_data, &imported, "apache-2.0", false);
 
-        let exported = export_offline_bundle(&src_models, &exports, &imported.id, None)
-            .expect("export should succeed");
+        let exported = export_offline_bundle(&src_models, &exports, &app_data, &imported.id, None)
+            .expect("export with permissive accepted license should succeed");
         assert_eq!(exported.file_count, 1);
+
+        let manifest_raw =
+            std::fs::read_to_string(PathBuf::from(&exported.bundle_dir).join(BUNDLE_MANIFEST_NAME))
+                .unwrap();
+        let manifest: OfflineBundleManifest = serde_json::from_str(&manifest_raw).unwrap();
+        assert_eq!(manifest.license_type.as_deref(), Some("apache-2.0"));
+        assert!(manifest.license_hash.is_some());
 
         let restored = import_offline_bundle(&dst_models, &exported.bundle_dir)
             .expect("offline import should succeed");
@@ -407,8 +455,46 @@ mod tests {
     }
 
     #[test]
+    fn blocks_offline_export_for_unknown_or_restricted_or_gated_licenses() {
+        let tmp = tempfile::tempdir().unwrap();
+        let app_data = tmp.path().join("app_data");
+        let src_models = tmp.path().join("src_models");
+        let exports = tmp.path().join("exports");
+        std::fs::create_dir_all(&src_models).unwrap();
+
+        let gguf = tmp.path().join("restricted-Q4_K_M.gguf");
+        std::fs::write(&gguf, [b"GGUF".as_slice(), &[33u8; 252]].concat()).unwrap();
+        let imported = import_local_gguf(&src_models, gguf.to_str().unwrap()).unwrap();
+
+        // 1. Missing / unknown license -> blocked
+        let err_unknown =
+            export_offline_bundle(&src_models, &exports, &app_data, &imported.id, None)
+                .expect_err("model with unknown/missing license must be blocked");
+        assert_eq!(err_unknown.code, ErrorCode::InvalidInput);
+        assert!(err_unknown.message.contains("Offline export blocked"));
+
+        // 2. Restricted license (llama3) -> blocked
+        accept_license(&app_data, &imported, "llama3", false);
+        let err_restricted =
+            export_offline_bundle(&src_models, &exports, &app_data, &imported.id, None)
+                .expect_err("model with restricted license must be blocked");
+        assert_eq!(err_restricted.code, ErrorCode::InvalidInput);
+        assert!(err_restricted.message.contains("restricted"));
+
+        // 3. Gated model even with apache-2.0 -> blocked
+        let app_data_gated = tmp.path().join("app_data_gated");
+        accept_license(&app_data_gated, &imported, "apache-2.0", true);
+        let err_gated =
+            export_offline_bundle(&src_models, &exports, &app_data_gated, &imported.id, None)
+                .expect_err("gated model must be blocked from offline export");
+        assert_eq!(err_gated.code, ErrorCode::InvalidInput);
+        assert!(err_gated.message.contains("gated"));
+    }
+
+    #[test]
     fn rejects_tampered_sha256_bundle() {
         let tmp = tempfile::tempdir().unwrap();
+        let app_data = tmp.path().join("app_data");
         let src_models = tmp.path().join("src_models");
         let exports = tmp.path().join("exports");
         let dst_models = tmp.path().join("dst_models");
@@ -418,7 +504,9 @@ mod tests {
         let gguf = tmp.path().join("tamper-Q4_K_M.gguf");
         std::fs::write(&gguf, [b"GGUF".as_slice(), &[22u8; 252]].concat()).unwrap();
         let imported = import_local_gguf(&src_models, gguf.to_str().unwrap()).unwrap();
-        let exported = export_offline_bundle(&src_models, &exports, &imported.id, None).unwrap();
+        accept_license(&app_data, &imported, "mit", false);
+        let exported =
+            export_offline_bundle(&src_models, &exports, &app_data, &imported.id, None).unwrap();
 
         // Tamper 1 byte inside the exported GGUF file.
         let exported_file = PathBuf::from(&exported.bundle_dir)
@@ -452,6 +540,9 @@ mod tests {
             commit_sha: "abc123".to_string(),
             group_id: "evil.gguf".to_string(),
             quantization: None,
+            license_type: None,
+            license_url: None,
+            license_hash: None,
             files: vec![OfflineBundleFileEntry {
                 relative_path: "../../escape.gguf".to_string(),
                 size_bytes: 16,

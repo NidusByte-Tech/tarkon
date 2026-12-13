@@ -669,10 +669,12 @@ export const ipcClient = {
         modelRevision: input.modelRevision,
         licenseType: input.licenseType,
         licenseUrl: input.licenseUrl,
+        licenseTextSha256: null,
+        gated: input.gated ?? false,
         licenseHash: "preview",
         acceptedAt: new Date().toISOString(),
         accepted: true,
-        acceptanceTextVersion: "1.0",
+        acceptanceTextVersion: "1.1",
       };
     }
     return invokeTyped<LicenseAcceptanceRecord>("license_accept", { input });

@@ -577,6 +577,8 @@ export interface LicenseAcceptanceRecord {
   modelRevision: string;
   licenseType: string;
   licenseUrl: string;
+  licenseTextSha256?: string | null;
+  gated?: boolean;
   licenseHash: string;
   acceptedAt: string;
   accepted: boolean;
@@ -589,4 +591,6 @@ export interface RecordLicenseAcceptanceInput {
   modelRevision: string;
   licenseType: string;
   licenseUrl: string;
+  licenseText?: string | null;
+  gated?: boolean;
 }

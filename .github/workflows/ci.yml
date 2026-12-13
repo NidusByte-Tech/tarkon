@@ -35,6 +35,27 @@ jobs:
       - name: Build
         run: pnpm build
 
+  license-audit:
+    name: License Compliance Audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Audit transitive npm, Cargo, and font licenses
+        run: pnpm audit:licenses
+
   rust:
     name: Rust (${{ matrix.os }})
     strategy:
