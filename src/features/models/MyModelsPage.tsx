@@ -6,6 +6,7 @@ import {
   Cpu,
   Database,
   Download,
+  ExternalLink,
   FolderPlus,
   PackageCheck,
   Play,
@@ -20,6 +21,7 @@ import { useTranslation } from "react-i18next";
 
 import { EmptyState } from "@/components/EmptyState";
 import { formatBytes } from "@/lib/format/bytes";
+import { ipcClient } from "@/lib/ipc/client";
 import type {
   CustomAssistantProfile,
   GgufMetadataReport,
@@ -266,11 +268,28 @@ export function MyModelsPage({
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-0.5 font-mono text-[10px] uppercase text-[var(--text-secondary)]">
-                        {model.provenance === "local"
-                          ? t("pages.models.provenanceLocal")
-                          : t("pages.models.provenanceHf")}
-                      </span>
+                      {model.provenance === "local" ? (
+                        <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-0.5 font-mono text-[10px] uppercase text-[var(--text-secondary)]">
+                          {t("pages.models.provenanceLocal")}
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void ipcClient.openExternalUrl(
+                              `https://huggingface.co/${model.repoId}`,
+                            )
+                          }
+                          title={`https://huggingface.co/${model.repoId}`}
+                          className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-0.5 font-mono text-[10px] uppercase text-[var(--accent-primary)] transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary-soft)]"
+                        >
+                          <span>{t("pages.models.provenanceHf")}</span>
+                          <ExternalLink
+                            className="h-2.5 w-2.5"
+                            aria-hidden="true"
+                          />
+                        </button>
+                      )}
                       <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-0.5 font-mono text-[10px] uppercase text-[var(--text-primary)]">
                         {model.format ?? "gguf"}
                       </span>

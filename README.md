@@ -64,10 +64,16 @@
     </td>
     <td width="50%">
       <img src="docs/screenshots/my-models.jpg" alt="My Models, LoRA Profiles, and Offline Bundles" />
-      <p align="center"><em>Local model store with GGUF metadata inspector, custom assistants, LoRA profiles &amp; offline bundles</em></p>
+      <p align="center"><em>Local model store with direct Hugging Face links, GGUF inspector, LoRA profiles &amp; offline bundles</em></p>
     </td>
   </tr>
 </table>
+
+<p align="center">
+  <img src="docs/screenshots/downloads.jpg" alt="Modern Downloads Manager & Model History" width="760" />
+  <br />
+  <em>Modern Downloads Manager with live KPI telemetry, Active/History tabs, ETA, and SHA-256 verified install history.</em>
+</p>
 
 ### 2. Offline Playground, Document/Vision Analysis & Real Hardware Dashboard
 - **Offline Chat Studio:** Persistent multi-session chat history, rich Markdown & clean math formatting, quick-start prompts, per-model parameter persistence, **document context** (`.pdf`, `.docx`, `.txt`, `.md`, `.csv`, code), **multimodal vision (`mmproj`)** image attachments, and direct **`--lora` adapter** execution.
@@ -77,7 +83,7 @@
 <table>
   <tr>
     <td width="50%">
-      <img src="docs/screenshots/playground.jpg" alt="NidusByte Local Chat Playground" />
+      <img src="docs/screenshots/playground.png" alt="NidusByte Local Chat Playground" />
       <p align="center"><em>Offline streaming chat (<code>127.0.0.1</code>) with Eco / Balanced / Performance profiles, document &amp; image context</em></p>
     </td>
     <td width="50%">
@@ -89,7 +95,7 @@
 
 ### 3. Reproducible Benchmarks, Loopback Local API & Opt-In LAN Web Studio
 - **Standardized Local Benchmarks:** Repeatable `1 warmup + 3 measured runs` measuring TTFT and tokens/sec on your real hardware.
-- **Loopback Local API Gateway (`127.0.0.1`):** Disabled by default; Bearer-authenticated, rate-limited, CORS-scoped OpenAI-compatible endpoints (`/v1/models`, `/v1/chat/completions`) with copyable **cURL**, **VS Code (Continue/Cline)**, **Python**, and **Node.js** snippets.
+- **Loopback Local API Gateway (`127.0.0.1`):** Disabled by default; Bearer-authenticated, rate-limited, CORS-scoped **full OpenAI-compatible** endpoints (`/v1/models`, `/v1/chat/completions` with real-time **SSE streaming**, `/v1/completions`, and `/v1/embeddings`) with copyable **cURL**, **VS Code (Continue/Cline)**, **Python**, and **Node.js** snippets.
 - **Opt-In Private LAN Web Studio:** Disabled by default; binds strictly to your detected private RFC-1918 LAN IPv4 (**never `0.0.0.0`**) with 6-digit PIN + Bearer auth, per-IP rate limiting, active client tracking, and a self-contained offline responsive Web UI featuring Dark/Light corporate themes and rich Markdown/math rendering.
 
 <table>

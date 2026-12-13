@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use futures_util::StreamExt;
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -376,57 +377,148 @@ async fn handle_connection(
             let _ = write_json_response(&mut socket, "200 OK", cors_origin, &payload).await;
         }
         ("POST", "/v1/chat/completions") => {
-            let status = runtime.status();
-            let Some(rt_port) = status.port else {
-                let _ = write_json_response(
-                    &mut socket,
-                    "503 Service Unavailable",
-                    cors_origin,
-                    r#"{"error":{"message":"No local model is currently running in NidusByte."}}"#,
-                )
-                .await;
-                return;
-            };
-
-            let upstream_url = format!("http://{LOOPBACK_HOST}:{rt_port}/v1/chat/completions");
-            match http
-                .post(upstream_url)
-                .header("Content-Type", "application/json")
-                .body(body.to_vec())
-                .send()
-                .await
-            {
-                Ok(resp) => {
-                    let code = resp.status();
-                    let text = resp.text().await.unwrap_or_default();
-                    let status_line = format!(
-                        "{} {}",
-                        code.as_u16(),
-                        code.canonical_reason().unwrap_or("OK")
-                    );
-                    let _ =
-                        write_json_response(&mut socket, &status_line, cors_origin, &text).await;
-                }
-                Err(_) => {
-                    let _ = write_json_response(
-                        &mut socket,
-                        "502 Bad Gateway",
-                        cors_origin,
-                        r#"{"error":{"message":"Failed to reach local llama-server runtime."}}"#,
-                    )
-                    .await;
-                }
-            }
+            proxy_openai_endpoint(
+                &mut socket,
+                &http,
+                &runtime,
+                "/v1/chat/completions",
+                body,
+                cors_origin,
+                true,
+            )
+            .await;
+        }
+        ("POST", "/v1/completions") => {
+            proxy_openai_endpoint(
+                &mut socket,
+                &http,
+                &runtime,
+                "/v1/completions",
+                body,
+                cors_origin,
+                true,
+            )
+            .await;
+        }
+        ("POST", "/v1/embeddings") => {
+            proxy_openai_endpoint(
+                &mut socket,
+                &http,
+                &runtime,
+                "/v1/embeddings",
+                body,
+                cors_origin,
+                false,
+            )
+            .await;
         }
         _ => {
             let _ = write_json_response(
                 &mut socket,
                 "404 Not Found",
                 cors_origin,
-                r#"{"error":{"message":"Endpoint not supported by NidusByte Local API subset."}}"#,
+                r#"{"error":{"message":"Endpoint not supported by NidusByte Local API."}}"#,
             )
             .await;
         }
+    }
+}
+
+fn wants_sse_stream(body: &[u8]) -> bool {
+    serde_json::from_slice::<serde_json::Value>(body)
+        .ok()
+        .and_then(|v| v.get("stream").and_then(|s| s.as_bool()))
+        .unwrap_or(false)
+}
+
+async fn proxy_openai_endpoint(
+    socket: &mut tokio::net::TcpStream,
+    http: &Client,
+    runtime: &RuntimeSupervisor,
+    endpoint: &str,
+    body: &[u8],
+    cors_origin: Option<&str>,
+    allow_stream: bool,
+) {
+    let status = runtime.status();
+    let Some(rt_port) = status.port else {
+        let _ = write_json_response(
+            socket,
+            "503 Service Unavailable",
+            cors_origin,
+            r#"{"error":{"message":"No local model is currently running in NidusByte."}}"#,
+        )
+        .await;
+        return;
+    };
+
+    let upstream_url = format!("http://{LOOPBACK_HOST}:{rt_port}{endpoint}");
+    let stream_requested = allow_stream && wants_sse_stream(body);
+
+    match http
+        .post(upstream_url)
+        .header("Content-Type", "application/json")
+        .body(body.to_vec())
+        .send()
+        .await
+    {
+        Ok(resp) => {
+            let code = resp.status();
+            if stream_requested && code.is_success() {
+                let cors_headers = format_cors_headers(cors_origin);
+                let head = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream; charset=utf-8\r\nCache-Control: no-cache\r\nTransfer-Encoding: chunked\r\n{cors_headers}Connection: close\r\n\r\n"
+                );
+                if socket.write_all(head.as_bytes()).await.is_err() {
+                    return;
+                }
+                let mut stream = resp.bytes_stream();
+                while let Some(chunk_res) = stream.next().await {
+                    let Ok(chunk) = chunk_res else {
+                        break;
+                    };
+                    if chunk.is_empty() {
+                        continue;
+                    }
+                    let size_line = format!("{:x}\r\n", chunk.len());
+                    if socket.write_all(size_line.as_bytes()).await.is_err()
+                        || socket.write_all(&chunk).await.is_err()
+                        || socket.write_all(b"\r\n").await.is_err()
+                    {
+                        return;
+                    }
+                    let _ = socket.flush().await;
+                }
+                let _ = socket.write_all(b"0\r\n\r\n").await;
+                let _ = socket.shutdown().await;
+            } else {
+                let text = resp.text().await.unwrap_or_default();
+                let status_line = format!(
+                    "{} {}",
+                    code.as_u16(),
+                    code.canonical_reason().unwrap_or("OK")
+                );
+                let _ = write_json_response(socket, &status_line, cors_origin, &text).await;
+            }
+        }
+        Err(_) => {
+            let _ = write_json_response(
+                socket,
+                "502 Bad Gateway",
+                cors_origin,
+                r#"{"error":{"message":"Failed to reach local llama-server runtime."}}"#,
+            )
+            .await;
+        }
+    }
+}
+
+fn format_cors_headers(cors_origin: Option<&str>) -> String {
+    match cors_origin {
+        Some(origin) => format!(
+            "Access-Control-Allow-Origin: {origin}\r\nAccess-Control-Allow-Headers: Authorization, Content-Type\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
+        ),
+        None => String::new(),
     }
 }
 
@@ -454,12 +546,7 @@ async fn write_json_response(
     cors_origin: Option<&str>,
     body: &str,
 ) -> std::io::Result<()> {
-    let cors_headers = match cors_origin {
-        Some(origin) => format!(
-            "Access-Control-Allow-Origin: {origin}\r\nAccess-Control-Allow-Headers: Authorization, Content-Type\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
-        ),
-        None => String::new(),
-    };
+    let cors_headers = format_cors_headers(cors_origin);
     let resp = format!(
         "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n{cors_headers}Connection: close\r\n\r\n{body}",
         body.len()
@@ -552,5 +639,42 @@ mod tests {
         // 5. Stop cleanly
         let stopped = gateway.stop().unwrap();
         assert!(!stopped.running);
+    }
+
+    #[tokio::test]
+    async fn supports_sse_stream_detection_and_embeddings_completions_routes() {
+        assert!(wants_sse_stream(br#"{"model":"local","stream":true}"#));
+        assert!(!wants_sse_stream(br#"{"model":"local","stream":false}"#));
+        assert!(!wants_sse_stream(br#"{"model":"local"}"#));
+
+        let tmp = tempfile::tempdir().unwrap();
+        let runtime = Arc::new(RuntimeSupervisor::new(tmp.path().to_path_buf()));
+        let gateway = LocalApiGateway::new();
+        let started = gateway
+            .start(
+                ApiServerStartConfig {
+                    port: Some(0),
+                    allowed_origins: None,
+                    rate_limit_per_min: Some(20),
+                },
+                runtime,
+            )
+            .await
+            .expect("gateway start");
+
+        let client = Client::new();
+        for endpoint in ["/v1/chat/completions", "/v1/completions", "/v1/embeddings"] {
+            let resp = client
+                .post(format!("http://127.0.0.1:{}{endpoint}", started.port))
+                .header("Authorization", format!("Bearer {}", started.api_key))
+                .json(&serde_json::json!({ "model": "local", "stream": true }))
+                .send()
+                .await
+                .unwrap();
+            // Route is recognized and authenticated -> 503 because no model is running (not 404).
+            assert_eq!(resp.status(), reqwest::StatusCode::SERVICE_UNAVAILABLE);
+        }
+
+        let _ = gateway.stop();
     }
 }
