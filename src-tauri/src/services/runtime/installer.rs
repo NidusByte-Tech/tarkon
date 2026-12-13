@@ -261,18 +261,24 @@ pub async fn install_llama_cpp_release(
     drop(file);
 
     // Extract archive using OS `tar` with discrete arguments (no shell string interpolation).
-    let tar_output = Command::new("tar")
+    let mut tar_cmd = Command::new("tar");
+    tar_cmd
         .arg("-xf")
         .arg(&archive_path)
         .arg("-C")
-        .arg(&extract_dir)
-        .output()
-        .map_err(|e| AppError {
-            code: ErrorCode::InternalError,
-            message: format!("Failed to invoke archive extractor (tar): {e}"),
-            retryable: false,
-            details: None,
-        })?;
+        .arg(&extract_dir);
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        tar_cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    let tar_output = tar_cmd.output().map_err(|e| AppError {
+        code: ErrorCode::InternalError,
+        message: format!("Failed to invoke archive extractor (tar): {e}"),
+        retryable: false,
+        details: None,
+    })?;
 
     if !tar_output.status.success() {
         let stderr = String::from_utf8_lossy(&tar_output.stderr);

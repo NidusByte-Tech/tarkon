@@ -168,23 +168,28 @@ impl RuntimeSupervisor {
         let args = build_llama_server_args(model_path, port, &config);
 
         self.set_state(RuntimeState::Starting);
-        let child = Command::new(&binary)
-            .args(&args)
+        let mut cmd = Command::new(&binary);
+        cmd.args(&args)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(|e| {
-                let msg = format!("Failed to spawn llama-server: {e}");
-                self.set_state(RuntimeState::Error);
-                self.set_error(&msg);
-                AppError {
-                    code: ErrorCode::InternalError,
-                    message: msg,
-                    retryable: false,
-                    details: None,
-                }
-            })?;
+            .stderr(Stdio::piped());
+        #[cfg(target_os = "windows")]
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            cmd.creation_flags(CREATE_NO_WINDOW);
+        }
+        let child = cmd.spawn().map_err(|e| {
+            let msg = format!("Failed to spawn llama-server: {e}");
+            self.set_state(RuntimeState::Error);
+            self.set_error(&msg);
+            AppError {
+                code: ErrorCode::InternalError,
+                message: msg,
+                retryable: false,
+                details: None,
+            }
+        })?;
 
         {
             let mut active = self
