@@ -548,3 +548,18 @@ export interface TrainingDatasetStatus {
   count: number;
   path: string;
 }
+
+export interface WorkspaceBackupResult {
+  backupDir: string;
+  fileCount: number;
+  totalBytes: number;
+  createdAt: string;
+}
+
+export interface WorkspaceBackupRestoreResult {
+  restoredFiles: number;
+  totalBytes: number;
+  settingsRestored: boolean;
+  chatsRestored: number;
+  assistantsRestored: number;
+}

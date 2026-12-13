@@ -1102,6 +1102,33 @@ export function App() {
             onSaveHfToken={handleSaveHfToken}
             onRemoveHfToken={handleRemoveHfToken}
             onClearCatalogCache={handleClearCatalogCache}
+            onExportBackup={async () => {
+              try {
+                return await ipcClient.workspaceBackupExport();
+              } catch (err) {
+                setIpcError(normalizeIpcError(err));
+                return null;
+              }
+            }}
+            onImportBackup={async (backupDir) => {
+              try {
+                const res = await ipcClient.workspaceBackupImport(backupDir);
+                const [reloadedSettings, reloadedChats, reloadedAssts] =
+                  await Promise.all([
+                    ipcClient.settingsGet(),
+                    ipcClient.chatSessionsList(),
+                    ipcClient.assistantsList(),
+                  ]);
+                setSettings(reloadedSettings);
+                setChatSessions(reloadedChats);
+                setAssistants(reloadedAssts);
+                void i18n.changeLanguage(reloadedSettings.language);
+                return res;
+              } catch (err) {
+                setIpcError(normalizeIpcError(err));
+                return null;
+              }
+            }}
           />
         );
       case "about":

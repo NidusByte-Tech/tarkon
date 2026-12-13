@@ -2,7 +2,7 @@
   "brand": {
     "name": "NidusByte",
     "motto": "Native by Nature. Intelligent by Design.",
-    "stageBadge": "v0.7.0 — LAN Web UI"
+    "stageBadge": "v0.8.0 — Backup & Migration"
   },
   "common": {
     "unknown": "Unknown"
@@ -461,6 +461,13 @@
       "cacheHint": "Clears cached Hugging Face search and model detail responses.",
       "clearCache": "Clear Cache",
       "cacheCleared": "Cleared",
+      "backupTitle": "Workspace Backup & Migration (SHA-256)",
+      "backupHint": "Export or restore settings, chat history, custom assistants, model preferences, benchmarks, and local JSONL datasets with SHA-256 verification (OS keychain secrets excluded).",
+      "exportBackupAction": "Export Backup",
+      "backupExported": "SHA-256 verified backup created ({{count}} files):",
+      "restorePlaceholder": "e.g. C:\\Users\\...\\nidusbyte-backup-...",
+      "restoreAction": "Restore Backup",
+      "backupRestored": "Restore complete: {{files}} files ({{chats}} chats, {{assistants}} assistants).",
       "updatesTitle": "Application Updates (GitHub Releases)",
       "updatesHint": "Check berksemerci/nidusbyte on GitHub Releases for newer versions. Blocked automatically when Offline Mode is enabled.",
       "checkingUpdates": "Checking...",

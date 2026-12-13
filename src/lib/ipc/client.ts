@@ -33,6 +33,8 @@ import type {
   Settings,
   SettingsPatch,
   TrainingDatasetStatus,
+  WorkspaceBackupRestoreResult,
+  WorkspaceBackupResult,
 } from "./types";
 
 declare global {
@@ -528,6 +530,29 @@ export const ipcClient = {
       throw desktopRuntimeRequiredError("LAN PIN rotation");
     }
     return invokeTyped<LanWebStatus>("lan_web_rotate_pin");
+  },
+
+  async workspaceBackupExport(
+    targetDir?: string,
+  ): Promise<WorkspaceBackupResult> {
+    if (!isTauriRuntime()) {
+      throw desktopRuntimeRequiredError("Workspace backup export");
+    }
+    return invokeTyped<WorkspaceBackupResult>("workspace_backup_export", {
+      targetDir: targetDir ?? null,
+    });
+  },
+
+  async workspaceBackupImport(
+    backupDir: string,
+  ): Promise<WorkspaceBackupRestoreResult> {
+    if (!isTauriRuntime()) {
+      throw desktopRuntimeRequiredError("Workspace backup restore");
+    }
+    return invokeTyped<WorkspaceBackupRestoreResult>(
+      "workspace_backup_import",
+      { backupDir },
+    );
   },
 
   async chatSessionsList(): Promise<ChatSession[]> {

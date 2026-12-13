@@ -11,6 +11,7 @@
 
 pub mod api_server;
 pub mod assistants;
+pub mod backup;
 pub mod benchmark;
 pub mod catalog;
 pub mod chats;

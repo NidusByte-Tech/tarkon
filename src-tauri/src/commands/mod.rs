@@ -1056,6 +1056,33 @@ pub fn lan_web_rotate_pin(
     state.lan_web.rotate_pin()
 }
 
+/// Exports the full local NidusByte workspace (settings, chats, assistants, prefs, benchmarks, dataset)
+/// into a SHA-256 verified backup directory.
+#[tauri::command]
+pub fn workspace_backup_export(
+    state: State<'_, AppState>,
+    target_dir: Option<String>,
+) -> Result<crate::services::backup::WorkspaceBackupResult, AppError> {
+    crate::services::backup::export_workspace_backup(&state.storage.root, target_dir.as_deref())
+}
+
+/// Verifies SHA-256 integrity and restores a NidusByte workspace backup directory.
+#[tauri::command]
+pub fn workspace_backup_import(
+    state: State<'_, AppState>,
+    backup_dir: String,
+) -> Result<crate::services::backup::WorkspaceBackupRestoreResult, AppError> {
+    let result =
+        crate::services::backup::import_workspace_backup(&state.storage.root, &backup_dir)?;
+    if result.settings_restored {
+        let reloaded = state.storage.load_settings();
+        if let Ok(mut guard) = state.settings.lock() {
+            *guard = reloaded;
+        }
+    }
+    Ok(result)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

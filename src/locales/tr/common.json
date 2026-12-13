@@ -2,7 +2,7 @@
   "brand": {
     "name": "NidusByte",
     "motto": "Native by Nature. Intelligent by Design.",
-    "stageBadge": "v0.7.0 — Yerel Ağ Web Arayüzü"
+    "stageBadge": "v0.8.0 — Yedekleme & Taşıma"
   },
   "common": {
     "unknown": "Bilinmiyor"
@@ -461,6 +461,13 @@
       "cacheHint": "Yerel Hugging Face arama ve model detay önbelleğini temizler.",
       "clearCache": "Önbelleği Temizle",
       "cacheCleared": "Temizlendi",
+      "backupTitle": "Çalışma Alanı Yedekleme ve Taşıma (SHA-256)",
+      "backupHint": "Ayarlar, sohbet geçmişi, özel asistanlar, model tercihleri, performans testleri ve yerel JSONL veri setini SHA-256 doğrulamalı klasör olarak dışa/içe aktarın (anahtarlık sırları hariç).",
+      "exportBackupAction": "Yedek Dışa Aktar",
+      "backupExported": "SHA-256 doğrulamalı yedek oluşturuldu ({{count}} dosya):",
+      "restorePlaceholder": "Örn. C:\\Users\\...\\nidusbyte-backup-...",
+      "restoreAction": "Yedekten Geri Yükle",
+      "backupRestored": "Geri yükleme tamamlandı: {{files}} dosya ({{chats}} sohbet, {{assistants}} asistan).",
       "updatesTitle": "Uygulama Güncellemeleri (GitHub Releases)",
       "updatesHint": "Yeni sürümler için berksemerci/nidusbyte GitHub Releases sayfasını kontrol edin. Çevrimdışı Mod etkinse istek gönderilmez.",
       "checkingUpdates": "Kontrol ediliyor...",

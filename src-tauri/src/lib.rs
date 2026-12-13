@@ -176,6 +176,8 @@ pub fn run() {
             commands::lan_web_start,
             commands::lan_web_stop,
             commands::lan_web_rotate_pin,
+            commands::workspace_backup_export,
+            commands::workspace_backup_import,
             commands::chat_sessions_list,
             commands::chat_session_save,
             commands::chat_session_delete,

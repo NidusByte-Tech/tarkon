@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { KeyRound } from "lucide-react";
+import { Archive, KeyRound, Upload } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { SegmentedControl } from "@/components/SegmentedControl";
@@ -9,6 +9,8 @@ import type {
   Settings,
   SettingsPatch,
   ThemeMode,
+  WorkspaceBackupRestoreResult,
+  WorkspaceBackupResult,
 } from "@/lib/ipc/types";
 
 interface SettingsPageProps {
@@ -18,6 +20,10 @@ interface SettingsPageProps {
   onSaveHfToken: (token: string) => Promise<void>;
   onRemoveHfToken: () => Promise<void>;
   onClearCatalogCache: () => Promise<void>;
+  onExportBackup?: () => Promise<WorkspaceBackupResult | null>;
+  onImportBackup?: (
+    backupDir: string,
+  ) => Promise<WorkspaceBackupRestoreResult | null>;
 }
 
 const LANGUAGES: readonly Language[] = ["tr", "en"];
@@ -30,6 +36,8 @@ export function SettingsPage({
   onSaveHfToken,
   onRemoveHfToken,
   onClearCatalogCache,
+  onExportBackup,
+  onImportBackup,
 }: SettingsPageProps) {
   const { t } = useTranslation();
   const [tokenInput, setTokenInput] = useState("");
@@ -38,6 +46,14 @@ export function SettingsPage({
     settings.modelsDir ?? "",
   );
   const [cacheCleared, setCacheCleared] = useState(false);
+  const [lastBackup, setLastBackup] = useState<WorkspaceBackupResult | null>(
+    null,
+  );
+  const [restoreDir, setRestoreDir] = useState("");
+  const [lastRestore, setLastRestore] =
+    useState<WorkspaceBackupRestoreResult | null>(null);
+  const [isBackingUp, setIsBackingUp] = useState(false);
+  const [isRestoring, setIsRestoring] = useState(false);
 
   async function handleTokenSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -347,6 +363,94 @@ export function SettingsPage({
           </button>
         </div>
       </section>
+
+      {onExportBackup && onImportBackup ? (
+        <section className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display text-base font-semibold text-[var(--text-primary)]">
+                {t("pages.settings.backupTitle")}
+              </h2>
+              <p className="mt-1 text-xs text-[var(--text-muted)]">
+                {t("pages.settings.backupHint")}
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={isBackingUp}
+              onClick={() => {
+                setIsBackingUp(true);
+                void onExportBackup()
+                  .then((res) => {
+                    if (res) setLastBackup(res);
+                  })
+                  .finally(() => setIsBackingUp(false));
+              }}
+              className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-primary-fg)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
+            >
+              <Archive className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t("pages.settings.exportBackupAction")}</span>
+            </button>
+          </div>
+
+          {lastBackup ? (
+            <div className="mt-3 rounded-[var(--radius-sm)] border border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] px-3 py-2 text-xs text-[var(--text-primary)]">
+              <p className="font-semibold text-[var(--accent-primary)]">
+                {t("pages.settings.backupExported", {
+                  count: lastBackup.fileCount,
+                })}
+              </p>
+              <p className="mt-0.5 break-all font-mono text-[11px] text-[var(--text-secondary)]">
+                {lastBackup.backupDir}
+              </p>
+            </div>
+          ) : null}
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!restoreDir.trim()) return;
+              setIsRestoring(true);
+              void onImportBackup(restoreDir.trim())
+                .then((res) => {
+                  if (res) {
+                    setLastRestore(res);
+                    setRestoreDir("");
+                  }
+                })
+                .finally(() => setIsRestoring(false));
+            }}
+            className="mt-4 flex flex-col gap-2 border-t border-[var(--border-subtle)] pt-4 sm:flex-row"
+          >
+            <input
+              type="text"
+              value={restoreDir}
+              onChange={(e) => setRestoreDir(e.target.value)}
+              placeholder={t("pages.settings.restorePlaceholder")}
+              aria-label={t("pages.settings.restoreAction")}
+              className="flex-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={isRestoring || !restoreDir.trim()}
+              className="inline-flex items-center justify-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-[var(--accent-primary-fg)] disabled:opacity-50"
+            >
+              <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t("pages.settings.restoreAction")}</span>
+            </button>
+          </form>
+
+          {lastRestore ? (
+            <p className="mt-2 font-mono text-xs text-[var(--accent-primary)]">
+              {t("pages.settings.backupRestored", {
+                files: lastRestore.restoredFiles,
+                chats: lastRestore.chatsRestored,
+                assistants: lastRestore.assistantsRestored,
+              })}
+            </p>
+          ) : null}
+        </section>
+      ) : null}
     </div>
   );
 }

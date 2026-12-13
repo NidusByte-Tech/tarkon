@@ -1,6 +1,6 @@
 [package]
 name = "nidusbyte"
-version = "0.7.0"
+version = "0.8.0"
 description = "NidusByte — Local AI model discovery, installation, and management desktop app"
 authors = ["NidusByte Contributors"]
 license = "Apache-2.0"
