@@ -163,6 +163,8 @@
       },
       "workingSetLabel": "Est. Working Set",
       "safetyMarginLabel": "Safety Margin",
+      "ramBadgeTooltipFits": "Estimated model memory (weights + KV cache + runtime overhead): {{estimated}} GB. Available safe memory budget: {{budget}} GB. Remaining headroom: +{{margin}} GB.",
+      "ramBadgeTooltipExceeds": "Estimated model memory (weights + KV cache + runtime overhead): {{estimated}} GB. Available safe memory budget: {{budget}} GB. Exceeds budget by {{excess}} GB.",
       "memoryFallbackBanner": "Live available memory (RAM/VRAM) could not be measured; compatibility estimates fell back to total physical memory with a conservative reserve.",
       "memoryPressureBanner": "Elevated system memory pressure or swap usage detected ({{level}}); safe memory headroom has been reduced conservatively.",
       "viewPlan": "View Install Plan",

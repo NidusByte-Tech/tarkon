@@ -163,6 +163,8 @@
       },
       "workingSetLabel": "Tahmini Bellek",
       "safetyMarginLabel": "Güvenlik Payı",
+      "ramBadgeTooltipFits": "Tahmini model belleği (ağırlıklar + KV önbellek + çalışma payı): {{estimated}} GB. Kullanılabilir güvenli bellek bütçesi: {{budget}} GB. Kalan güvenlik payı: +{{margin}} GB.",
+      "ramBadgeTooltipExceeds": "Tahmini model belleği (ağırlıklar + KV önbellek + çalışma payı): {{estimated}} GB. Kullanılabilir güvenli bellek bütçesi: {{budget}} GB. Bütçeyi {{excess}} GB aşıyor.",
       "memoryFallbackBanner": "Kullanılabilir bellek (RAM/VRAM) canlı olarak ölçülemedi; uyumluluk tahminleri güvenlik payı düşülerek toplam fiziksel bellek üzerinden hesaplandı.",
       "memoryPressureBanner": "Sistemde yüksek bellek baskısı veya swap kullanımı algılandı ({{level}}); güvenli bellek bütçesi ihtiyatlı olarak daraltıldı.",
       "viewPlan": "Kurulum Planını Gör",

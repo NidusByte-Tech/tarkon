@@ -445,12 +445,26 @@ pub fn evaluate_compatibility(
     }
 
     // Unified memory must never be double-counted with discrete VRAM.
-    // Aggregate VRAM across all discrete GPUs for multi-GPU tensor-split support.
-    let vram_fallback_used = !snapshot.memory.is_unified_memory
-        && snapshot
+    // Only flag VRAM fallback when the primary GPU (highest VRAM capacity) lacks
+    // live available VRAM; secondary/integrated adapters (e.g. Win32_VideoController iGPUs)
+    // should not trigger a false-positive fallback warning when a discrete GPU is measured live.
+    let primary_gpu_with_vram = if snapshot.memory.is_unified_memory {
+        None
+    } else {
+        snapshot
             .gpus
             .iter()
-            .any(|g| g.available_vram_bytes.is_none() && g.total_vram_bytes.is_some());
+            .filter(|g| g.available_vram_bytes.or(g.total_vram_bytes).is_some())
+            .max_by_key(|g| {
+                (
+                    g.total_vram_bytes.or(g.available_vram_bytes).unwrap_or(0),
+                    g.available_vram_bytes.is_some(),
+                )
+            })
+    };
+    let vram_fallback_used = primary_gpu_with_vram
+        .map(|g| g.available_vram_bytes.is_none() && g.total_vram_bytes.is_some())
+        .unwrap_or(false);
     if vram_fallback_used {
         memory_warnings.push(
             "Available GPU VRAM could not be measured; falling back to total GPU VRAM for estimation."
@@ -1750,5 +1764,61 @@ mod tests {
         assert!(summary.multi_gpu_detected);
         assert_eq!(summary.discrete_gpu_count, 2);
         assert_eq!(summary.tier, HardwareTier::Workstation);
+    }
+
+    #[test]
+    fn vram_fallback_ignores_secondary_igpu_when_primary_discrete_gpu_is_measured_live() {
+        let mut snapshot = make_snapshot(32, Some(8), false, 200);
+        // Simulate Windows Win32_VideoController integrated GPU alongside live-measured NVIDIA GPU.
+        snapshot.gpus.push(GpuInfo {
+            name: Some("Intel(R) UHD Graphics".to_string()),
+            vendor: GpuVendor::Intel,
+            driver_version: Some("31.0.101.5186".to_string()),
+            backend: AccelerationBackend::Vulkan,
+            total_vram_bytes: Some(GIB),
+            available_vram_bytes: None,
+            unified_memory: false,
+            source: "win32-cim".to_string(),
+            confidence: Confidence::Medium,
+        });
+
+        let files = vec![make_gguf(
+            "model-7b-Q4_K_M.gguf",
+            Some(4 * GIB),
+            Some("Q4_K_M"),
+            None,
+        )];
+        let report = evaluate_compatibility(
+            "org/model-7b",
+            &files,
+            &snapshot,
+            RuntimeProfile::Balanced,
+            "general-chat",
+        );
+        assert!(
+            !report.memory_fallback_used,
+            "secondary iGPU without live VRAM should not trigger fallback when primary GPU has live VRAM"
+        );
+    }
+
+    #[test]
+    fn vram_fallback_triggers_when_primary_gpu_lacks_live_vram() {
+        let mut snapshot = make_snapshot(32, Some(8), false, 200);
+        snapshot.gpus[0].available_vram_bytes = None;
+
+        let files = vec![make_gguf(
+            "model-7b-Q4_K_M.gguf",
+            Some(4 * GIB),
+            Some("Q4_K_M"),
+            None,
+        )];
+        let report = evaluate_compatibility(
+            "org/model-7b",
+            &files,
+            &snapshot,
+            RuntimeProfile::Balanced,
+            "general-chat",
+        );
+        assert!(report.memory_fallback_used);
     }
 }

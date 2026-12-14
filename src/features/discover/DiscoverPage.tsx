@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   AlertTriangle,
@@ -83,31 +83,13 @@ function extractParamBillions(repoId: string, modelName: string): number | null 
 interface ModelClassification {
   category: ClassifiedCategory;
   estimatedGb: number | null;
-  marginGb: number | null;
+  budgetGb: number | null;
 }
 
 function classifyModelWithMemory(
   model: CatalogModelSummary,
   hardwareSnapshot?: HardwareSnapshot | null,
 ): ModelClassification {
-  const tagsLower = model.tags.map((t) => t.toLowerCase());
-  const isSupportedFormat =
-    model.hasGguf ||
-    tagsLower.includes("safetensors") ||
-    tagsLower.includes("onnx") ||
-    tagsLower.includes("mlx");
-  if (!isSupportedFormat) {
-    return { category: "incompatible", estimatedGb: null, marginGb: null };
-  }
-  if (
-    tagsLower.includes("mlx") &&
-    !model.hasGguf &&
-    hardwareSnapshot &&
-    !hardwareSnapshot.memory.isUnifiedMemory
-  ) {
-    return { category: "incompatible", estimatedGb: null, marginGb: null };
-  }
-
   // Match Rust compatibility.rs safe memory budget (available RAM minus OS reserve, pressure scaling, or GPU VRAM)
   const totalRamBytes = hardwareSnapshot?.memory.totalBytes ?? null;
   const availRamBytes =
@@ -132,25 +114,65 @@ function classifyModelWithMemory(
   const effectiveBudgetGb = Math.max(vramBudgetGb, ramBudgetGb);
 
   const paramsB = extractParamBillions(model.repoId, model.modelName);
-  if (paramsB !== null) {
-    // Conservative working set (weights + KV cache + compute buffer + runtime overhead)
-    const estimatedGb = paramsB * 0.85 + 1.5;
-    const marginGb = effectiveBudgetGb - estimatedGb;
+  // Conservative working set (weights + KV cache + compute buffer + runtime overhead)
+  const estimatedGb = paramsB !== null ? paramsB * 0.85 + 1.5 : null;
+  const budgetGb = estimatedGb !== null ? effectiveBudgetGb : null;
+
+  const tagsLower = model.tags.map((t) => t.toLowerCase());
+  const isSupportedFormat =
+    model.hasGguf ||
+    tagsLower.includes("safetensors") ||
+    tagsLower.includes("onnx") ||
+    tagsLower.includes("mlx");
+  if (!isSupportedFormat) {
+    return { category: "incompatible", estimatedGb, budgetGb };
+  }
+  if (
+    tagsLower.includes("mlx") &&
+    !model.hasGguf &&
+    hardwareSnapshot &&
+    !hardwareSnapshot.memory.isUnifiedMemory
+  ) {
+    return { category: "incompatible", estimatedGb, budgetGb };
+  }
+
+  if (estimatedGb !== null) {
     if (estimatedGb > effectiveBudgetGb) {
-      return { category: "incompatible", estimatedGb, marginGb };
+      return { category: "incompatible", estimatedGb, budgetGb };
     }
     if (
       estimatedGb <= effectiveBudgetGb * 0.65 &&
       !model.gated &&
       Boolean(model.license)
     ) {
-      return { category: "recommended", estimatedGb, marginGb };
+      return { category: "recommended", estimatedGb, budgetGb };
     }
-    return { category: "compatible", estimatedGb, marginGb };
+    return { category: "compatible", estimatedGb, budgetGb };
   }
 
   // Never blindly mark unknown-size models as "recommended"
-  return { category: "compatible", estimatedGb: null, marginGb: null };
+  return { category: "compatible", estimatedGb: null, budgetGb: null };
+}
+
+function isVramFallbackUsed(snapshot: HardwareSnapshot): boolean {
+  if (snapshot.memory.isUnifiedMemory) return false;
+  const gpusWithVram = snapshot.gpus.filter(
+    (g) => g.availableVramBytes !== null || g.totalVramBytes !== null,
+  );
+  if (gpusWithVram.length === 0) return false;
+  const primaryGpu = gpusWithVram.reduce((best, gpu) => {
+    const bestCap = best.totalVramBytes ?? best.availableVramBytes ?? 0;
+    const gpuCap = gpu.totalVramBytes ?? gpu.availableVramBytes ?? 0;
+    if (gpuCap !== bestCap) {
+      return gpuCap > bestCap ? gpu : best;
+    }
+    return gpu.availableVramBytes !== null && best.availableVramBytes === null
+      ? gpu
+      : best;
+  });
+  return (
+    primaryGpu.availableVramBytes === null && primaryGpu.totalVramBytes !== null
+  );
 }
 
 function reportToCategory(report: CompatibilityReport): ClassifiedCategory {
@@ -363,7 +385,11 @@ export function DiscoverPage({
   const [profile, setProfile] = useState<RuntimeProfile>("balanced");
   const [result, setResult] = useState<CatalogSearchResponse | null>(null);
   const [cursorHistory, setCursorHistory] = useState<(string | null)[]>([]);
-  const [currentCursor, setCurrentCursor] = useState<string | null>(null);
+  const currentCursorRef = useRef<string | null>(null);
+  const requestSeqRef = useRef(0);
+  const hasLoadedRef = useRef(false);
+  const prevFilterKeyRef = useRef(`${formatFilter}|${sort}`);
+  const resultsTopRef = useRef<HTMLDivElement | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<AppError | null>(null);
 
@@ -388,6 +414,9 @@ export function DiscoverPage({
       forceRefresh?: boolean;
       paginationAction?: "reset" | "next" | "prev";
     }) => {
+      const reqId = ++requestSeqRef.current;
+      const action = opts?.paginationAction ?? "reset";
+      const prevCursorBeforeReq = currentCursorRef.current;
       setIsLoading(true);
       setError(null);
       try {
@@ -406,25 +435,41 @@ export function DiscoverPage({
           cursor: nextCur ?? undefined,
           forceRefresh: opts?.forceRefresh ?? false,
         });
+        if (reqId !== requestSeqRef.current) {
+          return;
+        }
+        hasLoadedRef.current = true;
         setResult(resp);
-        const action = opts?.paginationAction ?? "reset";
         if (action === "reset") {
           setCursorHistory([]);
-          setCurrentCursor(null);
+          currentCursorRef.current = null;
         } else if (action === "next") {
-          setCursorHistory((prev) => [...prev, currentCursor]);
-          setCurrentCursor(nextCur);
+          setCursorHistory((prev) => [...prev, prevCursorBeforeReq]);
+          currentCursorRef.current = nextCur;
+          resultsTopRef.current?.scrollIntoView?.({
+            behavior: "smooth",
+            block: "start",
+          });
         } else if (action === "prev") {
           setCursorHistory((prev) => prev.slice(0, -1));
-          setCurrentCursor(nextCur);
+          currentCursorRef.current = nextCur;
+          resultsTopRef.current?.scrollIntoView?.({
+            behavior: "smooth",
+            block: "start",
+          });
         }
       } catch (err) {
+        if (reqId !== requestSeqRef.current) {
+          return;
+        }
         setError(normalizeIpcError(err));
       } finally {
-        setIsLoading(false);
+        if (reqId === requestSeqRef.current) {
+          setIsLoading(false);
+        }
       }
     },
-    [currentCursor, formatFilter, query, searchFn, sort],
+    [formatFilter, query, searchFn, sort],
   );
 
   const openDetails = useCallback(
@@ -536,7 +581,7 @@ export function DiscoverPage({
         item,
         category: verifiedCategories[item.repoId] ?? info.category,
         estimatedGb: info.estimatedGb,
-        marginGb: info.marginGb,
+        budgetGb: info.budgetGb,
       };
     });
   }, [result, hardwareSnapshot, verifiedCategories]);
@@ -545,10 +590,7 @@ export function DiscoverPage({
     hardwareSnapshot &&
       ((hardwareSnapshot.memory.availableBytes === null &&
         hardwareSnapshot.memory.totalBytes !== null) ||
-        (!hardwareSnapshot.memory.isUnifiedMemory &&
-          hardwareSnapshot.gpus.some(
-            (g) => g.availableVramBytes === null && g.totalVramBytes !== null,
-          ))),
+        isVramFallbackUsed(hardwareSnapshot)),
   );
   const memoryPressureLevel =
     hardwareSnapshot?.memory.pressureLevel &&
@@ -575,13 +617,24 @@ export function DiscoverPage({
   }, [classifiedItems, categoryFilter]);
 
   useEffect(() => {
+    const filterKey = `${formatFilter}|${sort}`;
+    const filterChanged = filterKey !== prevFilterKeyRef.current;
+    prevFilterKeyRef.current = filterKey;
+
+    if (filterChanged && hasLoadedRef.current) {
+      void runSearch({ paginationAction: "reset" });
+      return;
+    }
+
+    if (query.trim().length < 2) {
+      return;
+    }
+
     const timer = window.setTimeout(() => {
-      if (query.trim().length >= 2) {
-        void runSearch();
-      }
+      void runSearch({ paginationAction: "reset" });
     }, 350);
     return () => window.clearTimeout(timer);
-  }, [query, runSearch]);
+  }, [formatFilter, query, runSearch, sort]);
 
   return (
     <div className="space-y-5">
@@ -801,13 +854,46 @@ export function DiscoverPage({
           }
         />
       ) : result.items.length === 0 ? (
-        <EmptyState
-          icon={Compass}
-          title={t("pages.discover.noResultsTitle")}
-          description={t("pages.discover.noResultsBody")}
-        />
-      ) : (
         <div className="space-y-4">
+          <EmptyState
+            icon={Compass}
+            title={t("pages.discover.noResultsTitle")}
+            description={t("pages.discover.noResultsBody")}
+          />
+          {cursorHistory.length > 0 ? (
+            <div className="flex items-center justify-between gap-3 pt-1">
+              <button
+                type="button"
+                disabled={isLoading}
+                onClick={() => {
+                  const prevCursor =
+                    cursorHistory[cursorHistory.length - 1] ?? null;
+                  void runSearch({
+                    cursor: prevCursor,
+                    paginationAction: "prev",
+                  });
+                }}
+                className="flex-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-2 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] disabled:opacity-40"
+              >
+                {t("pages.discover.prevPage")}
+              </button>
+              <span className="shrink-0 font-mono text-xs text-[var(--text-muted)]">
+                {t("pages.discover.pageNumber", {
+                  page: cursorHistory.length + 1,
+                })}
+              </span>
+              <button
+                type="button"
+                disabled
+                className="flex-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-2 text-xs font-medium text-[var(--text-primary)] transition-colors disabled:opacity-40"
+              >
+                {t("pages.discover.nextPage")}
+              </button>
+            </div>
+          ) : null}
+        </div>
+      ) : (
+        <div ref={resultsTopRef} className="space-y-4">
           {memoryFallbackActive || memoryPressureLevel ? (
             <div
               role="status"
@@ -879,7 +965,7 @@ export function DiscoverPage({
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              {filteredItems.map(({ item, category, estimatedGb, marginGb }) => {
+              {filteredItems.map(({ item, category, estimatedGb, budgetGb }) => {
                 const isSelected = selectedRepoId === item.repoId;
                 const formatTag = item.hasGguf
                   ? "GGUF"
@@ -925,17 +1011,41 @@ export function DiscoverPage({
                         >
                           {t(`pages.discover.categories.${category}`)}
                         </span>
-                        {category === "recommended" &&
-                        estimatedGb !== null &&
-                        marginGb !== null ? (
-                          <span
-                            title={`${t("pages.discover.workingSetLabel")}: ~${estimatedGb.toFixed(1)} GiB • ${t("pages.discover.safetyMarginLabel")}: +${Math.max(0, marginGb).toFixed(1)} GiB`}
-                            className="whitespace-nowrap rounded border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]"
-                          >
-                            ~{estimatedGb.toFixed(1)} GiB • +
-                            {Math.max(0, marginGb).toFixed(1)} GiB
-                          </span>
-                        ) : null}
+                        {estimatedGb !== null && budgetGb !== null
+                          ? (() => {
+                              const diff = budgetGb - estimatedGb;
+                              const ramTooltip =
+                                diff >= 0
+                                  ? t("pages.discover.ramBadgeTooltipFits", {
+                                      estimated: estimatedGb.toFixed(1),
+                                      budget: budgetGb.toFixed(1),
+                                      margin: diff.toFixed(1),
+                                    })
+                                  : t("pages.discover.ramBadgeTooltipExceeds", {
+                                      estimated: estimatedGb.toFixed(1),
+                                      budget: budgetGb.toFixed(1),
+                                      excess: Math.abs(diff).toFixed(1),
+                                    });
+                              return (
+                                <span className="group relative inline-flex">
+                                  <span
+                                    tabIndex={0}
+                                    title={ramTooltip}
+                                    className="cursor-help whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-px font-mono text-[9px] leading-tight text-[var(--text-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-secondary)]"
+                                  >
+                                    {estimatedGb.toFixed(1)} GB /{" "}
+                                    {budgetGb.toFixed(1)} GB
+                                  </span>
+                                  <span
+                                    role="tooltip"
+                                    className="pointer-events-none invisible absolute right-0 top-full z-30 mt-1.5 w-60 rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--bg-surface-elevated)] px-2.5 py-2 text-[11px] leading-relaxed text-[var(--text-secondary)] opacity-0 shadow-lg transition-opacity duration-150 group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100"
+                                  >
+                                    {ramTooltip}
+                                  </span>
+                                </span>
+                              );
+                            })()
+                          : null}
                       </div>
                     </div>
 

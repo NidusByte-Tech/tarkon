@@ -182,9 +182,10 @@ impl CatalogService {
 fn build_search_cache_key(request: &CatalogSearchRequest, authenticated: bool) -> String {
     let filters = request.filters.clone().unwrap_or_default();
     format!(
-        "q={}|gguf={:?}|task={:?}|sort={:?}|limit={:?}|cursor={:?}|auth={}",
+        "q={}|gguf={:?}|format={:?}|task={:?}|sort={:?}|limit={:?}|cursor={:?}|auth={}",
         request.query.as_deref().unwrap_or("").trim().to_lowercase(),
         filters.gguf_only,
+        filters.format,
         filters.task,
         filters.sort,
         filters.limit,
@@ -489,5 +490,27 @@ mod tests {
         assert!(excerpt.contains("Safe text for users."));
         assert!(!excerpt.contains("script"));
         assert!(!excerpt.contains("evil()"));
+    }
+
+    #[test]
+    fn search_cache_key_distinguishes_artifact_formats() {
+        let make_req = |format: Option<ArtifactFormat>| CatalogSearchRequest {
+            query: Some("qwen".to_string()),
+            filters: Some(CatalogSearchFilters {
+                gguf_only: Some(false),
+                format,
+                task: None,
+                sort: None,
+                limit: Some(20),
+            }),
+            cursor: None,
+            force_refresh: Some(false),
+        };
+        let key_st = build_search_cache_key(&make_req(Some(ArtifactFormat::Safetensors)), false);
+        let key_mlx = build_search_cache_key(&make_req(Some(ArtifactFormat::Mlx)), false);
+        let key_all = build_search_cache_key(&make_req(None), false);
+        assert_ne!(key_st, key_mlx);
+        assert_ne!(key_st, key_all);
+        assert_ne!(key_mlx, key_all);
     }
 }
