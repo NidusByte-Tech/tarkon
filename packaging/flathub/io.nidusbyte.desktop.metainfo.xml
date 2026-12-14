@@ -26,6 +26,11 @@
   <launchable type="desktop-id">io.nidusbyte.desktop.desktop</launchable>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="1.1.1" date="2026-12-14">
+      <description>
+        <p>NidusByte v1.1.1 — pre-start memory guardrails, primary-GPU VRAM fallback fix, Discover pagination &amp; format cache fixes, and compact RAM badges with detailed tooltips across all category filters.</p>
+      </description>
+    </release>
     <release version="1.1.0" date="2026-12-13">
       <description>
         <p>NidusByte v1.1.0 — Hardware Intelligence: quant-aware &amp; exact GGUF KV-cache modeling, multi-GPU tensor split detection, layer offload estimation, max safe context calculation, and Hardware Intelligence dashboard.</p>

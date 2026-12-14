@@ -2,6 +2,14 @@
 
 All notable changes to **NidusByte** are documented in this file.
 
+## [1.1.1] — Live Memory Guardrails, Discover Pagination & Updater Improvements (2026-12-14)
+
+### Improvements & Fixes
+- **Pre-Start Memory Guardrails & Swap/Pressure Scoring:** Added live pre-start memory verification before launching models, swap and macOS/Windows/Linux memory pressure scaling, and in-app update installer improvements.
+- **Primary-GPU VRAM Fallback Logic:** Stopped secondary/integrated GPUs (such as Windows `Win32_VideoController` iGPUs without live VRAM counters) from triggering false-positive memory fallback banners when a primary discrete GPU is measured live.
+- **Discover Pagination & Catalog Caching:** Fixed Next/Previous page navigation resetting back to Page 1 during active queries, prevented out-of-order response races, preserved Previous Page navigation on trailing empty pages, re-ran searches on format/sort changes, and included `filters.format` in backend catalog search cache keys.
+- **Compact RAM Badges Across All Filters:** Displayed compact pill-shaped `X.X GB / Y.Y GB` memory badges with detailed hover tooltips across All, Recommended, Compatible, and Incompatible tabs.
+
 ## [1.1.0] — Hardware Intelligence (2026-12-13)
 
 ### Highlights
