@@ -1,6 +1,6 @@
 [package]
 name = "nidusbyte"
-version = "1.1.1"
+version = "1.1.2"
 default-run = "nidusbyte"
 description = "NidusByte — Local AI model discovery, installation, and management desktop app"
 authors = ["NidusByte Contributors"]

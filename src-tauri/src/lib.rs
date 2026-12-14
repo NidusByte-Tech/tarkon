@@ -86,6 +86,7 @@ pub fn run() {
                     }
                     "quit" => {
                         if let Some(state) = app.try_state::<AppState>() {
+                            state.downloads.cancel_paused_on_exit();
                             let _ = state.runtime.stop_model();
                         }
                         app.exit(0);
@@ -125,6 +126,7 @@ pub fn run() {
                     api.prevent_close();
                     let _ = window.hide();
                 } else if let Some(state) = window.try_state::<AppState>() {
+                    state.downloads.cancel_paused_on_exit();
                     let _ = state.runtime.stop_model();
                 }
             }

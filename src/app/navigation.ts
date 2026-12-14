@@ -5,6 +5,7 @@ import {
   Compass,
   Cpu,
   Download,
+  Globe,
   Info,
   LayoutDashboard,
   Server,
@@ -20,7 +21,9 @@ export type NavRouteId =
   | "playground"
   | "hardware"
   | "benchmark"
+  | "aiEngine"
   | "apiServer"
+  | "lanWeb"
   | "settings"
   | "about";
 
@@ -76,10 +79,22 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: Activity,
   },
   {
+    id: "aiEngine",
+    labelKey: "nav.aiEngine",
+    section: "system",
+    icon: Cpu,
+  },
+  {
     id: "apiServer",
     labelKey: "nav.apiServer",
     section: "system",
     icon: Server,
+  },
+  {
+    id: "lanWeb",
+    labelKey: "nav.lanWeb",
+    section: "system",
+    icon: Globe,
   },
   {
     id: "settings",

@@ -1,6 +1,6 @@
 # NidusByte Privacy Policy (Local-First & Zero Telemetry)
 
-**Last updated:** 2026-12-13  
+**Last updated:** 2026-12-14  
 **Data Controller / Maintainer:** Berk Semerci & NidusByte Contributors  
 **Repository:** https://github.com/berksemerci/nidusbyte
 
@@ -26,7 +26,7 @@ NidusByte **never** collects, transmits, sells, or shares:
 All application state remains strictly on your local machine inside your OS user data directory:
 
 - **Application settings & preferences** (language, theme, offline mode, model storage directory, resource limits)
-- **Downloaded or imported AI model files** and integrity manifests
+- **Downloaded or imported AI model files**, integrity manifests, and **local download history** (`download_history.json`)
 - **Local chat sessions, assistants, and benchmark metrics**
 - **Local model license acceptance records** (`license_acceptances.json`)
 - **Optional Hugging Face access token**, stored exclusively in your operating system's native credential store (Windows Credential Manager, macOS Keychain, or Linux Secret Service) — never in plain-text logs, frontend state, or offline model exports
@@ -52,7 +52,7 @@ Hardware specifications are **never** sent to Hugging Face or any external serve
 ## 4. Local API & Optional LAN Web Studio
 
 - The local inference server (`llama-server`) and Local API bind strictly to `127.0.0.1` (loopback) by default and are never exposed to the public internet.
-- If you explicitly enable the optional PIN-protected LAN Web Studio, traffic stays within your local network under your direct control.
+- If you explicitly enable the optional PIN-protected LAN Web Studio (from the dedicated **LAN Web** page), traffic stays within your local network under your direct control.
 
 ---
 

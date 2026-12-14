@@ -16,3 +16,11 @@ Per [`docs/PROJECT_SPEC.md`](PROJECT_SPEC.md) §14 and §19, **`v1.0.0`** must n
 ## 3. Legal, Brand & Accessibility Sign-Off
 - [ ] Confirm trademark/domain/motto clearance for `NidusByte` and `Native by Nature. Intelligent by Design.`.
 - [ ] Manual visual verification of small app icons (`16x16`–`64x64`) and WCAG 2.2 AA contrast audit in dark and light themes across TR/EN locales.
+
+## 4. Mandatory Pre-Release License & Legal Review (Every Release)
+Before tagging and publishing **any** release (`vX.Y.Z`), verify:
+- [ ] Run `node scripts/audit-licenses.mjs` and confirm `0` npm violations, `0` Cargo violations, and `0` missing license artifacts.
+- [ ] Review `PRIVACY.md` for any new locally stored files/state, optional network endpoints, or UI features (e.g., LAN Web, AI Engine, Downloads history).
+- [ ] Review `NOTICE`, `MODEL_LICENSE_POLICY.md`, `DISCLAIMER.md`, and `TRADEMARKS.md` for any newly exposed runtimes, model formats, brand assets, or UI disclosures.
+- [ ] Confirm `THIRD_PARTY_NOTICES.md` and `sbom.cdx.json` are up to date (and regenerated per platform in `.github/workflows/release.yml`).
+- [ ] Confirm version strings match across `package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/tauri.conf.json`, `CHANGELOG.md`, `packaging/*`, and fallback UI labels.

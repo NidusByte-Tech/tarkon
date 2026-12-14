@@ -39,7 +39,7 @@ export function SegmentedControl<T extends string>({
     <div
       role="group"
       aria-label={ariaLabel}
-      className={`relative inline-grid items-center rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-0.5 ${heightClass} ${className}`}
+      className={`relative inline-grid items-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] p-0.5 ${heightClass} ${className}`}
       style={{
         gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))`,
       }}
@@ -47,10 +47,11 @@ export function SegmentedControl<T extends string>({
       {/* Smooth sliding active thumb */}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 rounded-[5px] bg-[var(--accent-primary-soft)] ring-1 ring-inset ring-[var(--accent-primary)]/25 transition-transform duration-200 ease-out"
+        className="pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 rounded-full bg-[var(--accent-primary)] transition-transform duration-200 ease-out"
         style={{
           width: `calc((100% - 4px) / ${count})`,
           transform: `translateX(${activeIndex * 100}%)`,
+          boxShadow: "var(--shadow-card)",
         }}
       />
 
@@ -63,10 +64,10 @@ export function SegmentedControl<T extends string>({
             disabled={disabled}
             aria-pressed={active}
             onClick={() => onChange(opt.value)}
-            className={`relative z-10 inline-flex h-full items-center justify-center truncate rounded-[5px] px-2.5 font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60 ${
+            className={`relative z-10 inline-flex h-full items-center justify-center truncate rounded-full px-3 font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60 ${
               active
-                ? "text-[var(--accent-primary)]"
-                : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                ? "font-semibold text-[var(--accent-primary-fg)]"
+                : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             }`}
           >
             {opt.label}

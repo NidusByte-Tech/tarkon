@@ -81,8 +81,8 @@ export function AboutPage({
                   Nidus
                   <span className="text-[var(--accent-primary)]">Byte</span>
                 </h2>
-                <span className="rounded-full border border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[var(--accent-primary)]">
-                  v{appInfo?.version ?? "1.1.0"}
+                <span className="rounded-full border border-[var(--border-accent-soft)] bg-[var(--accent-primary-soft)] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[var(--accent-primary)]">
+                  v{appInfo?.version ?? "1.1.2"}
                 </span>
               </div>
               <p className="mt-0.5 font-mono text-xs text-[var(--text-muted)]">
@@ -188,7 +188,7 @@ export function AboutPage({
                 </div>
 
                 {downloadedUpdate ? (
-                  <p className="rounded-[var(--radius-sm)] border border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] px-3 py-2 font-mono text-[11px] text-[var(--accent-primary)]">
+                  <p className="rounded-[var(--radius-sm)] border border-[var(--border-accent-soft)] bg-[var(--accent-primary-soft)] px-3 py-2 font-mono text-[11px] text-[var(--accent-primary)]">
                     {t("pages.settings.updateDownloadedNotice", {
                       path: downloadedUpdate.filePath,
                     })}

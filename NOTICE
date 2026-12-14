@@ -21,8 +21,10 @@ Third-Party Components, Bundled Fonts, and External Runtimes
 ------------------------------------------------------------------------
 
 NidusByte bundles open-source JavaScript/TypeScript libraries, Rust crates,
-and SIL Open Font License 1.1 (OFL-1.1) typefaces, and invokes the external
-llama.cpp (`llama-server`, MIT License) inference runtime.
+and SIL Open Font License 1.1 (OFL-1.1) typefaces, and invokes external
+user-installed inference runtimes such as llama.cpp (`llama-server`, MIT
+License) and, where optionally installed by the user, MLX LM (MIT License)
+or ONNX Runtime GenAI (MIT License).
 
 Complete third-party copyright notices, license attributions, MPL-2.0
 source-availability disclosures, and full OFL-1.1 license texts are

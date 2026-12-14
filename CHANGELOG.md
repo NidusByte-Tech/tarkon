@@ -2,6 +2,13 @@
 
 All notable changes to **NidusByte** are documented in this file.
 
+## [1.1.2] — UI Design Refresh, Dedicated AI Engine & LAN Web Pages, and Persistent Download History (2026-12-14)
+
+### Improvements & Fixes
+- **UI & Design Token Refresh:** Updated Paper & Ink visual tokens, component styling, window geometry, and added dedicated **AI Engine** (`aiEngine`) and **LAN Web** (`lanWeb`) navigation pages.
+- **Persistent Download History & Safe Cleanup:** Persisted local download history across restarts, cleaned up `.part` files upon job cancellation, and automatically cancelled paused downloads on application exit.
+- **Pre-Release Legal & License Alignment:** Updated `PRIVACY.md`, `NOTICE`, `MODEL_LICENSE_POLICY.md`, and `docs/release-checklist.md` to document local download history, optional external runtimes (MLX LM / ONNX Runtime GenAI), and mandatory pre-release legal/license verification.
+
 ## [1.1.1] — Live Memory Guardrails, Discover Pagination & Updater Improvements (2026-12-14)
 
 ### Improvements & Fixes

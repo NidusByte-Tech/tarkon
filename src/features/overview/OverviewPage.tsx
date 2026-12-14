@@ -5,8 +5,8 @@ import {
   Cpu,
   Download,
   Play,
+  Rocket,
   Server,
-  Sparkles,
   Terminal,
   Wifi,
 } from "lucide-react";
@@ -58,35 +58,35 @@ function UsageDonut({
   detail: string;
   accentColor: string;
 }) {
-  const radius = 23;
+  const radius = 25;
   const circumference = 2 * Math.PI * radius;
   const clamped = percent ?? 0;
   const dashOffset = circumference - (clamped / 100) * circumference;
 
   return (
-    <div className="flex flex-col items-center rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-2.5 text-center">
-      <div className="relative h-14 w-14">
+    <div className="flex items-center gap-3.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-4 py-3 text-left">
+      <div className="relative h-16 w-16 shrink-0">
         <svg
-          viewBox="0 0 60 60"
-          className="h-14 w-14 -rotate-90"
+          viewBox="0 0 64 64"
+          className="h-16 w-16 -rotate-90"
           aria-hidden="true"
         >
           <circle
-            cx="30"
-            cy="30"
+            cx="32"
+            cy="32"
             r={radius}
             fill="none"
-            stroke="var(--border-subtle)"
-            strokeWidth="5"
+            stroke="var(--ring-track)"
+            strokeWidth="5.5"
           />
           {percent !== null ? (
             <circle
-              cx="30"
-              cy="30"
+              cx="32"
+              cy="32"
               r={radius}
               fill="none"
               stroke={accentColor}
-              strokeWidth="5"
+              strokeWidth="5.5"
               strokeLinecap="round"
               strokeDasharray={circumference}
               strokeDashoffset={dashOffset}
@@ -94,19 +94,21 @@ function UsageDonut({
             />
           ) : null}
         </svg>
-        <span className="absolute inset-0 flex items-center justify-center font-mono text-[11px] font-semibold text-[var(--text-primary)]">
+        <span className="absolute inset-0 flex items-center justify-center font-mono text-sm font-bold tabular-nums text-[var(--text-primary)]">
           {percent !== null ? `${percent}%` : "—"}
         </span>
       </div>
-      <p className="mt-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-        {label}
-      </p>
-      <p
-        title={detail}
-        className="mt-0.5 max-w-full truncate font-mono text-[10px] text-[var(--text-secondary)]"
-      >
-        {detail}
-      </p>
+      <div className="min-w-0 flex-1">
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+          {label}
+        </p>
+        <p
+          title={detail}
+          className="mt-1 truncate font-mono text-xs font-medium text-[var(--text-primary)]"
+        >
+          {detail}
+        </p>
+      </div>
     </div>
   );
 }
@@ -203,7 +205,7 @@ export function OverviewPage({
             <button
               type="button"
               onClick={() => onNavigate("discover")}
-              className="inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] border border-transparent bg-[var(--accent-primary)] px-3.5 text-[11px] leading-none font-semibold text-[var(--accent-primary-fg)] transition-colors hover:bg-[var(--accent-primary-hover)]"
+              className="inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-transparent bg-[var(--accent-primary)] px-3.5 text-[11px] leading-none font-semibold text-[var(--accent-primary-fg)] transition-colors hover:bg-[var(--accent-primary-hover)]"
             >
               <Compass className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>{t("actions.openDiscover")}</span>
@@ -212,7 +214,7 @@ export function OverviewPage({
             <button
               type="button"
               onClick={() => onNavigate("playground")}
-              className="inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 text-[11px] leading-none font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)]"
+              className="inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-3.5 text-[11px] leading-none font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)]"
             >
               <Terminal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>{t("actions.openPlayground")}</span>
@@ -224,112 +226,110 @@ export function OverviewPage({
                 onClick={onOpenOnboarding}
                 title={t("actions.openOnboarding")}
                 aria-label={t("actions.openOnboarding")}
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
               >
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                <Rocket className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             ) : null}
           </div>
         </div>
       </section>
 
-      {/* Row 1: Hardware Telemetry Showcase (Donuts + Live Spec Pills) + Top 3 Installed Models */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <article
-          className="flex flex-col justify-between rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 lg:col-span-7"
-          style={{ boxShadow: "var(--shadow-card)" }}
-        >
-          <div>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Cpu
-                  className="h-4 w-4 text-[var(--accent-primary)]"
-                  aria-hidden="true"
-                />
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                  {t("pages.overview.hardwareCardTitle")}
-                </span>
-              </div>
-              {hardwareSnapshot ? (
-                <div className="flex items-center gap-2 font-mono text-[11px]">
-                  <span className="rounded-full border border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] px-2 py-0.5 font-semibold uppercase text-[var(--accent-primary)]">
-                    {hardwareSnapshot.capabilities.recommendedBackend}
-                  </span>
-                  {primaryGpu?.name ? (
-                    <span
-                      title={primaryGpu.name}
-                      className="max-w-[200px] truncate text-[var(--text-muted)]"
-                    >
-                      {primaryGpu.name}
-                    </span>
-                  ) : null}
-                </div>
-              ) : null}
+      {/* Row 1: Full-Width Hardware Profile Card */}
+      <article
+        className="flex flex-col justify-between rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"
+        style={{ boxShadow: "var(--shadow-card)" }}
+      >
+        <div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Cpu
+                className="h-4 w-4 text-[var(--accent-primary)]"
+                aria-hidden="true"
+              />
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                {t("pages.overview.hardwareCardTitle")}
+              </span>
             </div>
-
             {hardwareSnapshot ? (
-              <>
-                <div className="mt-3.5 grid grid-cols-3 gap-2.5">
-                  <UsageDonut
-                    label="RAM"
-                    percent={memPercent}
-                    detail={`${formatBytes(hardwareSnapshot.memory.availableBytes, unknown)} / ${formatBytes(hardwareSnapshot.memory.totalBytes, unknown)}`}
-                    accentColor="var(--accent-primary)"
-                  />
-                  <UsageDonut
-                    label="GPU VRAM"
-                    percent={vramPercent}
-                    detail={
-                      hardwareSnapshot.memory.isUnifiedMemory
-                        ? t("pages.hardware.unifiedMemory")
-                        : vramTotal !== null
-                          ? vramAvail !== null
-                            ? `${formatBytes(vramAvail, unknown)} / ${formatBytes(vramTotal, unknown)}`
-                            : formatBytes(vramTotal, unknown)
-                          : unknown
-                    }
-                    accentColor="var(--accent-secondary)"
-                  />
-                  <UsageDonut
-                    label={t("pages.overview.diskShortLabel")}
-                    percent={diskPercent}
-                    detail={`${formatBytes(hardwareSnapshot.targetDisk.availableBytes, unknown)} / ${formatBytes(hardwareSnapshot.targetDisk.totalBytes, unknown)}`}
-                    accentColor="var(--accent-primary)"
-                  />
-                </div>
-
-                {hwBadges.length > 0 ? (
-                  <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                    {hwBadges.map((badge) => (
-                      <span
-                        key={badge}
-                        className="rounded border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]"
-                      >
-                        {badge}
-                      </span>
-                    ))}
-                  </div>
+              <div className="flex items-center gap-2 font-mono text-[11px]">
+                <span className="rounded-full border border-[var(--border-accent-soft)] bg-[var(--accent-primary-soft)] px-2 py-0.5 font-semibold uppercase text-[var(--accent-primary)]">
+                  {hardwareSnapshot.capabilities.recommendedBackend}
+                </span>
+                {primaryGpu?.name ? (
+                  <span
+                    title={primaryGpu.name}
+                    className="max-w-[260px] truncate text-[var(--text-muted)]"
+                  >
+                    {primaryGpu.name}
+                  </span>
                 ) : null}
-              </>
-            ) : (
-              <p className="mt-4 text-xs leading-relaxed text-[var(--text-secondary)]">
-                {t("pages.overview.hardwareCardEmpty")}
-              </p>
-            )}
+              </div>
+            ) : null}
           </div>
 
+          {hardwareSnapshot ? (
+            <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-3">
+              <UsageDonut
+                label="RAM"
+                percent={memPercent}
+                detail={`${formatBytes(hardwareSnapshot.memory.availableBytes, unknown)} / ${formatBytes(hardwareSnapshot.memory.totalBytes, unknown)}`}
+                accentColor="var(--accent-primary)"
+              />
+              <UsageDonut
+                label="GPU VRAM"
+                percent={vramPercent}
+                detail={
+                  hardwareSnapshot.memory.isUnifiedMemory
+                    ? t("pages.hardware.unifiedMemory")
+                    : vramTotal !== null
+                      ? vramAvail !== null
+                        ? `${formatBytes(vramAvail, unknown)} / ${formatBytes(vramTotal, unknown)}`
+                        : formatBytes(vramTotal, unknown)
+                      : unknown
+                }
+                accentColor="var(--accent-secondary)"
+              />
+              <UsageDonut
+                label={t("pages.overview.diskShortLabel")}
+                percent={diskPercent}
+                detail={`${formatBytes(hardwareSnapshot.targetDisk.availableBytes, unknown)} / ${formatBytes(hardwareSnapshot.targetDisk.totalBytes, unknown)}`}
+                accentColor="var(--accent-primary)"
+              />
+            </div>
+          ) : (
+            <p className="mt-3 text-xs leading-relaxed text-[var(--text-secondary)]">
+              {t("pages.overview.hardwareCardEmpty")}
+            </p>
+          )}
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {hwBadges.map((badge) => (
+              <span
+                key={badge}
+                className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-2 py-0.5 font-mono text-[10px] text-[var(--text-muted)]"
+              >
+                {badge}
+              </span>
+            ))}
+          </div>
           <button
             type="button"
             onClick={() => onNavigate("hardware")}
-            className="mt-3.5 inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent-primary)] hover:underline"
+            className="ml-auto inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent-primary)] hover:underline"
           >
             <span>{t("actions.openHardware")}</span>
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
-        </article>
+        </div>
+      </article>
 
+      {/* Row 2: Installed Models (col-span-7, compact 3-row fit + Downloads link) + Stacked Local API & LAN Web (col-span-5) */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <article
-          className="flex flex-col justify-between rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 lg:col-span-5"
+          className="flex flex-col justify-between rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 lg:col-span-7"
           style={{ boxShadow: "var(--shadow-card)" }}
         >
           <div>
@@ -343,13 +343,13 @@ export function OverviewPage({
                   {t("pages.overview.modelsCardTitle")}
                 </span>
               </div>
-              <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-0.5 font-mono text-[11px] font-semibold text-[var(--text-primary)]">
+              <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-2 py-0.5 font-mono text-[11px] font-semibold text-[var(--text-primary)]">
                 {installedCount}
               </span>
             </div>
 
             {topModels.length > 0 ? (
-              <ul className="mt-3.5 space-y-2">
+              <ul className="mt-2.5 space-y-1.5">
                 {topModels.map((model) => {
                   const isActive =
                     isRuntimeRunning && runtimeStatus.activeModelId === model.id;
@@ -359,20 +359,20 @@ export function OverviewPage({
                         type="button"
                         onClick={() => onNavigate("playground")}
                         title={t("pages.overview.openInPlayground")}
-                        className={`group flex w-full items-center justify-between gap-2 rounded-[var(--radius-sm)] border px-3 py-2 text-left transition-colors ${
+                        className={`group flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-1.5 text-left transition-colors ${
                           isActive
-                            ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)]"
-                            : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] hover:border-[var(--border-strong)]"
+                            ? "border-[var(--border-accent-soft)] bg-[var(--accent-primary-soft)]"
+                            : "border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] hover:border-[var(--border-strong)]"
                         }`}
                       >
                         <div className="min-w-0">
                           <p
                             title={model.repoId}
-                            className="truncate text-xs font-medium text-[var(--text-primary)]"
+                            className="truncate text-xs font-medium leading-tight text-[var(--text-primary)]"
                           >
                             {model.repoId}
                           </p>
-                          <p className="font-mono text-[10px] text-[var(--text-muted)]">
+                          <p className="mt-0.5 font-mono text-[10px] leading-tight text-[var(--text-muted)]">
                             {(model.format ?? "gguf").toUpperCase()}
                             {model.quantization
                               ? ` • ${model.quantization}`
@@ -397,7 +397,7 @@ export function OverviewPage({
                 })}
               </ul>
             ) : (
-              <p className="mt-3.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+              <p className="mt-3 text-xs leading-relaxed text-[var(--text-secondary)]">
                 {installedCount > 0
                   ? t("pages.overview.modelsCardReady", {
                       count: installedCount,
@@ -407,152 +407,130 @@ export function OverviewPage({
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={() =>
-              onNavigate(isRuntimeRunning ? "playground" : "models")
-            }
-            className="mt-3.5 inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent-primary)] hover:underline"
-          >
-            <span>
-              {isRuntimeRunning
-                ? t("actions.openPlayground")
-                : t("actions.openModels")}
-            </span>
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-        </article>
-      </div>
-
-      {/* Row 2: 3-Column Compact Live Status Bento (Downloads + Local API + LAN Web Studio) */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <article
-          className="flex flex-col justify-between gap-2.5 rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3.5"
-          style={{ boxShadow: "var(--shadow-card)" }}
-        >
-          <div className="min-w-0">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5">
-                <Download
-                  className="h-3.5 w-3.5 text-[var(--text-muted)]"
-                  aria-hidden="true"
-                />
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                  {t("pages.overview.downloadsCardTitle")}
-                </span>
-              </div>
-              <span className="rounded-full bg-[var(--bg-canvas)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--text-primary)]">
-                {activeDownloadsCount}
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-2.5">
+            <button
+              type="button"
+              onClick={() =>
+                onNavigate(isRuntimeRunning ? "playground" : "models")
+              }
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent-primary)] hover:underline"
+            >
+              <span>
+                {isRuntimeRunning
+                  ? t("actions.openPlayground")
+                  : t("actions.openModels")}
               </span>
-            </div>
-            <p className="mt-1.5 truncate text-xs text-[var(--text-secondary)]">
-              {activeDownloadsCount > 0
-                ? t("pages.overview.downloadsActiveNotice", {
-                    count: activeDownloadsCount,
-                  })
-                : t("pages.overview.downloadsCardEmpty")}
-            </p>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigate("downloads")}
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-primary)] hover:underline"
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t("actions.openDownloads")}</span>
+              {activeDownloadsCount > 0 ? (
+                <span className="rounded-full bg-[var(--accent-primary-soft)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--accent-primary)]">
+                  {activeDownloadsCount}
+                </span>
+              ) : null}
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => onNavigate("downloads")}
-            className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-primary)] hover:underline"
-          >
-            <span>{t("actions.openDownloads")}</span>
-            <ArrowRight className="h-3 w-3" aria-hidden="true" />
-          </button>
         </article>
 
-        <article
-          className="flex flex-col justify-between gap-2.5 rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3.5"
-          style={{ boxShadow: "var(--shadow-card)" }}
-        >
-          <div className="min-w-0">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5">
-                <Server
-                  className="h-3.5 w-3.5 text-[var(--text-muted)]"
-                  aria-hidden="true"
-                />
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                  {t("pages.overview.apiCardTitle")}
+        <div className="flex flex-col gap-4 lg:col-span-5">
+          <article
+            className="flex flex-1 flex-col justify-between gap-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-4"
+            style={{ boxShadow: "var(--shadow-card)" }}
+          >
+            <div className="min-w-0">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <Server
+                    className="h-3.5 w-3.5 text-[var(--text-muted)]"
+                    aria-hidden="true"
+                  />
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                    {t("pages.overview.apiCardTitle")}
+                  </span>
+                </div>
+                <span
+                  className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                    apiServerStatus.running
+                      ? "bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
+                      : "bg-[var(--bg-surface-elevated)] text-[var(--text-muted)]"
+                  }`}
+                >
+                  {apiServerStatus.running
+                    ? t("pages.apiServer.running")
+                    : t("pages.apiServer.stopped")}
                 </span>
               </div>
-              <span
-                className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${
-                  apiServerStatus.running
-                    ? "bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
-                    : "bg-[var(--bg-canvas)] text-[var(--text-muted)]"
-                }`}
-              >
+              <p className="mt-2 truncate text-xs text-[var(--text-secondary)]">
                 {apiServerStatus.running
-                  ? t("pages.apiServer.running")
-                  : t("pages.apiServer.stopped")}
-              </span>
+                  ? t("pages.overview.apiRunningNotice", {
+                      port: apiServerStatus.port,
+                    })
+                  : t("pages.overview.apiStoppedNotice")}
+              </p>
             </div>
-            <p className="mt-1.5 truncate text-xs text-[var(--text-secondary)]">
-              {apiServerStatus.running
-                ? t("pages.overview.apiRunningNotice", {
-                    port: apiServerStatus.port,
-                  })
-                : t("pages.overview.apiStoppedNotice")}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => onNavigate("apiServer")}
-            className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-primary)] hover:underline"
-          >
-            <span>{t("nav.apiServer")}</span>
-            <ArrowRight className="h-3 w-3" aria-hidden="true" />
-          </button>
-        </article>
+            <button
+              type="button"
+              onClick={() => onNavigate("apiServer")}
+              className="inline-flex items-center gap-1 self-start text-xs font-medium text-[var(--accent-primary)] hover:underline"
+            >
+              <span>{t("nav.apiServer")}</span>
+              <ArrowRight className="h-3 w-3" aria-hidden="true" />
+            </button>
+          </article>
 
-        <article
-          className="flex flex-col justify-between gap-2.5 rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3.5"
-          style={{ boxShadow: "var(--shadow-card)" }}
-        >
-          <div className="min-w-0">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5">
-                <Wifi
-                  className="h-3.5 w-3.5 text-[var(--text-muted)]"
-                  aria-hidden="true"
-                />
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                  {t("pages.overview.lanCardTitle")}
+          <article
+            className="flex flex-1 flex-col justify-between gap-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-4"
+            style={{ boxShadow: "var(--shadow-card)" }}
+          >
+            <div className="min-w-0">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <Wifi
+                    className="h-3.5 w-3.5 text-[var(--text-muted)]"
+                    aria-hidden="true"
+                  />
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                    {t("pages.overview.lanCardTitle")}
+                  </span>
+                </div>
+                <span
+                  className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                    lanWebStatus?.running
+                      ? "bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
+                      : "bg-[var(--bg-surface-elevated)] text-[var(--text-muted)]"
+                  }`}
+                >
+                  {lanWebStatus?.running
+                    ? t("pages.apiServer.running")
+                    : t("pages.apiServer.stopped")}
                 </span>
               </div>
-              <span
-                className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${
-                  lanWebStatus?.running
-                    ? "bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
-                    : "bg-[var(--bg-canvas)] text-[var(--text-muted)]"
-                }`}
-              >
+              <p className="mt-2 truncate text-xs text-[var(--text-secondary)]">
                 {lanWebStatus?.running
-                  ? t("pages.apiServer.running")
-                  : t("pages.apiServer.stopped")}
-              </span>
+                  ? t("pages.overview.lanRunningNotice", {
+                      url: lanWebStatus.url,
+                      clients: lanWebStatus.activeClients.length,
+                    })
+                  : t("pages.overview.lanStoppedNotice")}
+              </p>
             </div>
-            <p className="mt-1.5 truncate text-xs text-[var(--text-secondary)]">
-              {lanWebStatus?.running
-                ? t("pages.overview.lanRunningNotice", {
-                    url: lanWebStatus.url,
-                    clients: lanWebStatus.activeClients.length,
-                  })
-                : t("pages.overview.lanStoppedNotice")}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => onNavigate("apiServer")}
-            className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-primary)] hover:underline"
-          >
-            <span>{t("nav.apiServer")}</span>
-            <ArrowRight className="h-3 w-3" aria-hidden="true" />
-          </button>
-        </article>
+            <button
+              type="button"
+              onClick={() => onNavigate("lanWeb")}
+              className="inline-flex items-center gap-1 self-start text-xs font-medium text-[var(--accent-primary)] hover:underline"
+            >
+              <span>{t("nav.lanWeb")}</span>
+              <ArrowRight className="h-3 w-3" aria-hidden="true" />
+            </button>
+          </article>
+        </div>
       </div>
     </div>
   );

@@ -9,7 +9,7 @@ interface BenchmarkPageProps {
   results: BenchmarkResult[];
   isRunning: boolean;
   onRunBenchmark: () => Promise<void>;
-  onGoToPlayground: () => void;
+  onGoToPlayground?: () => void;
 }
 
 export function BenchmarkPage({
@@ -17,7 +17,6 @@ export function BenchmarkPage({
   results,
   isRunning,
   onRunBenchmark,
-  onGoToPlayground,
 }: BenchmarkPageProps) {
   const { t } = useTranslation();
   const isModelRunning = runtimeStatus.state === "running";
@@ -25,7 +24,10 @@ export function BenchmarkPage({
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-wrap items-center justify-between gap-4 rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+      <section
+        className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5"
+        style={{ boxShadow: "var(--shadow-card)" }}
+      >
         <div>
           <h2 className="font-display text-base font-semibold text-[var(--text-primary)]">
             {t("pages.benchmark.runnerTitle")}
@@ -39,30 +41,19 @@ export function BenchmarkPage({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          {!isModelRunning ? (
-            <button
-              type="button"
-              onClick={onGoToPlayground}
-              className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)]"
-            >
-              {t("actions.openPlayground")}
-            </button>
-          ) : null}
-          <button
-            type="button"
-            disabled={!isModelRunning || isRunning}
-            onClick={() => void onRunBenchmark()}
-            className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-[var(--accent-primary-fg)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
-          >
-            <Play className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>
-              {isRunning
-                ? t("pages.benchmark.running")
-                : t("pages.benchmark.runAction")}
-            </span>
-          </button>
-        </div>
+        <button
+          type="button"
+          disabled={!isModelRunning || isRunning}
+          onClick={() => void onRunBenchmark()}
+          className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--accent-primary)] px-4 text-xs font-semibold text-[var(--accent-primary-fg)] transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
+        >
+          <Play className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>
+            {isRunning
+              ? t("pages.benchmark.running")
+              : t("pages.benchmark.runAction")}
+          </span>
+        </button>
       </section>
 
       {latest ? (

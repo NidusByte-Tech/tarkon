@@ -188,7 +188,7 @@ function reportToCategory(report: CompatibilityReport): ClassifiedCategory {
 function categoryBadgeClass(category: ClassifiedCategory): string {
   switch (category) {
     case "recommended":
-      return "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]";
+      return "border-[var(--border-accent-soft)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]";
     case "compatible":
       return "border-[var(--border-subtle)] bg-[var(--accent-secondary-soft)] text-[var(--accent-secondary)]";
     case "incompatible":
@@ -327,7 +327,7 @@ function classifyLicenseCompliance(
 function compatibilityBadgeClass(status: CompatibilityStatus): string {
   switch (status) {
     case "optimal":
-      return "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]";
+      return "border-[var(--border-accent-soft)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]";
     case "compatible":
       return "border-[var(--border-subtle)] bg-[var(--accent-secondary-soft)] text-[var(--accent-secondary)]";
     case "limited":
@@ -384,13 +384,11 @@ export function DiscoverPage({
   const [categoryFilter, setCategoryFilter] = useState<ModelCategory>("all");
   const [profile, setProfile] = useState<RuntimeProfile>("balanced");
   const [result, setResult] = useState<CatalogSearchResponse | null>(null);
-  const [cursorHistory, setCursorHistory] = useState<(string | null)[]>([]);
-  const currentCursorRef = useRef<string | null>(null);
   const requestSeqRef = useRef(0);
   const hasLoadedRef = useRef(false);
   const prevFilterKeyRef = useRef(`${formatFilter}|${sort}`);
-  const resultsTopRef = useRef<HTMLDivElement | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [error, setError] = useState<AppError | null>(null);
 
   const [selectedRepoId, setSelectedRepoId] = useState<string | null>(null);
@@ -412,12 +410,15 @@ export function DiscoverPage({
     async (opts?: {
       cursor?: string | null;
       forceRefresh?: boolean;
-      paginationAction?: "reset" | "next" | "prev";
+      paginationAction?: "reset" | "append";
     }) => {
       const reqId = ++requestSeqRef.current;
       const action = opts?.paginationAction ?? "reset";
-      const prevCursorBeforeReq = currentCursorRef.current;
-      setIsLoading(true);
+      if (action === "append") {
+        setIsLoadingMore(true);
+      } else {
+        setIsLoading(true);
+      }
       setError(null);
       try {
         const nextCur = opts?.cursor ?? null;
@@ -439,24 +440,22 @@ export function DiscoverPage({
           return;
         }
         hasLoadedRef.current = true;
-        setResult(resp);
-        if (action === "reset") {
-          setCursorHistory([]);
-          currentCursorRef.current = null;
-        } else if (action === "next") {
-          setCursorHistory((prev) => [...prev, prevCursorBeforeReq]);
-          currentCursorRef.current = nextCur;
-          resultsTopRef.current?.scrollIntoView?.({
-            behavior: "smooth",
-            block: "start",
+        if (action === "append") {
+          setResult((prev) => {
+            if (!prev) return resp;
+            const seen = new Set(prev.items.map((i) => i.repoId));
+            const merged = [
+              ...prev.items,
+              ...resp.items.filter((i) => !seen.has(i.repoId)),
+            ];
+            return {
+              ...resp,
+              items: merged,
+            };
           });
-        } else if (action === "prev") {
-          setCursorHistory((prev) => prev.slice(0, -1));
-          currentCursorRef.current = nextCur;
-          resultsTopRef.current?.scrollIntoView?.({
-            behavior: "smooth",
-            block: "start",
-          });
+        } else {
+          setResult(resp);
+          setCategoryFilter("all");
         }
       } catch (err) {
         if (reqId !== requestSeqRef.current) {
@@ -466,6 +465,7 @@ export function DiscoverPage({
       } finally {
         if (reqId === requestSeqRef.current) {
           setIsLoading(false);
+          setIsLoadingMore(false);
         }
       }
     },
@@ -575,7 +575,13 @@ export function DiscoverPage({
 
   const classifiedItems = useMemo(() => {
     if (!result) return [];
-    return result.items.map((item) => {
+    const seen = new Set<string>();
+    const uniqueItems = result.items.filter((item) => {
+      if (seen.has(item.repoId)) return false;
+      seen.add(item.repoId);
+      return true;
+    });
+    return uniqueItems.map((item) => {
       const info = classifyModelWithMemory(item, hardwareSnapshot);
       return {
         item,
@@ -638,18 +644,19 @@ export function DiscoverPage({
 
   return (
     <div className="space-y-5">
-      {/* Search & Filter Controls */}
+      {/* Modern Search & Filter Command Card */}
       <form
         onSubmit={(e) => {
           e.preventDefault();
           void runSearch({ forceRefresh: false });
         }}
-        className="flex flex-col gap-3 rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"
+        className="flex flex-col gap-3.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"
+        style={{ boxShadow: "var(--shadow-card)" }}
       >
-        <div className="flex flex-col gap-2 sm:flex-row">
+        <div className="flex items-center gap-2">
           <div className="relative flex-1">
             <Search
-              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
+              className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
               aria-hidden="true"
             />
             <input
@@ -658,7 +665,7 @@ export function DiscoverPage({
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t("pages.discover.searchPlaceholder")}
               aria-label={t("pages.discover.searchPlaceholder")}
-              className="h-9 w-full rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] pr-3 pl-9 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
+              className="h-10 w-full rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] pr-4 pl-10 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-colors focus:border-[var(--accent-primary)] focus:outline-none"
             />
           </div>
 
@@ -675,7 +682,7 @@ export function DiscoverPage({
                 ? t("pages.discover.searching")
                 : t("pages.discover.searchAction")
             }
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border border-transparent bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-60"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-transparent bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-60"
           >
             <Search className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -686,7 +693,7 @@ export function DiscoverPage({
             title={t("pages.discover.refresh")}
             aria-label={t("pages.discover.refresh")}
             onClick={() => void runSearch({ forceRefresh: true })}
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] disabled:opacity-50"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] disabled:opacity-50"
           >
             <RefreshCw
               className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`}
@@ -697,7 +704,7 @@ export function DiscoverPage({
 
         {/* Quick Search Chips */}
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 text-[11px] text-[var(--text-muted)]">
+          <span className="mr-1 text-[11px] font-medium text-[var(--text-muted)]">
             {t("pages.discover.quickTopics")}:
           </span>
           {QUICK_TOPICS.map((topic) => {
@@ -707,10 +714,10 @@ export function DiscoverPage({
                 key={topic}
                 type="button"
                 onClick={() => setQuery(topic)}
-                className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] transition-colors ${
+                className={`rounded-full border px-3 py-1 font-mono text-[11px] transition-colors ${
                   active
-                    ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
-                    : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                    ? "border-[var(--border-accent-soft)] bg-[var(--accent-primary-soft)] font-semibold text-[var(--accent-primary)]"
+                    : "border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
                 }`}
               >
                 {topic}
@@ -719,7 +726,7 @@ export function DiscoverPage({
           })}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-3 text-xs">
           <div className="flex flex-wrap items-center gap-3">
             <div
               className="flex flex-wrap items-center gap-1"
@@ -734,10 +741,10 @@ export function DiscoverPage({
                     type="button"
                     aria-pressed={active}
                     onClick={() => setFormatFilter(fmt)}
-                    className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] uppercase transition-colors ${
+                    className={`rounded-full border px-2.5 py-1 font-mono text-[11px] uppercase transition-colors ${
                       active
-                        ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
-                        : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                        ? "border-[var(--border-accent-soft)] bg-[var(--accent-primary-soft)] font-semibold text-[var(--accent-primary)]"
+                        : "border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
                     }`}
                   >
                     {fmt === "all" ? t("pages.discover.categories.all") : fmt}
@@ -746,7 +753,7 @@ export function DiscoverPage({
               })}
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-2">
               <span className="text-[var(--text-muted)]">
                 {t("pages.discover.sortLabel")}:
               </span>
@@ -755,7 +762,7 @@ export function DiscoverPage({
                 value={sort}
                 onChange={setSort}
                 size="xs"
-                className="w-[216px]"
+                className="w-[224px]"
                 options={SORT_OPTIONS.map((opt) => ({
                   value: opt,
                   label: t(`pages.discover.sort.${opt}`),
@@ -765,7 +772,7 @@ export function DiscoverPage({
           </div>
 
           {result ? (
-            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[var(--text-muted)]">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-surface-elevated)] px-2.5 py-1 font-mono text-[11px] text-[var(--text-muted)]">
               <Clock className="h-3 w-3" aria-hidden="true" />
               <span>
                 {result.fromCache
@@ -838,15 +845,15 @@ export function DiscoverPage({
       {!result ? (
         <EmptyState
           icon={Compass}
+          hideHeader
           title={t("pages.discover.emptyTitle")}
           description={t("pages.discover.emptyBody")}
-          stageTag={t("pages.discover.stageTag")}
           action={
             <button
               type="button"
               disabled={isLoading}
               onClick={() => void runSearch({ forceRefresh: false })}
-              className="inline-flex items-center gap-2 rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-[var(--accent-primary-fg)] transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-60"
+              className="inline-flex h-9 items-center gap-2 rounded-full bg-[var(--accent-primary)] px-4 text-xs font-semibold text-[var(--accent-primary-fg)] transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-60"
             >
               <Search className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t("pages.discover.loadPopular")}</span>
@@ -854,46 +861,13 @@ export function DiscoverPage({
           }
         />
       ) : result.items.length === 0 ? (
-        <div className="space-y-4">
-          <EmptyState
-            icon={Compass}
-            title={t("pages.discover.noResultsTitle")}
-            description={t("pages.discover.noResultsBody")}
-          />
-          {cursorHistory.length > 0 ? (
-            <div className="flex items-center justify-between gap-3 pt-1">
-              <button
-                type="button"
-                disabled={isLoading}
-                onClick={() => {
-                  const prevCursor =
-                    cursorHistory[cursorHistory.length - 1] ?? null;
-                  void runSearch({
-                    cursor: prevCursor,
-                    paginationAction: "prev",
-                  });
-                }}
-                className="flex-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-2 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] disabled:opacity-40"
-              >
-                {t("pages.discover.prevPage")}
-              </button>
-              <span className="shrink-0 font-mono text-xs text-[var(--text-muted)]">
-                {t("pages.discover.pageNumber", {
-                  page: cursorHistory.length + 1,
-                })}
-              </span>
-              <button
-                type="button"
-                disabled
-                className="flex-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-2 text-xs font-medium text-[var(--text-primary)] transition-colors disabled:opacity-40"
-              >
-                {t("pages.discover.nextPage")}
-              </button>
-            </div>
-          ) : null}
-        </div>
+        <EmptyState
+          icon={Compass}
+          title={t("pages.discover.noResultsTitle")}
+          description={t("pages.discover.noResultsBody")}
+        />
       ) : (
-        <div ref={resultsTopRef} className="space-y-4">
+        <div className="space-y-4">
           {memoryFallbackActive || memoryPressureLevel ? (
             <div
               role="status"
@@ -924,47 +898,56 @@ export function DiscoverPage({
             </div>
           ) : null}
 
-          {/* Category Filter Tabs */}
-          <div
-            role="tablist"
-            aria-label={t("pages.discover.categories.ariaLabel")}
-            className="flex flex-wrap items-center gap-2"
-          >
-            {CATEGORY_TABS.map((cat) => {
-              const active = categoryFilter === cat;
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  title={
-                    cat !== "all"
-                      ? t(`pages.discover.categories.tooltips.${cat}`)
-                      : undefined
-                  }
-                  onClick={() => setCategoryFilter(cat)}
-                  className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
-                    active
-                      ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
-                      : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
-                  }`}
-                >
-                  <span>{t(`pages.discover.categories.${cat}`)}</span>
-                  <span className="rounded-full bg-[var(--bg-canvas)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]">
-                    {categoryCounts[cat]}
-                  </span>
-                </button>
-              );
-            })}
+          {/* Category Filter Tabs + Explicit Current-Page Scope */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div
+              role="tablist"
+              aria-label={t("pages.discover.categories.ariaLabel")}
+              className="flex flex-wrap items-center gap-2"
+            >
+              {CATEGORY_TABS.map((cat) => {
+                const active = categoryFilter === cat;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    title={
+                      cat !== "all"
+                        ? t(`pages.discover.categories.tooltips.${cat}`)
+                        : undefined
+                    }
+                    onClick={() => setCategoryFilter(cat)}
+                    className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                      active
+                        ? "border-transparent bg-[var(--bg-pill-active)] font-semibold text-[var(--text-primary)]"
+                        : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    <span>{t(`pages.discover.categories.${cat}`)}</span>
+                    <span className="rounded-full bg-[var(--bg-surface-elevated)] px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
+                      {categoryCounts[cat]}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <span className="text-[11px] font-medium text-[var(--text-muted)]">
+              {t("pages.discover.categories.pageScope", {
+                shown: filteredItems.length,
+                total: categoryCounts.all,
+              })}
+            </span>
           </div>
 
           {filteredItems.length === 0 ? (
-            <div className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-8 text-center text-xs text-[var(--text-muted)]">
+            <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-8 text-center text-xs text-[var(--text-muted)]">
               {t("pages.discover.categories.emptyCategory")}
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
               {filteredItems.map(({ item, category, estimatedGb, budgetGb }) => {
                 const isSelected = selectedRepoId === item.repoId;
                 const formatTag = item.hasGguf
@@ -981,9 +964,9 @@ export function DiscoverPage({
                 return (
                   <article
                     key={item.repoId}
-                    className={`flex h-[120px] flex-col justify-between rounded-[var(--radius-lg)] border p-4 transition-colors ${
+                    className={`group flex min-h-[132px] flex-col justify-between rounded-2xl border p-4 transition-all ${
                       isSelected
-                        ? "border-[var(--accent-primary)] bg-[var(--bg-surface-elevated)]"
+                        ? "border-[var(--border-accent-soft)] bg-[var(--bg-surface-elevated)]"
                         : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]"
                     }`}
                     style={{ boxShadow: "var(--shadow-card)" }}
@@ -996,7 +979,7 @@ export function DiscoverPage({
                         </p>
                         <h2
                           title={item.modelName}
-                          className="truncate font-display text-base font-semibold text-[var(--text-primary)]"
+                          className="mt-0.5 truncate font-display text-[15px] font-semibold text-[var(--text-primary)]"
                         >
                           {item.modelName}
                         </h2>
@@ -1007,7 +990,7 @@ export function DiscoverPage({
                           title={t(
                             `pages.discover.categories.tooltips.${category}`,
                           )}
-                          className={`shrink-0 cursor-help whitespace-nowrap rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-medium ${categoryBadgeClass(category)}`}
+                          className={`shrink-0 cursor-help whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${categoryBadgeClass(category)}`}
                         >
                           {t(`pages.discover.categories.${category}`)}
                         </span>
@@ -1027,18 +1010,18 @@ export function DiscoverPage({
                                       excess: Math.abs(diff).toFixed(1),
                                     });
                               return (
-                                <span className="group relative inline-flex">
+                                <span className="group/ram relative inline-flex">
                                   <span
                                     tabIndex={0}
                                     title={ramTooltip}
-                                    className="cursor-help whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-px font-mono text-[9px] leading-tight text-[var(--text-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-secondary)]"
+                                    className="cursor-help whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-2 py-px font-mono text-[9.5px] leading-tight text-[var(--text-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-secondary)]"
                                   >
                                     {estimatedGb.toFixed(1)} GB /{" "}
                                     {budgetGb.toFixed(1)} GB
                                   </span>
                                   <span
                                     role="tooltip"
-                                    className="pointer-events-none invisible absolute right-0 top-full z-30 mt-1.5 w-60 rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--bg-surface-elevated)] px-2.5 py-2 text-[11px] leading-relaxed text-[var(--text-secondary)] opacity-0 shadow-lg transition-opacity duration-150 group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100"
+                                    className="pointer-events-none invisible absolute right-0 top-full z-30 mt-1.5 w-60 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface-elevated)] px-2.5 py-2 text-[11px] leading-relaxed text-[var(--text-secondary)] opacity-0 shadow-lg transition-opacity duration-150 group-focus-within/ram:visible group-focus-within/ram:opacity-100 group-hover/ram:visible group-hover/ram:opacity-100"
                                   >
                                     {ramTooltip}
                                   </span>
@@ -1049,14 +1032,14 @@ export function DiscoverPage({
                       </div>
                     </div>
 
-                    {/* Bottom Row: Fixed at bottom — Downloads, Likes, License, Format, Gated + Inspect Button */}
-                    <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
+                    {/* Bottom Row: Metrics, License, Format + Modern Pill Inspect Button */}
+                    <div className="mt-3 flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2.5 text-xs text-[var(--text-secondary)]">
                       <div className="flex min-w-0 items-center gap-2 overflow-hidden font-mono">
-                        <span className="inline-flex shrink-0 items-center gap-1">
+                        <span className="inline-flex shrink-0 items-center gap-1 text-[11px]">
                           <Download className="h-3.5 w-3.5 text-[var(--text-muted)]" />
                           {formatCompactNumber(item.downloads, unknown)}
                         </span>
-                        <span className="inline-flex shrink-0 items-center gap-1">
+                        <span className="inline-flex shrink-0 items-center gap-1 text-[11px]">
                           <Heart className="h-3.5 w-3.5 text-[var(--text-muted)]" />
                           {formatCompactNumber(item.likes, unknown)}
                         </span>
@@ -1065,9 +1048,9 @@ export function DiscoverPage({
                             item.license ??
                             t("pages.discover.licenseModal.unspecifiedBadge")
                           }
-                          className={`inline-flex min-w-0 max-w-[120px] items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${
+                          className={`inline-flex min-w-0 max-w-[116px] items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${
                             item.license
-                              ? "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]"
+                              ? "border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] text-[var(--text-secondary)]"
                               : "border-[var(--status-warn-fg)] bg-[var(--status-warn-bg)] text-[var(--status-warn-fg)]"
                           }`}
                         >
@@ -1081,7 +1064,7 @@ export function DiscoverPage({
                           </span>
                         </span>
                         {formatTag ? (
-                          <span className="shrink-0 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--text-secondary)]">
+                          <span className="shrink-0 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--text-secondary)]">
                             {formatTag}
                           </span>
                         ) : null}
@@ -1098,7 +1081,7 @@ export function DiscoverPage({
                       <button
                         type="button"
                         onClick={() => void openDetails(item)}
-                        className="shrink-0 whitespace-nowrap rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1 text-xs font-medium text-[var(--accent-primary)] transition-colors hover:border-[var(--accent-primary)]"
+                        className="shrink-0 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-3.5 py-1 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-[var(--accent-primary-fg)]"
                       >
                         {t("pages.discover.inspectModel")}
                       </button>
@@ -1109,40 +1092,29 @@ export function DiscoverPage({
             </div>
           )}
 
-          {cursorHistory.length > 0 || result.nextCursor ? (
-            <div className="flex items-center justify-between gap-3 pt-1">
+          {result.nextCursor ? (
+            <div className="flex items-center justify-center pt-2">
               <button
                 type="button"
-                disabled={isLoading || cursorHistory.length === 0}
-                onClick={() => {
-                  const prevCursor =
-                    cursorHistory[cursorHistory.length - 1] ?? null;
-                  void runSearch({
-                    cursor: prevCursor,
-                    paginationAction: "prev",
-                  });
-                }}
-                className="flex-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-2 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] disabled:opacity-40"
-              >
-                {t("pages.discover.prevPage")}
-              </button>
-              <span className="shrink-0 font-mono text-xs text-[var(--text-muted)]">
-                {t("pages.discover.pageNumber", {
-                  page: cursorHistory.length + 1,
-                })}
-              </span>
-              <button
-                type="button"
-                disabled={isLoading || !result.nextCursor}
+                disabled={isLoading || isLoadingMore}
                 onClick={() =>
                   void runSearch({
                     cursor: result.nextCursor,
-                    paginationAction: "next",
+                    paginationAction: "append",
                   })
                 }
-                className="flex-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-2 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] disabled:opacity-40"
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-6 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] disabled:opacity-50"
+                style={{ boxShadow: "var(--shadow-card)" }}
               >
-                {t("pages.discover.nextPage")}
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${isLoadingMore ? "animate-spin" : ""}`}
+                  aria-hidden="true"
+                />
+                <span>
+                  {isLoadingMore
+                    ? t("pages.discover.loadingMore")
+                    : t("pages.discover.loadMore")}
+                </span>
               </button>
             </div>
           ) : null}
@@ -1389,7 +1361,7 @@ export function DiscoverPage({
                                   onClick={() =>
                                     void handleBuildPlan(artifact.group.groupId)
                                   }
-                                  className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] px-2.5 py-1 text-[11px] font-medium text-[var(--accent-primary)] transition-colors hover:bg-[var(--accent-primary)] hover:text-[var(--accent-primary-fg)]"
+                                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-accent-soft)] bg-[var(--accent-primary-soft)] px-2.5 py-1 text-[11px] font-medium text-[var(--accent-primary)] transition-colors hover:bg-[var(--accent-primary)] hover:text-[var(--accent-primary-fg)]"
                                 >
                                   <CheckCircle2
                                     className="h-3 w-3"
@@ -1502,7 +1474,7 @@ export function DiscoverPage({
                   <span
                     className={`absolute -left-[29px] top-0.5 flex h-5 w-5 items-center justify-center rounded-full border font-mono text-[10px] font-bold ${
                       installPlan.canProceed
-                        ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
+                        ? "border-[var(--border-accent-soft)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
                         : "border-[var(--status-warn-fg)] bg-[var(--status-warn-bg)] text-[var(--status-warn-fg)]"
                     }`}
                   >
@@ -1616,7 +1588,7 @@ export function DiscoverPage({
               <button
                 type="button"
                 onClick={closeInstallPlanModal}
-                className="inline-flex h-8 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                className="inline-flex h-9 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
               >
                 {t("actions.dismiss")}
               </button>
@@ -1629,7 +1601,7 @@ export function DiscoverPage({
                     setLicenseChecked(false);
                     setLicenseConfirmPlan(installPlan);
                   }}
-                  className="inline-flex h-8 items-center justify-center gap-1.5 rounded-[var(--radius-sm)] border border-transparent bg-[var(--accent-primary)] px-4 text-xs font-semibold text-[var(--accent-primary-fg)] transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-transparent bg-[var(--accent-primary)] px-4 text-xs font-semibold text-[var(--accent-primary-fg)] transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
                 >
                   <Download className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{t("pages.discover.startInstall")}</span>

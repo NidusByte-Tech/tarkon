@@ -33,6 +33,7 @@ const TEMPLATE_OPTIONS: readonly {
 ];
 
 interface ApiServerPageProps {
+  section?: "all" | "api" | "lan";
   status: ApiServerStatus;
   lanWebStatus?: LanWebStatus;
   onStart: (config: ApiServerStartConfig) => Promise<void>;
@@ -44,6 +45,7 @@ interface ApiServerPageProps {
 }
 
 export function ApiServerPage({
+  section = "all",
   status,
   lanWebStatus,
   onStart,
@@ -81,11 +83,15 @@ export function ApiServerPage({
   };
   const activeSnippet = templateSnippets[template];
 
+  const showApi = section === "all" || section === "api";
+  const showLan = section === "all" || section === "lan";
+
   return (
     <div className="space-y-5">
       {/* Loopback Local API Gateway Card */}
+      {showApi ? (
       <section
-        className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5"
+        className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5"
         style={{ boxShadow: "var(--shadow-card)" }}
       >
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -104,7 +110,7 @@ export function ApiServerPage({
                   <span
                     className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-medium ${
                       status.running
-                        ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
+                        ? "border-[var(--border-accent-soft)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
                         : "border-[var(--border-subtle)] bg-[var(--status-muted-bg)] text-[var(--text-muted)]"
                     }`}
                   >
@@ -199,11 +205,12 @@ export function ApiServerPage({
             </label>
           </div>
         </section>
+      ) : null}
 
         {/* Opt-In LAN Web UI (Multi-Device Browser Access) */}
-        {lanWebStatus && onStartLanWeb && onStopLanWeb ? (
+        {showLan && lanWebStatus && onStartLanWeb && onStopLanWeb ? (
           <section
-            className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5"
+            className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5"
             style={{ boxShadow: "var(--shadow-card)" }}
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -222,7 +229,7 @@ export function ApiServerPage({
                     <span
                       className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-medium ${
                         lanWebStatus.running
-                          ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
+                          ? "border-[var(--border-accent-soft)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
                           : "border-[var(--border-subtle)] bg-[var(--status-muted-bg)] text-[var(--text-muted)]"
                       }`}
                     >
@@ -379,8 +386,9 @@ export function ApiServerPage({
         ) : null}
 
       {/* Bearer API Key & Usage */}
+      {showApi ? (
       <section
-        className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5"
+        className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5"
         style={{ boxShadow: "var(--shadow-card)" }}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -468,6 +476,7 @@ export function ApiServerPage({
           </pre>
         </div>
       </section>
+      ) : null}
     </div>
   );
 }

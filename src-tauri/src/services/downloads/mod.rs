@@ -73,11 +73,57 @@ impl DownloadManager {
                 details: None,
             })?;
 
+        let mut initial_jobs = HashMap::new();
+        let history_path = storage.root.join("downloads_history.json");
+        if let Ok(raw) = std::fs::read_to_string(&history_path) {
+            if let Ok(saved) = serde_json::from_str::<Vec<DownloadJob>>(&raw) {
+                let mut had_incomplete = false;
+                for mut job in saved {
+                    if !job.state.is_terminal() && job.state != DownloadState::Failed {
+                        job.state = DownloadState::Cancelled;
+                        job.bytes_done = 0;
+                        job.speed_bytes_per_sec = None;
+                        job.error_code = None;
+                        job.error_message = None;
+                        job.updated_at = utc_now_iso8601();
+                        had_incomplete = true;
+                        let prefix = format!("{}__", job.id);
+                        if let Ok(entries) = std::fs::read_dir(&storage.downloads_dir) {
+                            for entry in entries.flatten() {
+                                if entry.file_name().to_string_lossy().starts_with(&prefix) {
+                                    let _ = std::fs::remove_file(entry.path());
+                                }
+                            }
+                        }
+                    }
+                    let job_id = job.id.clone();
+                    let params = StartDownloadParams {
+                        repo_id: job.repo_id.clone(),
+                        commit_sha: job.commit_sha.clone(),
+                        group_id: job.group_id.clone(),
+                        files: Vec::new(),
+                    };
+                    initial_jobs.insert(
+                        job_id,
+                        ManagedJob {
+                            job,
+                            params,
+                            pause_flag: Arc::new(AtomicBool::new(false)),
+                            cancel_flag: Arc::new(AtomicBool::new(false)),
+                        },
+                    );
+                }
+                if had_incomplete {
+                    Self::persist_history_locked(&history_path, &initial_jobs);
+                }
+            }
+        }
+
         Ok(Self {
             base_url: parsed,
             storage,
             http,
-            jobs: Arc::new(Mutex::new(HashMap::new())),
+            jobs: Arc::new(Mutex::new(initial_jobs)),
             event_seq: Arc::new(AtomicU64::new(0)),
         })
     }
@@ -116,7 +162,9 @@ impl DownloadManager {
             managed.job.speed_bytes_per_sec = None;
             managed.job.updated_at = utc_now_iso8601();
         }
-        Ok(managed.job.clone())
+        let snapshot = managed.job.clone();
+        Self::persist_history_locked(&self.history_file_path(), &guard);
+        Ok(snapshot)
     }
 
     pub fn cancel_job(&self, job_id: &str) -> Result<DownloadJob, AppError> {
@@ -137,18 +185,53 @@ impl DownloadManager {
             .can_transition_to(DownloadState::Cancelled)
         {
             managed.job.state = DownloadState::Cancelled;
+            managed.job.bytes_done = 0;
             managed.job.speed_bytes_per_sec = None;
+            managed.job.error_code = None;
+            managed.job.error_message = None;
             managed.job.updated_at = utc_now_iso8601();
         }
 
-        // Clean up any .part files for cancelled job.
-        for file in &managed.params.files {
-            if let Ok(part_path) = self.part_file_path(job_id, &file.path) {
-                let _ = std::fs::remove_file(part_path);
-            }
-        }
+        // Clean up any .part / cached files for the cancelled job immediately (and again after stream closes).
+        self.cleanup_job_files(job_id, &managed.params.files);
+        let snapshot = managed.job.clone();
+        Self::persist_history_locked(&self.history_file_path(), &guard);
 
-        Ok(managed.job.clone())
+        Ok(snapshot)
+    }
+
+    /// Cancels all paused and in-flight downloads when the application exits, removing cached .part files
+    /// and persisting the Cancelled state so they appear in History on next launch.
+    pub fn cancel_paused_on_exit(&self) {
+        let Ok(mut guard) = self.jobs.lock() else {
+            return;
+        };
+        let mut changed = false;
+        let to_clean: Vec<(String, Vec<CatalogArtifactFile>)> = guard
+            .iter_mut()
+            .filter_map(|(id, managed)| {
+                if !managed.job.state.is_terminal() && managed.job.state != DownloadState::Failed {
+                    managed.cancel_flag.store(true, Ordering::SeqCst);
+                    managed.job.state = DownloadState::Cancelled;
+                    managed.job.bytes_done = 0;
+                    managed.job.speed_bytes_per_sec = None;
+                    managed.job.error_code = None;
+                    managed.job.error_message = None;
+                    managed.job.updated_at = utc_now_iso8601();
+                    changed = true;
+                    Some((id.clone(), managed.params.files.clone()))
+                } else {
+                    None
+                }
+            })
+            .collect();
+
+        for (id, files) in to_clean {
+            self.cleanup_job_files(&id, &files);
+        }
+        if changed {
+            Self::persist_history_locked(&self.history_file_path(), &guard);
+        }
     }
 
     pub fn enqueue_download(
@@ -337,6 +420,7 @@ impl DownloadManager {
 
         for file in &params.files {
             if cancel_flag.load(Ordering::SeqCst) {
+                self.cleanup_job_files(job_id, &params.files);
                 self.transition(job_id, DownloadState::Cancelled, None, &on_event);
                 return Err(AppError::invalid_input("Download cancelled."));
             }
@@ -376,7 +460,7 @@ impl DownloadManager {
                     if pause_flag.load(Ordering::SeqCst) {
                         self.transition(job_id, DownloadState::Paused, None, &on_event);
                     } else if cancel_flag.load(Ordering::SeqCst) {
-                        let _ = std::fs::remove_file(&part_path);
+                        self.cleanup_job_files(job_id, &params.files);
                         self.transition(job_id, DownloadState::Cancelled, None, &on_event);
                     } else if matches!(
                         err.code,
@@ -400,6 +484,11 @@ impl DownloadManager {
         }
 
         // Verification stage: format header + expected size + SHA-256
+        if cancel_flag.load(Ordering::SeqCst) {
+            self.cleanup_job_files(job_id, &params.files);
+            self.transition(job_id, DownloadState::Cancelled, None, &on_event);
+            return Err(AppError::invalid_input("Download cancelled."));
+        }
         self.transition(job_id, DownloadState::Verifying, None, &on_event);
         let mut verified_files: Vec<(CatalogArtifactFile, PathBuf, String, u64, bool)> = Vec::new();
         let primary_format = downloaded_parts
@@ -408,6 +497,11 @@ impl DownloadManager {
             .unwrap_or(ArtifactFormat::Gguf);
 
         for (file, part_path) in downloaded_parts {
+            if cancel_flag.load(Ordering::SeqCst) {
+                self.cleanup_job_files(job_id, &params.files);
+                self.transition(job_id, DownloadState::Cancelled, None, &on_event);
+                return Err(AppError::invalid_input("Download cancelled."));
+            }
             let (sha256, actual_size, valid_header) =
                 compute_file_sha256_and_validate_format(&part_path, file.format)?;
             if !valid_header {
@@ -451,6 +545,11 @@ impl DownloadManager {
         }
 
         // Atomic installation stage
+        if cancel_flag.load(Ordering::SeqCst) {
+            self.cleanup_job_files(job_id, &params.files);
+            self.transition(job_id, DownloadState::Cancelled, None, &on_event);
+            return Err(AppError::invalid_input("Download cancelled."));
+        }
         self.transition(job_id, DownloadState::Installing, None, &on_event);
         let safe_repo_segment = params.repo_id.replace('/', "__");
         let install_dir = safe_join(
@@ -524,6 +623,12 @@ impl DownloadManager {
         };
 
         write_manifest_atomic(&install_dir, &manifest)?;
+        if cancel_flag.load(Ordering::SeqCst) {
+            self.cleanup_job_files(job_id, &params.files);
+            let _ = std::fs::remove_dir_all(&install_dir);
+            self.transition(job_id, DownloadState::Cancelled, None, &on_event);
+            return Err(AppError::invalid_input("Download cancelled."));
+        }
         self.transition(job_id, DownloadState::Completed, None, &on_event);
         Ok(manifest)
     }
@@ -738,12 +843,49 @@ impl DownloadManager {
         matches!(target.host_str(), Some("huggingface.co")) && target.scheme() == "https"
     }
 
+    fn history_file_path(&self) -> PathBuf {
+        self.storage.root.join("downloads_history.json")
+    }
+
+    fn persist_history_locked(path: &Path, guard: &HashMap<String, ManagedJob>) {
+        if let Some(parent) = path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        let mut items: Vec<DownloadJob> = guard.values().map(|m| m.job.clone()).collect();
+        items.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
+        items.truncate(100);
+        if let Ok(json) = serde_json::to_string_pretty(&items) {
+            let tmp_path = path.with_extension("json.tmp");
+            if std::fs::write(&tmp_path, json).is_ok() && std::fs::rename(&tmp_path, path).is_err()
+            {
+                let _ = std::fs::remove_file(path);
+                let _ = std::fs::rename(&tmp_path, path);
+            }
+        }
+    }
+
     fn part_file_path(&self, job_id: &str, relative_file: &str) -> Result<PathBuf, AppError> {
         let safe_name = relative_file.replace(['/', '\\'], "_");
         safe_join(
             &self.storage.downloads_dir,
             Path::new(&format!("{job_id}__{safe_name}.part")),
         )
+    }
+
+    fn cleanup_job_files(&self, job_id: &str, files: &[CatalogArtifactFile]) {
+        for file in files {
+            if let Ok(part_path) = self.part_file_path(job_id, &file.path) {
+                let _ = std::fs::remove_file(part_path);
+            }
+        }
+        let prefix = format!("{job_id}__");
+        if let Ok(entries) = std::fs::read_dir(&self.storage.downloads_dir) {
+            for entry in entries.flatten() {
+                if entry.file_name().to_string_lossy().starts_with(&prefix) {
+                    let _ = std::fs::remove_file(entry.path());
+                }
+            }
+        }
     }
 
     fn update_progress<F>(&self, job_id: &str, bytes_done: u64, speed: Option<u64>, on_event: &F)
@@ -793,11 +935,26 @@ impl DownloadManager {
                 managed.job.error_code = None;
                 managed.job.error_message = None;
             }
+            if matches!(next, DownloadState::Cancelled) {
+                managed.job.bytes_done = 0;
+                managed.job.error_code = None;
+                managed.job.error_message = None;
+            }
             if !matches!(next, DownloadState::Downloading) {
                 managed.job.speed_bytes_per_sec = None;
             }
             managed.job.updated_at = utc_now_iso8601();
-            managed.job.clone()
+            let snapshot = managed.job.clone();
+            if matches!(
+                next,
+                DownloadState::Completed
+                    | DownloadState::Cancelled
+                    | DownloadState::Failed
+                    | DownloadState::Paused
+            ) {
+                Self::persist_history_locked(&self.history_file_path(), &guard);
+            }
+            snapshot
         };
         let seq = self.event_seq.fetch_add(1, Ordering::Relaxed) + 1;
         on_event(DownloadEventPayload {
@@ -1060,5 +1217,106 @@ mod tests {
             external_gguf.exists(),
             "External local GGUF file must never be deleted"
         );
+    }
+
+    #[test]
+    fn cancel_job_removes_cached_part_files_and_keeps_cancelled_history() {
+        let tmp = tempfile::tempdir().unwrap();
+        let storage = AppStoragePaths::from_root(tmp.path().join("appdata"));
+        storage.ensure_dirs(None).unwrap();
+
+        let manager = DownloadManager::new("http://127.0.0.1:9", storage.clone()).unwrap();
+
+        let job = manager
+            .enqueue_download(
+                StartDownloadParams {
+                    repo_id: "org/test-cancel".to_string(),
+                    commit_sha: "abc123456789".to_string(),
+                    group_id: "model-Q4_K_M.gguf".to_string(),
+                    files: vec![CatalogArtifactFile {
+                        path: "model-Q4_K_M.gguf".to_string(),
+                        size_bytes: Some(1024),
+                        sha256: None,
+                        format: ArtifactFormat::Gguf,
+                        quantization: Some("Q4_K_M".to_string()),
+                        shard_index: None,
+                        shard_total: None,
+                        installable_in_mvp: true,
+                    }],
+                },
+                false,
+            )
+            .unwrap();
+
+        let part_path = manager
+            .part_file_path(&job.id, "model-Q4_K_M.gguf")
+            .unwrap();
+        std::fs::write(&part_path, vec![1u8; 512]).unwrap();
+        assert!(part_path.exists());
+
+        let cancelled = manager.cancel_job(&job.id).unwrap();
+        assert_eq!(cancelled.state, DownloadState::Cancelled);
+        assert_eq!(cancelled.bytes_done, 0);
+        assert!(
+            !part_path.exists(),
+            "Cancelled job .part cache file must be removed from disk"
+        );
+
+        let history = manager.list_jobs();
+        assert_eq!(history.len(), 1);
+        assert_eq!(history[0].state, DownloadState::Cancelled);
+    }
+
+    #[test]
+    fn paused_download_becomes_cancelled_and_persists_on_exit() {
+        let tmp = tempfile::tempdir().unwrap();
+        let storage = AppStoragePaths::from_root(tmp.path().join("appdata"));
+        storage.ensure_dirs(None).unwrap();
+
+        let manager = DownloadManager::new("http://127.0.0.1:9", storage.clone()).unwrap();
+        let job = manager
+            .enqueue_download(
+                StartDownloadParams {
+                    repo_id: "org/paused-on-exit".to_string(),
+                    commit_sha: "def456789012".to_string(),
+                    group_id: "model-Q4_K_M.gguf".to_string(),
+                    files: vec![CatalogArtifactFile {
+                        path: "model-Q4_K_M.gguf".to_string(),
+                        size_bytes: Some(2048),
+                        sha256: None,
+                        format: ArtifactFormat::Gguf,
+                        quantization: Some("Q4_K_M".to_string()),
+                        shard_index: None,
+                        shard_total: None,
+                        installable_in_mvp: true,
+                    }],
+                },
+                false,
+            )
+            .unwrap();
+
+        let part_path = manager
+            .part_file_path(&job.id, "model-Q4_K_M.gguf")
+            .unwrap();
+        std::fs::write(&part_path, vec![7u8; 1024]).unwrap();
+
+        let paused = manager.pause_job(&job.id).unwrap();
+        assert_eq!(paused.state, DownloadState::Paused);
+        assert!(part_path.exists());
+
+        // Simulate app exit: paused download must become Cancelled and delete .part file.
+        manager.cancel_paused_on_exit();
+        assert!(
+            !part_path.exists(),
+            "Paused download .part file must be deleted on exit"
+        );
+
+        // Simulate reopening the app: cancelled entry must still appear in History.
+        let reloaded = DownloadManager::new("http://127.0.0.1:9", storage).unwrap();
+        let history = reloaded.list_jobs();
+        assert_eq!(history.len(), 1);
+        assert_eq!(history[0].repo_id, "org/paused-on-exit");
+        assert_eq!(history[0].state, DownloadState::Cancelled);
+        assert_eq!(history[0].bytes_done, 0);
     }
 }

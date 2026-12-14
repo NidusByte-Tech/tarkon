@@ -29,26 +29,26 @@ describe("NidusByte Stage 0 Foundation Shell", () => {
     expect(screen.getByText(/No hardware scan has been run yet/i)).toBeVisible();
   });
 
-  it("switches between English and Turkish locales", async () => {
+  it("switches between English and Turkish locales in Settings", async () => {
     const user = userEvent.setup();
     render(<App />);
 
-    const langButton = screen.getByRole("button", { name: "Language" });
-    await user.click(langButton);
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await user.click(screen.getByRole("button", { name: "Türkçe" }));
 
     expect(
-      await screen.findByRole("heading", { name: "Genel Bakış" }),
+      await screen.findByRole("heading", { name: "Ayarlar" }),
     ).toBeInTheDocument();
     expect(document.documentElement.lang).toBe("tr");
   });
 
-  it("toggles between dark and light themes", async () => {
+  it("toggles between dark and light themes in Settings", async () => {
     const user = userEvent.setup();
     render(<App />);
 
     expect(document.documentElement.dataset.theme).toBe("dark");
-    const themeButton = screen.getByRole("button", { name: "Theme" });
-    await user.click(themeButton);
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await user.click(screen.getByRole("button", { name: "Light" }));
 
     expect(document.documentElement.dataset.theme).toBe("light");
   });

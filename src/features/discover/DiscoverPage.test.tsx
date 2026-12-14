@@ -297,7 +297,7 @@ describe("DiscoverPage", () => {
     );
   });
 
-  it("navigates Next and Previous pages without resetting back to Page 1 during active query", async () => {
+  it("appends more models cumulatively via Load More without resetting during active query", async () => {
     const user = userEvent.setup();
     const page1: CatalogSearchResponse = {
       items: [
@@ -357,40 +357,27 @@ describe("DiscoverPage", () => {
 
     // Wait for debounced search on initialQuery="Qwen"
     expect(await screen.findByText("qwen-page-1")).toBeInTheDocument();
-    expect(screen.getByText("Page 1")).toBeInTheDocument();
-    const prevBtn = screen.getByRole("button", { name: "Previous Page" });
-    const nextBtn = screen.getByRole("button", { name: "Next Page" });
-    expect(prevBtn).toBeDisabled();
-    expect(nextBtn).toBeEnabled();
+    const loadMoreBtn = screen.getByRole("button", { name: "Load More Models" });
+    expect(loadMoreBtn).toBeEnabled();
 
-    // Go to Page 2
-    await user.click(nextBtn);
+    // Load batch 2 — batch 1 remains visible alongside batch 2
+    await user.click(loadMoreBtn);
     expect(await screen.findByText("qwen-page-2")).toBeInTheDocument();
-    expect(screen.getByText("Page 2")).toBeInTheDocument();
+    expect(screen.getByText("qwen-page-1")).toBeInTheDocument();
 
-    // Wait longer than the 350ms debounce to ensure pagination does not reset back to Page 1
+    // Wait longer than the 350ms debounce to ensure cumulative list does not reset
     await new Promise((r) => setTimeout(r, 450));
+    expect(screen.getByText("qwen-page-1")).toBeInTheDocument();
     expect(screen.getByText("qwen-page-2")).toBeInTheDocument();
-    expect(screen.getByText("Page 2")).toBeInTheDocument();
 
-    // Go to Page 3 (last page)
-    await user.click(screen.getByRole("button", { name: "Next Page" }));
+    // Load final batch 3 — button disappears when nextCursor is null
+    await user.click(screen.getByRole("button", { name: "Load More Models" }));
     expect(await screen.findByText("qwen-page-3")).toBeInTheDocument();
-    expect(screen.getByText("Page 3")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Next Page" })).toBeDisabled();
-
-    // Go back to Page 2
-    await user.click(screen.getByRole("button", { name: "Previous Page" }));
-    expect(await screen.findByText("qwen-page-2")).toBeInTheDocument();
-    expect(screen.getByText("Page 2")).toBeInTheDocument();
-
-    // Go back to Page 1
-    await user.click(screen.getByRole("button", { name: "Previous Page" }));
-    expect(await screen.findByText("qwen-page-1")).toBeInTheDocument();
-    expect(screen.getByText("Page 1")).toBeInTheDocument();
+    expect(screen.getByText("qwen-page-1")).toBeInTheDocument();
+    expect(screen.getByText("qwen-page-2")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Previous Page" }),
-    ).toBeDisabled();
+      screen.queryByRole("button", { name: "Load More Models" }),
+    ).not.toBeInTheDocument();
   });
 
   it("displays compact 'X.X GB / Y.Y GB' RAM badge across all category filters", async () => {

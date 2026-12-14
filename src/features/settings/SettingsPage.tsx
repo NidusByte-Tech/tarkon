@@ -208,41 +208,6 @@ export function SettingsPage({
       </section>
 
       <section className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6">
-        <h2 className="font-display text-base font-semibold text-[var(--text-primary)]">
-          {t("pages.settings.privacyTitle")}
-        </h2>
-        <div className="mt-4 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div>
-            <p className="text-sm font-medium text-[var(--text-primary)]">
-              {t("pages.settings.offlineLabel")}
-            </p>
-            <p className="text-xs text-[var(--text-muted)]">
-              {t("pages.settings.offlineHint")}
-            </p>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={settings.offlineMode}
-            onClick={() =>
-              void onUpdateSettings({ offlineMode: !settings.offlineMode })
-            }
-            className={`inline-flex items-center gap-2 rounded-[var(--radius-sm)] border px-3.5 py-1.5 text-xs font-medium transition-colors ${
-              settings.offlineMode
-                ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
-                : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]"
-            }`}
-          >
-            <span>
-              {settings.offlineMode
-                ? t("pages.settings.offlineEnabled")
-                : t("pages.settings.offlineDisabled")}
-            </span>
-          </button>
-        </div>
-      </section>
-
-      <section className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6">
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-display text-base font-semibold text-[var(--text-primary)]">
             {t("pages.settings.hfTokenTitle")}

@@ -1,6 +1,6 @@
 # NidusByte Model License Policy
 
-**Last updated:** 2026-12-13
+**Last updated:** 2026-12-14
 
 NidusByte is licensed under the **Apache License, Version 2.0** (`LICENSE`). That license applies **only to the NidusByte application source code and documentation** — **never** to third-party AI model weights, tokenizers, or model artifacts discovered, downloaded, imported, or run through NidusByte.
 
@@ -10,7 +10,7 @@ NidusByte is licensed under the **Apache License, Version 2.0** (`LICENSE`). Tha
 
 - **Application Code:** Apache-2.0 (`LICENSE`).
 - **Bundled Fonts & Libraries:** Governed by their respective open-source licenses (`THIRD_PARTY_NOTICES.md`, `licenses/fonts/`).
-- **Local Runtime (`llama.cpp`):** MIT License.
+- **External Local Runtimes:** `llama.cpp` (MIT License) and, where optionally installed by the user via the **AI Engine** page or system PATH, `MLX LM` (MIT License) and `ONNX Runtime GenAI` (MIT License). These external runtimes are separate third-party software and are not bundled inside the NidusByte source code.
 - **AI Model Weights:** Governed exclusively by each model's upstream publisher license on Hugging Face Hub or the original provider of a locally imported file.
 
 ---

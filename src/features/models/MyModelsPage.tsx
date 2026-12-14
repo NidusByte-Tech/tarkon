@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import {
+  AlertTriangle,
   Archive,
   Box,
   Cpu,
@@ -81,6 +82,8 @@ export function MyModelsPage({
     Record<string, ModelUpdateCheckResult>
   >({});
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const pendingDeleteModel =
+    models.find((m) => m.id === confirmDeleteId) ?? null;
   const [ggufReport, setGgufReport] = useState<GgufMetadataReport | null>(null);
   const [showAssistantForm, setShowAssistantForm] = useState(false);
   const [asstName, setAsstName] = useState("");
@@ -153,7 +156,8 @@ export function MyModelsPage({
         {/* Local GGUF Import Bar (works offline too) */}
         <form
           onSubmit={(e) => void handleImport(e)}
-          className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5"
+          className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5"
+          style={{ boxShadow: "var(--shadow-card)" }}
         >
           <div className="flex items-center gap-2">
             <FolderPlus
@@ -175,12 +179,12 @@ export function MyModelsPage({
               onChange={(e) => setLocalPath(e.target.value)}
               placeholder={t("pages.models.importPlaceholder")}
               aria-label={t("pages.models.importPlaceholder")}
-              className="h-9 flex-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
+              className="h-9 flex-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-3.5 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
             />
             <button
               type="submit"
               disabled={isImporting || !localPath.trim()}
-              className="inline-flex h-9 items-center justify-center rounded-[var(--radius-sm)] border border-transparent bg-[var(--accent-primary)] px-4 text-xs font-semibold text-[var(--accent-primary-fg)] transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
+              className="inline-flex h-9 items-center justify-center rounded-full border border-transparent bg-[var(--accent-primary)] px-4 text-xs font-semibold text-[var(--accent-primary-fg)] transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
             >
               {isImporting
                 ? t("pages.models.importing")
@@ -192,7 +196,8 @@ export function MyModelsPage({
         {/* Verified Offline Bundle Import (works offline) */}
         <form
           onSubmit={(e) => void handleBundleImport(e)}
-          className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5"
+          className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5"
+          style={{ boxShadow: "var(--shadow-card)" }}
         >
           <div className="flex items-center gap-2">
             <PackageCheck
@@ -214,14 +219,14 @@ export function MyModelsPage({
               onChange={(e) => setBundlePath(e.target.value)}
               placeholder={t("pages.models.bundleImportPlaceholder")}
               aria-label={t("pages.models.bundleImportPlaceholder")}
-              className="h-9 flex-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
+              className="h-9 flex-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-3.5 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
             />
             <button
               type="submit"
               disabled={
                 isImportingBundle || !bundlePath.trim() || !onImportOfflineBundle
               }
-              className="inline-flex h-9 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] px-4 text-xs font-semibold text-[var(--accent-primary)] transition-colors hover:bg-[var(--accent-primary)] hover:text-[var(--accent-primary-fg)] disabled:opacity-50"
+              className="inline-flex h-9 items-center justify-center rounded-full border border-[var(--border-accent-soft)] bg-[var(--accent-primary-soft)] px-4 text-xs font-semibold text-[var(--accent-primary)] transition-colors hover:bg-[var(--accent-primary)] hover:text-[var(--accent-primary-fg)] disabled:opacity-50"
             >
               {t("pages.models.bundleImportAction")}
             </button>
@@ -254,7 +259,6 @@ export function MyModelsPage({
       ) : (
         <ul className="space-y-3">
           {models.map((model) => {
-            const awaitingConfirm = confirmDeleteId === model.id;
             const sourceVerified = model.files.every(
               (f) => f.sourceHashVerified,
             );
@@ -263,7 +267,8 @@ export function MyModelsPage({
             return (
               <li
                 key={model.id}
-                className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5"
+                className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5"
+                style={{ boxShadow: "var(--shadow-card)" }}
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -290,11 +295,11 @@ export function MyModelsPage({
                           />
                         </button>
                       )}
-                      <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-0.5 font-mono text-[10px] uppercase text-[var(--text-primary)]">
+                      <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-2 py-0.5 font-mono text-[10px] uppercase text-[var(--text-primary)]">
                         {model.format ?? "gguf"}
                       </span>
                       {model.quantization ? (
-                        <span className="rounded-full border border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] px-2 py-0.5 font-mono text-[10px] text-[var(--accent-primary)]">
+                        <span className="rounded-full border border-[var(--border-accent-soft)] bg-[var(--accent-primary-soft)] px-2 py-0.5 font-mono text-[10px] text-[var(--accent-primary)]">
                           {model.quantization}
                         </span>
                       ) : null}
@@ -378,36 +383,14 @@ export function MyModelsPage({
                       </button>
                     ) : null}
 
-                    {awaitingConfirm ? (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setConfirmDeleteId(null);
-                            void onDeleteModel(model.id);
-                          }}
-                          className="rounded-[var(--radius-sm)] bg-[var(--status-error-fg)] px-3 py-1.5 text-xs font-semibold text-white"
-                        >
-                          {t("pages.models.confirmDelete")}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteId(null)}
-                          className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] px-3 py-1.5 text-xs text-[var(--text-secondary)]"
-                        >
-                          {t("pages.models.cancelDelete")}
-                        </button>
-                      </>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setConfirmDeleteId(model.id)}
-                        className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--status-error-fg)] hover:border-[var(--status-error-fg)]"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{t("pages.models.delete")}</span>
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteId(model.id)}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--status-error-fg)] transition-colors hover:border-[var(--status-error-fg)] hover:bg-[var(--status-error-bg)]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{t("pages.models.delete")}</span>
+                    </button>
                   </div>
                 </div>
 
@@ -437,21 +420,97 @@ export function MyModelsPage({
                     ) : null}
                   </div>
                 ) : null}
-
-                {awaitingConfirm && model.provenance === "local" ? (
-                  <p className="mt-2 text-xs text-[var(--text-muted)]">
-                    {t("pages.models.localDeleteNote")}
-                  </p>
-                ) : null}
               </li>
             );
           })}
         </ul>
       )}
 
+      {/* Permanent Model Deletion Confirmation Modal */}
+      {pendingDeleteModel
+        ? createPortal(
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="delete-model-modal-title"
+              className="nb-backdrop-enter fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm"
+              onClick={() => setConfirmDeleteId(null)}
+            >
+              <div
+                className="nb-modal-enter nb-glass-modal w-full max-w-md overflow-hidden rounded-2xl border border-[var(--status-error-fg)]/35"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="p-5">
+                  <div className="flex items-start gap-3">
+                    <div
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--status-error-bg)] text-[var(--status-error-fg)]"
+                      aria-hidden="true"
+                    >
+                      <AlertTriangle className="h-5 w-5" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h3
+                        id="delete-model-modal-title"
+                        className="font-display text-base font-semibold text-[var(--text-primary)]"
+                      >
+                        {t("pages.models.deleteModalTitle")}
+                      </h3>
+                      <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
+                        {t("pages.models.deleteModalWarning")}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-3.5 py-2.5">
+                    <p className="truncate font-display text-xs font-semibold text-[var(--text-primary)]">
+                      {pendingDeleteModel.repoId}
+                    </p>
+                    <p className="mt-0.5 font-mono text-[11px] text-[var(--text-muted)]">
+                      {pendingDeleteModel.groupId} •{" "}
+                      {formatBytes(pendingDeleteModel.totalSizeBytes, unknown)}
+                    </p>
+                  </div>
+
+                  {pendingDeleteModel.provenance === "local" ? (
+                    <p className="mt-3 rounded-xl border border-[var(--status-warn-fg)]/40 bg-[var(--status-warn-bg)] px-3 py-2 text-xs leading-relaxed text-[var(--status-warn-fg)]">
+                      {t("pages.models.localDeleteNote")}
+                    </p>
+                  ) : null}
+                </div>
+
+                <div className="flex items-center justify-end gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)]/60 px-5 py-3.5">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteId(null)}
+                    className="inline-flex h-9 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                  >
+                    {t("pages.models.cancelDelete")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const targetId = pendingDeleteModel.id;
+                      setConfirmDeleteId(null);
+                      void onDeleteModel(targetId);
+                    }}
+                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-[var(--status-error-fg)] px-4 text-xs font-semibold text-white transition-opacity hover:opacity-90"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{t("pages.models.confirmDelete")}</span>
+                  </button>
+                </div>
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
+
       {/* Custom Assistants & LoRA Profiles Studio */}
       {onSaveAssistant ? (
-        <section className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+        <section
+          className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5"
+          style={{ boxShadow: "var(--shadow-card)" }}
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <div className="flex items-center gap-2">
@@ -573,7 +632,7 @@ export function MyModelsPage({
                         {asst.name}
                       </span>
                       {asst.loraPath ? (
-                        <span className="rounded-full border border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] px-2 py-0.5 font-mono text-[10px] text-[var(--accent-primary)]">
+                        <span className="rounded-full border border-[var(--border-accent-soft)] bg-[var(--accent-primary-soft)] px-2 py-0.5 font-mono text-[10px] text-[var(--accent-primary)]">
                           LoRA
                         </span>
                       ) : null}

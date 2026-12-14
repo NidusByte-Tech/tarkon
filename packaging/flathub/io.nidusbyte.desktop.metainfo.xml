@@ -26,6 +26,11 @@
   <launchable type="desktop-id">io.nidusbyte.desktop.desktop</launchable>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="1.1.2" date="2026-12-14">
+      <description>
+        <p>NidusByte v1.1.2 — UI design refresh, dedicated AI Engine and LAN Web pages, persistent download history with safe cleanup, and updated legal/privacy disclosures.</p>
+      </description>
+    </release>
     <release version="1.1.1" date="2026-12-14">
       <description>
         <p>NidusByte v1.1.1 — pre-start memory guardrails, primary-GPU VRAM fallback fix, Discover pagination &amp; format cache fixes, and compact RAM badges with detailed tooltips across all category filters.</p>

@@ -98,7 +98,7 @@ const SYSTEM_PRESET_KEYS = ["general", "coding", "editor", "summarizer"] as cons
 function runtimeBadgeClass(state: RuntimeState): string {
   switch (state) {
     case "running":
-      return "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]";
+      return "border-[var(--border-accent-soft)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]";
     case "starting":
     case "loading":
     case "stopping":
@@ -875,7 +875,7 @@ export function PlaygroundPage({
                       key={session.id}
                       className={`group flex items-center justify-between gap-1.5 rounded-[var(--radius-sm)] border px-2.5 py-2 text-xs transition-colors ${
                         isActive
-                          ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
+                          ? "border-[var(--border-accent-soft)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
                           : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--border-strong)]"
                       }`}
                     >
@@ -945,7 +945,7 @@ export function PlaygroundPage({
                 </span>
               ) : null}
               {runtimeStatus.config?.mmprojPath ? (
-                <span className="hidden rounded-full border border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--accent-primary)] md:inline">
+                <span className="hidden rounded-full border border-[var(--border-accent-soft)] bg-[var(--accent-primary-soft)] px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--accent-primary)] md:inline">
                   Vision (mmproj)
                 </span>
               ) : null}
@@ -1050,7 +1050,7 @@ export function PlaygroundPage({
                     <div
                       className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-xs ${
                         isUser
-                          ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
+                          ? "border-[var(--border-accent-soft)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
                           : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--accent-secondary)]"
                       }`}
                       aria-hidden="true"

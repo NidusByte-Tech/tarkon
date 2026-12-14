@@ -59,7 +59,7 @@ function isActiveState(state: DownloadState): boolean {
 function stateBadgeClass(state: DownloadState): string {
   switch (state) {
     case "completed":
-      return "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]";
+      return "border-[var(--border-accent-soft)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]";
     case "downloading":
     case "verifying":
     case "installing":
@@ -177,9 +177,27 @@ export function DownloadsPage({
 
   const totalRecords = jobs.length + installedHistory.length;
 
+  const cancelledJobs = useMemo(
+    () => jobs.filter((j) => j.state === "cancelled"),
+    [jobs],
+  );
+  const nonCancelledJobs = useMemo(
+    () => jobs.filter((j) => j.state !== "cancelled"),
+    [jobs],
+  );
+  const nonCancelledHistoryJobs = useMemo(
+    () => historyJobs.filter((j) => j.state !== "cancelled"),
+    [historyJobs],
+  );
+
   const visibleJobs =
-    tab === "active" ? activeJobs : tab === "history" ? historyJobs : jobs;
+    tab === "active"
+      ? activeJobs
+      : tab === "history"
+        ? nonCancelledHistoryJobs
+        : nonCancelledJobs;
   const showInstalledHistory = tab === "all" || tab === "history";
+  const showCancelledHistory = tab === "all" || tab === "history";
 
   if (totalRecords === 0) {
     return (
@@ -193,7 +211,7 @@ export function DownloadsPage({
             <button
               type="button"
               onClick={() => onNavigate("discover")}
-              className="inline-flex h-9 items-center gap-2 rounded-[var(--radius-sm)] border border-transparent bg-[var(--accent-primary)] px-4 text-xs font-semibold text-[var(--accent-primary-fg)] transition-colors hover:bg-[var(--accent-primary-hover)]"
+              className="inline-flex h-9 items-center gap-2 rounded-full border border-transparent bg-[var(--accent-primary)] px-4 text-xs font-semibold text-[var(--accent-primary-fg)] transition-colors hover:bg-[var(--accent-primary-hover)]"
             >
               <Compass className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t("actions.openDiscover")}</span>
@@ -317,7 +335,7 @@ export function DownloadsPage({
             setIsRefreshing(true);
             void onRefresh().finally(() => setIsRefreshing(false));
           }}
-          className="inline-flex h-9 w-9 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] disabled:opacity-50"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-transparent bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
         >
           <RefreshCw
             className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`}
@@ -606,7 +624,7 @@ export function DownloadsPage({
                 </div>
 
                 <div className="flex items-center gap-2.5">
-                  <span className="inline-flex items-center gap-1 rounded-full border border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] px-2.5 py-0.5 font-mono text-[11px] font-medium text-[var(--accent-primary)]">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-accent-soft)] bg-[var(--accent-primary-soft)] px-2.5 py-0.5 font-mono text-[11px] font-medium text-[var(--accent-primary)]">
                     <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                     <span>{t("pages.downloads.states.completed")}</span>
                   </span>
@@ -621,6 +639,66 @@ export function DownloadsPage({
                     </button>
                   ) : null}
                 </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {/* Cancelled Downloads History Section (Bottom, matching Installed History style with red X icon) */}
+      {showCancelledHistory && cancelledJobs.length > 0 ? (
+        <section className="space-y-3">
+          <div className="flex items-center gap-2 pt-1">
+            <XCircle
+              className="h-4 w-4 text-[var(--status-error-fg)]"
+              aria-hidden="true"
+            />
+            <h3 className="font-display text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+              {t("pages.downloads.cancelledHistory")} ({cancelledJobs.length})
+            </h3>
+          </div>
+
+          <ul className="space-y-2.5">
+            {cancelledJobs.map((job) => (
+              <li
+                key={job.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3.5"
+                style={{ boxShadow: "var(--shadow-card)" }}
+              >
+                <div className="flex min-w-0 flex-1 items-start gap-3">
+                  <div
+                    className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--status-error-bg)] text-[var(--status-error-fg)]"
+                    aria-hidden="true"
+                  >
+                    <XCircle className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate font-display text-sm font-semibold text-[var(--text-primary)]">
+                      {job.repoId}
+                    </p>
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-[var(--text-muted)]">
+                      <span className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-1.5 py-0.5">
+                        {job.groupId}
+                      </span>
+                      {job.bytesTotal ? (
+                        <span className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-1.5 py-0.5">
+                          {formatBytes(job.bytesTotal, unknown)}
+                        </span>
+                      ) : null}
+                      {job.updatedAt ? (
+                        <span className="inline-flex items-center gap-1">
+                          <Clock className="h-3 w-3" aria-hidden="true" />
+                          {formatTimestamp(job.updatedAt)}
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+
+                <span className="inline-flex items-center gap-1 rounded-full border border-[var(--status-error-fg)]/40 bg-[var(--status-error-bg)] px-2.5 py-0.5 font-mono text-[11px] font-medium text-[var(--status-error-fg)]">
+                  <XCircle className="h-3 w-3" aria-hidden="true" />
+                  <span>{t("pages.downloads.states.cancelled")}</span>
+                </span>
               </li>
             ))}
           </ul>
