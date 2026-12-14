@@ -132,6 +132,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
             commands::app_check_update,
+            commands::app_download_update,
             commands::settings_get,
             commands::settings_update,
             commands::hardware_scan,

@@ -45,6 +45,8 @@ pub struct RuntimeStatusSnapshot {
     pub last_error: Option<String>,
     pub oom_detected: bool,
     pub suggested_fallback: Option<String>,
+    #[serde(default)]
+    pub preflight_memory_warning: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

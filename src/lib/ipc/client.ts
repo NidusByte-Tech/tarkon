@@ -15,6 +15,7 @@ import type {
   ChatSession,
   CompatibilityReport,
   CustomAssistantProfile,
+  DownloadedUpdateInfo,
   DownloadJob,
   GgufMetadataReport,
   HardwareIntelligenceSummary,
@@ -115,7 +116,7 @@ export const ipcClient = {
   async appCheckUpdate(): Promise<AppUpdateInfo> {
     if (!isTauriRuntime()) {
       return {
-        currentVersion: "0.1.0",
+        currentVersion: "1.1.0",
         latestVersion: null,
         updateAvailable: false,
         releaseName: null,
@@ -126,6 +127,16 @@ export const ipcClient = {
       };
     }
     return invokeTyped<AppUpdateInfo>("app_check_update");
+  },
+
+  async appDownloadUpdate(downloadUrl: string): Promise<DownloadedUpdateInfo> {
+    if (!isTauriRuntime()) {
+      window.open(downloadUrl, "_blank", "noopener,noreferrer");
+      return { filePath: downloadUrl, bytesDownloaded: 0, launched: true };
+    }
+    return invokeTyped<DownloadedUpdateInfo>("app_download_update", {
+      downloadUrl,
+    });
   },
 
   async settingsGet(): Promise<Settings> {

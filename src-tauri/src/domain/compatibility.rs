@@ -74,6 +74,8 @@ pub struct MemoryEstimate {
     pub estimated_working_set_bytes: Option<u64>,
     pub available_ram_budget_bytes: Option<u64>,
     pub available_vram_budget_bytes: Option<u64>,
+    #[serde(default)]
+    pub remaining_margin_bytes: Option<i64>,
     pub unified_memory: bool,
     pub context_tokens: u32,
 }
@@ -122,6 +124,10 @@ pub struct CompatibilityReport {
     pub task: String,
     pub artifacts: Vec<ArtifactCompatibility>,
     pub best_group_id: Option<String>,
+    #[serde(default)]
+    pub memory_fallback_used: bool,
+    #[serde(default)]
+    pub memory_warnings: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -385,17 +391,74 @@ pub fn evaluate_compatibility(
     let groups = group_model_artifacts(files);
     let context_tokens = profile.default_context_tokens();
 
+    let mut memory_warnings: Vec<String> = Vec::new();
+    let ram_fallback_used =
+        snapshot.memory.available_bytes.is_none() && snapshot.memory.total_bytes.is_some();
+    if ram_fallback_used {
+        memory_warnings.push(
+            "Available system RAM could not be measured; falling back to total physical RAM with a conservative OS reserve."
+                .to_string(),
+        );
+    }
+
     let total_ram = snapshot.memory.total_bytes;
     let avail_ram = snapshot.memory.available_bytes.or(total_ram);
-    let ram_budget = avail_ram.map(|avail| {
+    let mut ram_budget = avail_ram.map(|avail| {
         let reserve = total_ram
             .map(|t| (t / 7).max(MIN_OS_RESERVE_BYTES))
             .unwrap_or(MIN_OS_RESERVE_BYTES);
         avail.saturating_sub(reserve)
     });
 
+    // Apply macOS Memory Pressure & Swap pressure scaling
+    if let Some(level) = snapshot.memory.pressure_level.as_deref() {
+        match level {
+            "critical" => {
+                ram_budget = ram_budget.map(|b| (b * 65) / 100);
+                memory_warnings.push(
+                    "Critical memory pressure detected (macOS Memory Pressure / high swap); safe RAM budget reduced by 35%."
+                        .to_string(),
+                );
+            }
+            "warn" => {
+                ram_budget = ram_budget.map(|b| (b * 85) / 100);
+                memory_warnings.push(
+                    "Elevated memory pressure or swap usage detected; safe RAM budget reduced conservatively by 15%."
+                        .to_string(),
+                );
+            }
+            _ => {}
+        }
+    }
+
+    if let (Some(swap_total), Some(swap_used)) = (
+        snapshot.memory.swap_total_bytes,
+        snapshot.memory.swap_used_bytes,
+    ) {
+        if swap_total > 0 && swap_used >= 2 * GIB && swap_used.saturating_mul(2) >= swap_total {
+            memory_warnings.push(format!(
+                "High swap usage detected ({:.1} GiB / {:.1} GiB); model loading may be slower or trigger paging.",
+                swap_used as f64 / GIB as f64,
+                swap_total as f64 / GIB as f64
+            ));
+        }
+    }
+
     // Unified memory must never be double-counted with discrete VRAM.
     // Aggregate VRAM across all discrete GPUs for multi-GPU tensor-split support.
+    let vram_fallback_used = !snapshot.memory.is_unified_memory
+        && snapshot
+            .gpus
+            .iter()
+            .any(|g| g.available_vram_bytes.is_none() && g.total_vram_bytes.is_some());
+    if vram_fallback_used {
+        memory_warnings.push(
+            "Available GPU VRAM could not be measured; falling back to total GPU VRAM for estimation."
+                .to_string(),
+        );
+    }
+    let memory_fallback_used = ram_fallback_used || vram_fallback_used;
+
     let discrete_vrams: Vec<u64> = if snapshot.memory.is_unified_memory {
         Vec::new()
     } else {
@@ -464,6 +527,8 @@ pub fn evaluate_compatibility(
         task: task.to_string(),
         artifacts: evaluated,
         best_group_id,
+        memory_fallback_used,
+        memory_warnings,
     }
 }
 
@@ -498,6 +563,17 @@ fn evaluate_single_group(
         _ => None,
     };
 
+    let effective_budget = match (vram_budget, ram_budget) {
+        (Some(v), Some(r)) => Some(v.max(r)),
+        (Some(v), None) => Some(v),
+        (None, Some(r)) => Some(r),
+        (None, None) => None,
+    };
+    let remaining_margin_bytes = match (effective_budget, working_set) {
+        (Some(budget), Some(need)) => Some(budget as i64 - need as i64),
+        _ => None,
+    };
+
     let memory_estimate = MemoryEstimate {
         weight_bytes: group.total_bytes,
         kv_cache_bytes,
@@ -506,6 +582,7 @@ fn evaluate_single_group(
         estimated_working_set_bytes: working_set,
         available_ram_budget_bytes: ram_budget,
         available_vram_budget_bytes: vram_budget,
+        remaining_margin_bytes,
         unified_memory: snapshot.memory.is_unified_memory,
         context_tokens,
     };
@@ -1444,6 +1521,9 @@ mod tests {
                 speed_mhz: None,
                 manufacturer: None,
                 model: None,
+                swap_total_bytes: None,
+                swap_used_bytes: None,
+                pressure_level: None,
             },
             gpus,
             target_disk: DiskInfo {

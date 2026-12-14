@@ -80,10 +80,16 @@ function extractParamBillions(repoId: string, modelName: string): number | null 
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 }
 
-function classifyModel(
+interface ModelClassification {
+  category: ClassifiedCategory;
+  estimatedGb: number | null;
+  marginGb: number | null;
+}
+
+function classifyModelWithMemory(
   model: CatalogModelSummary,
   hardwareSnapshot?: HardwareSnapshot | null,
-): ClassifiedCategory {
+): ModelClassification {
   const tagsLower = model.tags.map((t) => t.toLowerCase());
   const isSupportedFormat =
     model.hasGguf ||
@@ -91,7 +97,7 @@ function classifyModel(
     tagsLower.includes("onnx") ||
     tagsLower.includes("mlx");
   if (!isSupportedFormat) {
-    return "incompatible";
+    return { category: "incompatible", estimatedGb: null, marginGb: null };
   }
   if (
     tagsLower.includes("mlx") &&
@@ -99,17 +105,22 @@ function classifyModel(
     hardwareSnapshot &&
     !hardwareSnapshot.memory.isUnifiedMemory
   ) {
-    return "incompatible";
+    return { category: "incompatible", estimatedGb: null, marginGb: null };
   }
 
-  // Match Rust compatibility.rs safe memory budget (available RAM minus OS reserve, or GPU VRAM)
+  // Match Rust compatibility.rs safe memory budget (available RAM minus OS reserve, pressure scaling, or GPU VRAM)
   const totalRamBytes = hardwareSnapshot?.memory.totalBytes ?? null;
   const availRamBytes =
     hardwareSnapshot?.memory.availableBytes ?? totalRamBytes;
   const totalRamGb = totalRamBytes ? totalRamBytes / 1024 ** 3 : 16;
   const availRamGb = availRamBytes ? availRamBytes / 1024 ** 3 : totalRamGb * 0.7;
   const osReserveGb = Math.max(totalRamGb / 7, 2);
-  const ramBudgetGb = Math.max(0, availRamGb - osReserveGb);
+  let ramBudgetGb = Math.max(0, availRamGb - osReserveGb);
+  if (hardwareSnapshot?.memory.pressureLevel === "critical") {
+    ramBudgetGb *= 0.65;
+  } else if (hardwareSnapshot?.memory.pressureLevel === "warn") {
+    ramBudgetGb *= 0.85;
+  }
 
   const maxVramBytes =
     hardwareSnapshot?.gpus.reduce(
@@ -124,21 +135,22 @@ function classifyModel(
   if (paramsB !== null) {
     // Conservative working set (weights + KV cache + compute buffer + runtime overhead)
     const estimatedGb = paramsB * 0.85 + 1.5;
+    const marginGb = effectiveBudgetGb - estimatedGb;
     if (estimatedGb > effectiveBudgetGb) {
-      return "incompatible";
+      return { category: "incompatible", estimatedGb, marginGb };
     }
     if (
       estimatedGb <= effectiveBudgetGb * 0.65 &&
       !model.gated &&
       Boolean(model.license)
     ) {
-      return "recommended";
+      return { category: "recommended", estimatedGb, marginGb };
     }
-    return "compatible";
+    return { category: "compatible", estimatedGb, marginGb };
   }
 
   // Never blindly mark unknown-size models as "recommended"
-  return "compatible";
+  return { category: "compatible", estimatedGb: null, marginGb: null };
 }
 
 function reportToCategory(report: CompatibilityReport): ClassifiedCategory {
@@ -518,13 +530,31 @@ export function DiscoverPage({
 
   const classifiedItems = useMemo(() => {
     if (!result) return [];
-    return result.items.map((item) => ({
-      item,
-      category:
-        verifiedCategories[item.repoId] ??
-        classifyModel(item, hardwareSnapshot),
-    }));
+    return result.items.map((item) => {
+      const info = classifyModelWithMemory(item, hardwareSnapshot);
+      return {
+        item,
+        category: verifiedCategories[item.repoId] ?? info.category,
+        estimatedGb: info.estimatedGb,
+        marginGb: info.marginGb,
+      };
+    });
   }, [result, hardwareSnapshot, verifiedCategories]);
+
+  const memoryFallbackActive = Boolean(
+    hardwareSnapshot &&
+      ((hardwareSnapshot.memory.availableBytes === null &&
+        hardwareSnapshot.memory.totalBytes !== null) ||
+        (!hardwareSnapshot.memory.isUnifiedMemory &&
+          hardwareSnapshot.gpus.some(
+            (g) => g.availableVramBytes === null && g.totalVramBytes !== null,
+          ))),
+  );
+  const memoryPressureLevel =
+    hardwareSnapshot?.memory.pressureLevel &&
+    hardwareSnapshot.memory.pressureLevel !== "normal"
+      ? hardwareSnapshot.memory.pressureLevel
+      : null;
 
   const categoryCounts = useMemo(() => {
     const counts: Record<ModelCategory, number> = {
@@ -778,6 +808,36 @@ export function DiscoverPage({
         />
       ) : (
         <div className="space-y-4">
+          {memoryFallbackActive || memoryPressureLevel ? (
+            <div
+              role="status"
+              className="flex flex-col gap-1 rounded-[var(--radius-md)] border border-[var(--status-warn-fg)] bg-[var(--status-warn-bg)] px-4 py-2.5 text-xs text-[var(--status-warn-fg)]"
+            >
+              {memoryFallbackActive ? (
+                <p className="flex items-start gap-2">
+                  <AlertTriangle
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>{t("pages.discover.memoryFallbackBanner")}</span>
+                </p>
+              ) : null}
+              {memoryPressureLevel ? (
+                <p className="flex items-start gap-2">
+                  <AlertTriangle
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {t("pages.discover.memoryPressureBanner", {
+                      level: memoryPressureLevel.toUpperCase(),
+                    })}
+                  </span>
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+
           {/* Category Filter Tabs */}
           <div
             role="tablist"
@@ -819,7 +879,7 @@ export function DiscoverPage({
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              {filteredItems.map(({ item, category }) => {
+              {filteredItems.map(({ item, category, estimatedGb, marginGb }) => {
                 const isSelected = selectedRepoId === item.repoId;
                 const formatTag = item.hasGguf
                   ? "GGUF"
@@ -856,14 +916,27 @@ export function DiscoverPage({
                         </h2>
                       </div>
 
-                      <span
-                        title={t(
-                          `pages.discover.categories.tooltips.${category}`,
-                        )}
-                        className={`shrink-0 cursor-help whitespace-nowrap rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-medium ${categoryBadgeClass(category)}`}
-                      >
-                        {t(`pages.discover.categories.${category}`)}
-                      </span>
+                      <div className="flex shrink-0 flex-col items-end gap-1">
+                        <span
+                          title={t(
+                            `pages.discover.categories.tooltips.${category}`,
+                          )}
+                          className={`shrink-0 cursor-help whitespace-nowrap rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-medium ${categoryBadgeClass(category)}`}
+                        >
+                          {t(`pages.discover.categories.${category}`)}
+                        </span>
+                        {category === "recommended" &&
+                        estimatedGb !== null &&
+                        marginGb !== null ? (
+                          <span
+                            title={`${t("pages.discover.workingSetLabel")}: ~${estimatedGb.toFixed(1)} GiB • ${t("pages.discover.safetyMarginLabel")}: +${Math.max(0, marginGb).toFixed(1)} GiB`}
+                            className="whitespace-nowrap rounded border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]"
+                          >
+                            ~{estimatedGb.toFixed(1)} GiB • +
+                            {Math.max(0, marginGb).toFixed(1)} GiB
+                          </span>
+                        ) : null}
+                      </div>
                     </div>
 
                     {/* Bottom Row: Fixed at bottom — Downloads, Likes, License, Format, Gated + Inspect Button */}
@@ -1079,6 +1152,25 @@ export function DiscoverPage({
                       />
                     </div>
 
+                    {compatibility &&
+                    compatibility.memoryWarnings &&
+                    compatibility.memoryWarnings.length > 0 ? (
+                      <div
+                        role="status"
+                        className="mt-2.5 space-y-1 rounded-[var(--radius-sm)] border border-[var(--status-warn-fg)] bg-[var(--status-warn-bg)] px-3 py-2 text-[11px] text-[var(--status-warn-fg)]"
+                      >
+                        {compatibility.memoryWarnings.map((w, idx) => (
+                          <p key={idx} className="flex items-start gap-1.5">
+                            <AlertTriangle
+                              className="mt-0.5 h-3 w-3 shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span>{w}</span>
+                          </p>
+                        ))}
+                      </div>
+                    ) : null}
+
                     {compatibility && compatibility.artifacts.length > 0 ? (
                       <ul className="mt-2.5 space-y-2">
                         {compatibility.artifacts.map((artifact) => (
@@ -1130,6 +1222,32 @@ export function DiscoverPage({
                                   unknown,
                                 )}
                               </span>
+                              {artifact.memoryEstimate.remainingMarginBytes !==
+                                undefined &&
+                              artifact.memoryEstimate.remainingMarginBytes !==
+                                null ? (
+                                <span
+                                  className={
+                                    artifact.memoryEstimate
+                                      .remainingMarginBytes >= 0
+                                      ? "text-[var(--accent-primary)]"
+                                      : "text-[var(--status-error-fg)]"
+                                  }
+                                >
+                                  {t("pages.discover.safetyMarginLabel")}:{" "}
+                                  {artifact.memoryEstimate
+                                    .remainingMarginBytes >= 0
+                                    ? "+"
+                                    : "-"}
+                                  {formatBytes(
+                                    Math.abs(
+                                      artifact.memoryEstimate
+                                        .remainingMarginBytes,
+                                    ),
+                                    unknown,
+                                  )}
+                                </span>
+                              ) : null}
                               <span className="uppercase">
                                 {artifact.recommendedBackend} •{" "}
                                 {artifact.recommendedContext} ctx

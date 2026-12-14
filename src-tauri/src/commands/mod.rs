@@ -30,7 +30,10 @@ use crate::services::models::{delete_installed_model, import_local_gguf, list_in
 use crate::services::offline::{export_offline_bundle, import_offline_bundle, OfflineExportResult};
 use crate::services::runtime::installer::{install_llama_cpp_release, LLAMA_CPP_RELEASES_API};
 use crate::services::system::set_os_autostart;
-use crate::services::updater::{check_github_release, AppUpdateInfo, DEFAULT_GITHUB_API_BASE};
+use crate::services::updater::{
+    check_github_release, download_and_open_update, AppUpdateInfo, DownloadedUpdateInfo,
+    DEFAULT_GITHUB_API_BASE,
+};
 use crate::AppState;
 
 #[derive(Debug, Clone, Serialize)]
@@ -985,6 +988,24 @@ pub async fn app_check_update(state: State<'_, AppState>) -> Result<AppUpdateInf
         offline_mode,
     )
     .await
+}
+
+/// Downloads an official NidusByte GitHub Release installer to the Downloads folder and opens it.
+#[tauri::command]
+pub async fn app_download_update(
+    state: State<'_, AppState>,
+    download_url: String,
+) -> Result<DownloadedUpdateInfo, AppError> {
+    let offline_mode = {
+        let guard = state.settings.lock().map_err(|_| AppError {
+            code: ErrorCode::InternalError,
+            message: "Failed to acquire settings lock".to_string(),
+            details: None,
+            retryable: true,
+        })?;
+        guard.offline_mode
+    };
+    download_and_open_update(&download_url, offline_mode).await
 }
 
 /// Lists all locally saved chat sessions.

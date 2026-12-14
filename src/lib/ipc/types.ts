@@ -82,6 +82,9 @@ export interface MemoryInfo {
   speedMhz?: number | null;
   manufacturer?: string | null;
   model?: string | null;
+  swapTotalBytes?: number | null;
+  swapUsedBytes?: number | null;
+  pressureLevel?: "normal" | "warn" | "critical" | string | null;
 }
 
 export interface GpuInfo {
@@ -225,6 +228,7 @@ export interface MemoryEstimate {
   estimatedWorkingSetBytes: number | null;
   availableRamBudgetBytes: number | null;
   availableVramBudgetBytes: number | null;
+  remainingMarginBytes?: number | null;
   unifiedMemory: boolean;
   contextTokens: number;
 }
@@ -264,6 +268,8 @@ export interface CompatibilityReport {
   task: string;
   artifacts: ArtifactCompatibility[];
   bestGroupId: string | null;
+  memoryFallbackUsed?: boolean;
+  memoryWarnings?: string[];
 }
 
 export interface InstallationPlan {
@@ -371,6 +377,7 @@ export interface RuntimeStatusSnapshot {
   lastError: string | null;
   oomDetected: boolean;
   suggestedFallback: string | null;
+  preflightMemoryWarning?: string | null;
 }
 
 export interface ChatMessage {
@@ -485,6 +492,12 @@ export interface AppUpdateInfo {
   releaseUrl: string;
   publishedAt: string | null;
   assetDownloadUrl: string | null;
+}
+
+export interface DownloadedUpdateInfo {
+  filePath: string;
+  bytesDownloaded: number;
+  launched: boolean;
 }
 
 export interface ChatSession {

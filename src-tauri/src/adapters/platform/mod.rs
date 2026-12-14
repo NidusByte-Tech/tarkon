@@ -533,6 +533,57 @@ pub fn parse_windows_cim_disk(stdout: &str) -> (Option<String>, Option<String>) 
     (media_type, model)
 }
 
+/// Parses macOS `sysctl -n kern.memorystatus_vm_pressure_level` (1=normal, 2=warn, 4=critical).
+pub fn parse_macos_memory_pressure(raw: &str) -> Option<String> {
+    match raw.trim() {
+        "1" => Some("normal".to_string()),
+        "2" => Some("warn".to_string()),
+        "4" => Some("critical".to_string()),
+        _ => None,
+    }
+}
+
+/// Evaluates system memory pressure using macOS kernel VM pressure when available,
+/// or real swap utilization and free RAM ratio on Windows/Linux.
+pub fn probe_memory_pressure(
+    total_mem: u64,
+    available_mem: u64,
+    swap_total: u64,
+    swap_used: u64,
+) -> Option<String> {
+    #[cfg(target_os = "macos")]
+    {
+        if let Some(stdout) =
+            run_optional_command("sysctl", &["-n", "kern.memorystatus_vm_pressure_level"])
+        {
+            if let Some(level) = parse_macos_memory_pressure(&stdout) {
+                return Some(level);
+            }
+        }
+    }
+
+    let swap_ratio = if swap_total > 0 {
+        (swap_used as f64) / (swap_total as f64)
+    } else {
+        0.0
+    };
+    let free_ratio = if total_mem > 0 {
+        (available_mem as f64) / (total_mem as f64)
+    } else {
+        1.0
+    };
+
+    if (swap_total > 0 && swap_ratio >= 0.85) || (total_mem > 0 && free_ratio < 0.10) {
+        Some("critical".to_string())
+    } else if (swap_total > 0 && swap_ratio >= 0.60) || (total_mem > 0 && free_ratio < 0.20) {
+        Some("warn".to_string())
+    } else if total_mem > 0 {
+        Some("normal".to_string())
+    } else {
+        None
+    }
+}
+
 fn probe_memory_details() -> MemoryHardwareDetails {
     #[cfg(target_os = "windows")]
     {
@@ -711,6 +762,9 @@ pub fn scan_system_hardware(target_path: Option<&Path>) -> HardwareSnapshot {
 
     let total_mem = sys.total_memory();
     let available_mem = sys.available_memory();
+    let swap_total = sys.total_swap();
+    let swap_used = sys.used_swap();
+    let pressure_level = probe_memory_pressure(total_mem, available_mem, swap_total, swap_used);
     let mem_details = probe_memory_details();
 
     let gpus = probe_gpus();
@@ -774,6 +828,17 @@ pub fn scan_system_hardware(target_path: Option<&Path>) -> HardwareSnapshot {
             speed_mhz: mem_details.speed_mhz,
             manufacturer: mem_details.manufacturer,
             model: mem_details.model,
+            swap_total_bytes: if swap_total > 0 {
+                Some(swap_total)
+            } else {
+                None
+            },
+            swap_used_bytes: if swap_total > 0 {
+                Some(swap_used)
+            } else {
+                None
+            },
+            pressure_level,
         },
         gpus,
         target_disk,
@@ -885,6 +950,20 @@ NVIDIA RTX A2000, 566.36, [N/A], [N/A]
         let (media, disk_model) = parse_windows_cim_disk(disk_json);
         assert_eq!(media.as_deref(), Some("NVMe SSD"));
         assert_eq!(disk_model.as_deref(), Some("Samsung SSD 990 PRO 2TB"));
+    }
+
+    #[test]
+    fn parses_macos_memory_pressure_levels() {
+        assert_eq!(
+            parse_macos_memory_pressure("1\n").as_deref(),
+            Some("normal")
+        );
+        assert_eq!(parse_macos_memory_pressure("2").as_deref(), Some("warn"));
+        assert_eq!(
+            parse_macos_memory_pressure("4").as_deref(),
+            Some("critical")
+        );
+        assert_eq!(parse_macos_memory_pressure("99"), None);
     }
 
     #[test]

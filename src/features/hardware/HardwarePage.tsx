@@ -349,6 +349,26 @@ export function HardwarePage({
                   ? t("pages.hardware.unifiedMemory")
                   : t("pages.hardware.discreteMemory")}
               </span>
+              {snapshot.memory.swapTotalBytes &&
+              snapshot.memory.swapTotalBytes > 0 ? (
+                <span className="rounded border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]">
+                  Swap {formatBytes(snapshot.memory.swapUsedBytes ?? 0, unknown)}
+                  {" / "}
+                  {formatBytes(snapshot.memory.swapTotalBytes, unknown)}
+                </span>
+              ) : null}
+              {snapshot.memory.pressureLevel &&
+              snapshot.memory.pressureLevel !== "normal" ? (
+                <span
+                  className={`rounded border px-1.5 py-0.5 font-mono text-[10px] uppercase ${
+                    snapshot.memory.pressureLevel === "critical"
+                      ? "border-[var(--status-error-fg)] bg-[var(--status-error-bg)] text-[var(--status-error-fg)]"
+                      : "border-[var(--status-warn-fg)] bg-[var(--status-warn-bg)] text-[var(--status-warn-fg)]"
+                  }`}
+                >
+                  {snapshot.memory.pressureLevel}
+                </span>
+              ) : null}
             </div>
           </div>
         </article>

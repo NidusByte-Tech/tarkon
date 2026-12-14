@@ -2,7 +2,12 @@ import { useState } from "react";
 import { Coffee, Download, ExternalLink, RefreshCw, Scale } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import type { AppInfo, AppUpdateInfo } from "@/lib/ipc/types";
+import { ipcClient, normalizeIpcError } from "@/lib/ipc/client";
+import type {
+  AppInfo,
+  AppUpdateInfo,
+  DownloadedUpdateInfo,
+} from "@/lib/ipc/types";
 
 interface AboutPageProps {
   appInfo: AppInfo | null;
@@ -19,7 +24,38 @@ export function AboutPage({
 }: AboutPageProps) {
   const { t } = useTranslation();
   const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
+  const [isDownloadingUpdate, setIsDownloadingUpdate] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<AppUpdateInfo | null>(null);
+  const [downloadedUpdate, setDownloadedUpdate] =
+    useState<DownloadedUpdateInfo | null>(null);
+  const [updateError, setUpdateError] = useState<string | null>(null);
+
+  const openExternal = (url: string) => {
+    void ipcClient.openExternalUrl(url).catch((err) => {
+      setUpdateError(normalizeIpcError(err).message);
+    });
+  };
+
+  const handleDownloadUpdate = async () => {
+    if (!updateInfo) return;
+    setUpdateError(null);
+    setDownloadedUpdate(null);
+    if (!updateInfo.assetDownloadUrl) {
+      openExternal(updateInfo.releaseUrl);
+      return;
+    }
+    setIsDownloadingUpdate(true);
+    try {
+      const result = await ipcClient.appDownloadUpdate(
+        updateInfo.assetDownloadUrl,
+      );
+      setDownloadedUpdate(result);
+    } catch (err) {
+      setUpdateError(normalizeIpcError(err).message);
+    } finally {
+      setIsDownloadingUpdate(false);
+    }
+  };
 
   return (
     <div className="space-y-5">
@@ -46,7 +82,7 @@ export function AboutPage({
                   <span className="text-[var(--accent-primary)]">Byte</span>
                 </h2>
                 <span className="rounded-full border border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[var(--accent-primary)]">
-                  v{appInfo?.version ?? "0.1.0"}
+                  v{appInfo?.version ?? "1.1.0"}
                 </span>
               </div>
               <p className="mt-0.5 font-mono text-xs text-[var(--text-muted)]">
@@ -61,9 +97,18 @@ export function AboutPage({
               disabled={isCheckingUpdate || offlineMode}
               onClick={() => {
                 setIsCheckingUpdate(true);
+                setUpdateError(null);
+                setDownloadedUpdate(null);
                 void onCheckAppUpdate()
                   .then((info) => {
-                    if (info) setUpdateInfo(info);
+                    if (info) {
+                      setUpdateInfo(info);
+                    } else {
+                      setUpdateError(t("pages.settings.updateCheckFailed"));
+                    }
+                  })
+                  .catch((err) => {
+                    setUpdateError(normalizeIpcError(err).message);
                   })
                   .finally(() => setIsCheckingUpdate(false));
               }}
@@ -86,10 +131,19 @@ export function AboutPage({
           {t("pages.settings.aboutDescription")}
         </p>
 
+        {updateError ? (
+          <div
+            role="alert"
+            className="mt-4 rounded-[var(--radius-md)] border border-[var(--status-error-fg)] bg-[var(--status-error-bg)] px-4 py-3 text-xs text-[var(--status-error-fg)]"
+          >
+            {updateError}
+          </div>
+        ) : null}
+
         {updateInfo ? (
           <div className="mt-4 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-4 text-xs">
             {updateInfo.updateAvailable ? (
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 <p className="font-semibold text-[var(--accent-primary)]">
                   {t("pages.settings.updateAvailableNotice", {
                     latest: updateInfo.latestVersion,
@@ -102,19 +156,44 @@ export function AboutPage({
                   </p>
                 ) : null}
                 <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <a
-                    href={updateInfo.assetDownloadUrl ?? updateInfo.releaseUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-3 py-1.5 font-semibold text-[var(--accent-primary-fg)] hover:bg-[var(--accent-primary-hover)]"
+                  <button
+                    type="button"
+                    disabled={isDownloadingUpdate || offlineMode}
+                    onClick={() => void handleDownloadUpdate()}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-sm)] border border-transparent bg-[var(--accent-primary)] px-3.5 font-semibold text-[var(--accent-primary-fg)] transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-60"
                   >
-                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{t("pages.settings.downloadRelease")}</span>
-                  </a>
-                  <span className="font-mono text-[11px] text-[var(--text-muted)]">
-                    {updateInfo.releaseUrl}
-                  </span>
+                    {isDownloadingUpdate ? (
+                      <RefreshCw
+                        className="h-3.5 w-3.5 animate-spin"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    <span>
+                      {isDownloadingUpdate
+                        ? t("pages.settings.downloadingRelease")
+                        : t("pages.settings.downloadRelease")}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => openExternal(updateInfo.releaseUrl)}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{t("pages.settings.openReleasePage")}</span>
+                  </button>
                 </div>
+
+                {downloadedUpdate ? (
+                  <p className="rounded-[var(--radius-sm)] border border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] px-3 py-2 font-mono text-[11px] text-[var(--accent-primary)]">
+                    {t("pages.settings.updateDownloadedNotice", {
+                      path: downloadedUpdate.filePath,
+                    })}
+                  </p>
+                ) : null}
               </div>
             ) : (
               <p className="text-[var(--text-secondary)]">
@@ -142,7 +221,7 @@ export function AboutPage({
               {t("pages.settings.versionLabel")}
             </dt>
             <dd className="mt-1 font-mono font-medium text-[var(--text-primary)]">
-              v{appInfo?.version ?? "0.1.0"}
+              v{appInfo?.version ?? "1.1.0"}
             </dd>
           </div>
           <div>
@@ -181,36 +260,39 @@ export function AboutPage({
 
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-4 text-xs">
           <div className="flex flex-wrap items-center gap-2">
-            <a
-              href="https://github.com/berksemerci/nidusbyte"
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)]"
+            <button
+              type="button"
+              onClick={() =>
+                openExternal("https://github.com/berksemerci/nidusbyte")
+              }
+              className="inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)]"
             >
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t("pages.settings.githubRepoLink")}</span>
-            </a>
+            </button>
 
-            <a
-              href="https://github.com/berksemerci/nidusbyte/blob/main/LICENSE"
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+            <button
+              type="button"
+              onClick={() =>
+                openExternal(
+                  "https://github.com/berksemerci/nidusbyte/blob/main/LICENSE",
+                )
+              }
+              className="inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
             >
               <Scale className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t("pages.settings.licenseDetailsLink")}</span>
-            </a>
+            </button>
           </div>
 
-          <a
-            href="https://buymeacoffee.com/berksemerci"
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--status-warn-fg)] bg-[var(--status-warn-bg)] px-3.5 py-1.5 font-semibold text-[var(--status-warn-fg)] transition-opacity hover:opacity-90"
+          <button
+            type="button"
+            onClick={() => openExternal("https://buymeacoffee.com/berksemerci")}
+            className="inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--status-warn-fg)] bg-[var(--status-warn-bg)] px-3.5 font-semibold text-[var(--status-warn-fg)] transition-opacity hover:opacity-90"
           >
             <Coffee className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{t("pages.settings.buyMeACoffee")}</span>
-          </a>
+          </button>
         </div>
       </section>
     </div>

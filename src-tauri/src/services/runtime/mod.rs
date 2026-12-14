@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use reqwest::Client;
+use sysinfo::System;
 
 use crate::adapters::backends::{
     detect_available_backends, locate_mlx_server_binary, RuntimeBackendInfo,
@@ -18,6 +19,7 @@ use crate::adapters::llama_cpp::{
     build_llama_server_args, check_health, detect_llama_server_version, find_mmproj_for_model,
     locate_llama_server_binary, pick_loopback_port, stream_chat_completion, HealthStatus,
 };
+use crate::adapters::platform::probe_memory_pressure;
 use crate::domain::runtime::classify_runtime_error;
 use crate::domain::{
     AccelerationBackend, AppError, ArtifactFormat, ChatMessage, ErrorCode, InferenceOptions,
@@ -42,6 +44,7 @@ pub struct RuntimeSupervisor {
     last_error: Mutex<Option<String>>,
     oom_detected: AtomicBool,
     suggested_fallback: Mutex<Option<String>>,
+    preflight_memory_warning: Mutex<Option<String>>,
     cached_version: Mutex<Option<(PathBuf, Option<String>)>>,
     cancel_flags: Mutex<HashMap<String, Arc<AtomicBool>>>,
     seq: AtomicU64,
@@ -61,6 +64,7 @@ impl RuntimeSupervisor {
             last_error: Mutex::new(None),
             oom_detected: AtomicBool::new(false),
             suggested_fallback: Mutex::new(None),
+            preflight_memory_warning: Mutex::new(None),
             cached_version: Mutex::new(None),
             cancel_flags: Mutex::new(HashMap::new()),
             seq: AtomicU64::new(0),
@@ -156,6 +160,11 @@ impl RuntimeSupervisor {
             last_error: self.last_error.lock().ok().and_then(|g| g.clone()),
             oom_detected: self.oom_detected.load(Ordering::Relaxed),
             suggested_fallback: self.suggested_fallback.lock().ok().and_then(|g| g.clone()),
+            preflight_memory_warning: self
+                .preflight_memory_warning
+                .lock()
+                .ok()
+                .and_then(|g| g.clone()),
         }
     }
 
@@ -168,6 +177,15 @@ impl RuntimeSupervisor {
     ) -> Result<RuntimeStatusSnapshot, AppError> {
         let _ = self.stop_model();
         self.clear_errors();
+        if let Ok(mut warn) = self.preflight_memory_warning.lock() {
+            *warn = None;
+        }
+
+        // Pre-flight live memory & swap/pressure re-check immediately before launching the model.
+        let preflight_warning = self.preflight_check_memory(manifest, backend)?;
+        if let Ok(mut warn) = self.preflight_memory_warning.lock() {
+            *warn = preflight_warning;
+        }
 
         let primary_file = manifest.files.first().ok_or_else(|| {
             AppError::invalid_input("Installed model manifest has no model files.")
@@ -435,6 +453,77 @@ impl RuntimeSupervisor {
                 }
             }
             _ => None,
+        }
+    }
+
+    /// Performs a live memory, swap, and macOS memory pressure check right before launching a model.
+    fn preflight_check_memory(
+        &self,
+        manifest: &InstalledModelManifest,
+        backend: AccelerationBackend,
+    ) -> Result<Option<String>, AppError> {
+        const GIB: f64 = 1024.0 * 1024.0 * 1024.0;
+        let mut sys = System::new();
+        sys.refresh_memory();
+
+        let total_ram = sys.total_memory();
+        let avail_ram = sys.available_memory();
+        let swap_total = sys.total_swap();
+        let swap_used = sys.used_swap();
+        let pressure = probe_memory_pressure(total_ram, avail_ram, swap_total, swap_used);
+
+        let model_bytes = manifest.total_size_bytes;
+        let estimated_need = (model_bytes as f64 * 1.15) as u64 + 512 * 1024 * 1024;
+
+        if avail_ram == 0 && total_ram > 0 {
+            return Ok(Some(format!(
+                "Live available RAM could not be measured before launch; falling back to total RAM ({:.1} GiB).",
+                total_ram as f64 / GIB
+            )));
+        }
+
+        // Hard safety guard on CPU-only execution when live available RAM is critically below model size
+        if backend == AccelerationBackend::Cpu
+            && avail_ram > 0
+            && model_bytes > 0
+            && estimated_need > avail_ram.saturating_add(2 * 1024 * 1024 * 1024)
+        {
+            let msg = format!(
+                "Pre-start memory check blocked launch: model requires ~{:.1} GiB but only {:.1} GiB RAM is currently available. Close other apps or choose a smaller quantization.",
+                estimated_need as f64 / GIB,
+                avail_ram as f64 / GIB
+            );
+            self.set_state(RuntimeState::Error);
+            self.set_error(&msg);
+            return Err(AppError {
+                code: ErrorCode::InternalError,
+                message: msg,
+                retryable: true,
+                details: None,
+            });
+        }
+
+        let mut warnings: Vec<String> = Vec::new();
+        if avail_ram > 0 && model_bytes > 0 && estimated_need > avail_ram {
+            warnings.push(format!(
+                "Tight memory headroom before launch: ~{:.1} GiB estimated vs {:.1} GiB live available RAM.",
+                estimated_need as f64 / GIB,
+                avail_ram as f64 / GIB
+            ));
+        }
+        if matches!(pressure.as_deref(), Some("warn" | "critical")) {
+            warnings.push(format!(
+                "System memory pressure is {} (swap {:.1}/{:.1} GiB).",
+                pressure.as_deref().unwrap_or("elevated"),
+                swap_used as f64 / GIB,
+                swap_total as f64 / GIB
+            ));
+        }
+
+        if warnings.is_empty() {
+            Ok(None)
+        } else {
+            Ok(Some(warnings.join(" ")))
         }
     }
 

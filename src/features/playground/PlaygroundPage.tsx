@@ -736,6 +736,19 @@ export function PlaygroundPage({
         </div>
       ) : null}
 
+      {runtimeStatus.preflightMemoryWarning && !runtimeStatus.lastError ? (
+        <div
+          role="status"
+          className="flex items-start gap-2.5 rounded-[var(--radius-md)] border border-[var(--status-warn-fg)] bg-[var(--status-warn-bg)] px-4 py-2.5 text-xs text-[var(--status-warn-fg)]"
+        >
+          <AlertTriangle
+            className="mt-0.5 h-4 w-4 shrink-0"
+            aria-hidden="true"
+          />
+          <p>{runtimeStatus.preflightMemoryWarning}</p>
+        </div>
+      ) : null}
+
       {/* Compact Runtime Control Bar Above Chat */}
       <section
         aria-label={t("pages.playground.selectModel")}

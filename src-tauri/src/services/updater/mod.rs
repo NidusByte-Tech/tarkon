@@ -1,10 +1,13 @@
 //! GitHub Releases update checker (user-triggered, respects Offline Mode, never auto-executes unsigned binaries).
 
+use std::path::PathBuf;
 use std::time::Duration;
 
+use futures_util::StreamExt;
 use reqwest::header::{ACCEPT, USER_AGENT};
 use reqwest::{Client, StatusCode};
 use serde::{Deserialize, Serialize};
+use tokio::io::AsyncWriteExt;
 
 use crate::domain::{AppError, ErrorCode};
 
@@ -60,20 +63,183 @@ pub fn is_newer_semver(current: &str, latest: &str) -> bool {
 
 fn pick_platform_asset(assets: &[GithubReleaseAsset]) -> Option<String> {
     let preferred_exts: &[&str] = if cfg!(target_os = "windows") {
-        &[".exe", ".msi"]
+        &["-setup.exe", ".msi", ".exe"]
     } else if cfg!(target_os = "macos") {
         &[".dmg"]
     } else {
         &[".appimage", ".deb"]
     };
 
-    assets
-        .iter()
-        .find(|asset| {
+    for ext in preferred_exts {
+        if let Some(asset) = assets.iter().find(|asset| {
             let lower = asset.name.to_ascii_lowercase();
-            preferred_exts.iter().any(|ext| lower.ends_with(ext))
-        })
-        .map(|a| a.browser_download_url.clone())
+            !lower.contains("cli") && lower.ends_with(ext)
+        }) {
+            return Some(asset.browser_download_url.clone());
+        }
+    }
+    None
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DownloadedUpdateInfo {
+    pub file_path: String,
+    pub bytes_downloaded: u64,
+    pub launched: bool,
+}
+
+/// Downloads the verified GitHub Release installer into the user's Downloads folder and opens it.
+pub async fn download_and_open_update(
+    download_url: &str,
+    offline_mode: bool,
+) -> Result<DownloadedUpdateInfo, AppError> {
+    if offline_mode {
+        return Err(AppError {
+            code: ErrorCode::OfflineBlocked,
+            message: "Offline Mode is enabled. Disable Offline Mode to download updates."
+                .to_string(),
+            retryable: false,
+            details: None,
+        });
+    }
+
+    let trimmed = download_url.trim();
+    if !trimmed.starts_with("https://github.com/berksemerci/nidusbyte/releases/download/") {
+        return Err(AppError::invalid_input(
+            "Update download URL must point to an official NidusByte GitHub Release asset.",
+        ));
+    }
+
+    let file_name = trimmed
+        .rsplit('/')
+        .next()
+        .filter(|s| !s.is_empty() && !s.contains("..") && !s.contains('\\'))
+        .unwrap_or("NidusByte-update-installer")
+        .to_string();
+
+    let downloads_dir: PathBuf = dirs::download_dir()
+        .or_else(dirs::home_dir)
+        .unwrap_or_else(std::env::temp_dir);
+    let target_path = downloads_dir.join(&file_name);
+    let part_path = downloads_dir.join(format!("{file_name}.part"));
+
+    let http = Client::builder()
+        .timeout(Duration::from_secs(300))
+        .build()
+        .map_err(|_| AppError {
+            code: ErrorCode::InternalError,
+            message: "Failed to initialize update download client.".to_string(),
+            retryable: false,
+            details: None,
+        })?;
+
+    let resp = http
+        .get(trimmed)
+        .header(
+            USER_AGENT,
+            format!("NidusByte/{}", env!("CARGO_PKG_VERSION")),
+        )
+        .send()
+        .await
+        .map_err(|e| AppError {
+            code: ErrorCode::NetworkError,
+            message: format!("Failed to download update installer: {e}"),
+            retryable: true,
+            details: None,
+        })?;
+
+    if !resp.status().is_success() {
+        return Err(AppError {
+            code: ErrorCode::NetworkError,
+            message: format!("Update download returned HTTP {}.", resp.status().as_u16()),
+            retryable: true,
+            details: None,
+        });
+    }
+
+    let mut file = tokio::fs::File::create(&part_path)
+        .await
+        .map_err(|e| AppError {
+            code: ErrorCode::InternalError,
+            message: format!("Unable to create installer file: {e}"),
+            retryable: false,
+            details: None,
+        })?;
+
+    let mut stream = resp.bytes_stream();
+    let mut bytes_downloaded: u64 = 0;
+    while let Some(chunk_res) = stream.next().await {
+        let chunk = chunk_res.map_err(|e| AppError {
+            code: ErrorCode::NetworkError,
+            message: format!("Interrupted while downloading update: {e}"),
+            retryable: true,
+            details: None,
+        })?;
+        file.write_all(&chunk).await.map_err(|e| AppError {
+            code: ErrorCode::InternalError,
+            message: format!("Failed writing update installer to disk: {e}"),
+            retryable: false,
+            details: None,
+        })?;
+        bytes_downloaded = bytes_downloaded.saturating_add(chunk.len() as u64);
+    }
+    file.flush().await.ok();
+    drop(file);
+
+    if bytes_downloaded == 0 {
+        let _ = tokio::fs::remove_file(&part_path).await;
+        return Err(AppError {
+            code: ErrorCode::NetworkError,
+            message: "Downloaded update installer was empty.".to_string(),
+            retryable: true,
+            details: None,
+        });
+    }
+
+    if target_path.exists() {
+        let _ = tokio::fs::remove_file(&target_path).await;
+    }
+    tokio::fs::rename(&part_path, &target_path)
+        .await
+        .map_err(|e| AppError {
+            code: ErrorCode::InternalError,
+            message: format!("Failed finalizing update installer: {e}"),
+            retryable: false,
+            details: None,
+        })?;
+
+    let launched = open_downloaded_installer(&target_path);
+
+    Ok(DownloadedUpdateInfo {
+        file_path: target_path.to_string_lossy().to_string(),
+        bytes_downloaded,
+        launched,
+    })
+}
+
+fn open_downloaded_installer(path: &std::path::Path) -> bool {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        std::process::Command::new("cmd")
+            .args(["/C", "start", "", &path.to_string_lossy()])
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn()
+            .is_ok()
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open").arg(path).spawn().is_ok()
+    }
+    #[cfg(target_os = "linux")]
+    {
+        std::process::Command::new("xdg-open")
+            .arg(path.parent().unwrap_or(path))
+            .spawn()
+            .is_ok()
+    }
 }
 
 /// Queries GitHub Releases API for the latest NidusByte release.
@@ -184,6 +350,30 @@ mod tests {
     use tokio::net::TcpListener;
 
     use super::*;
+
+    #[test]
+    fn pick_platform_asset_ignores_cli_binaries() {
+        let assets = vec![
+            GithubReleaseAsset {
+                name: "nidusbyte-cli-windows-x64.exe".to_string(),
+                browser_download_url: "https://example.com/cli.exe".to_string(),
+            },
+            GithubReleaseAsset {
+                name: "NidusByte_1.1.0_x64-setup.exe".to_string(),
+                browser_download_url: "https://example.com/setup.exe".to_string(),
+            },
+            GithubReleaseAsset {
+                name: "NidusByte_1.1.0_aarch64.dmg".to_string(),
+                browser_download_url: "https://example.com/app.dmg".to_string(),
+            },
+            GithubReleaseAsset {
+                name: "NidusByte_1.1.0_amd64.AppImage".to_string(),
+                browser_download_url: "https://example.com/app.AppImage".to_string(),
+            },
+        ];
+        let picked = pick_platform_asset(&assets).expect("installer asset");
+        assert!(!picked.contains("cli"));
+    }
 
     #[test]
     fn compares_semantic_versions_correctly() {
