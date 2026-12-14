@@ -1,0 +1,31 @@
+name: Rebuild website
+
+# Rebuilds nidusbyte.com (Cloudflare Pages) as soon as a release is out, so the
+# site's version, download links and changelog update immediately.
+on:
+  # Releases created by release.yml use GITHUB_TOKEN, which does not fire
+  # `release` events for other workflows; workflow_run does fire.
+  workflow_run:
+    workflows: ['Release (Production Bundles & CLI)']
+    types: [completed]
+  # Releases published by hand.
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  rebuild:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call Cloudflare deploy hook
+        env:
+          HOOK: ${{ secrets.CF_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::warning::CF_DEPLOY_HOOK secret is not set; skipping."
+            exit 0
+          fi
+          curl -fsS -X POST "$HOOK"
