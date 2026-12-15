@@ -70,7 +70,7 @@
 ## Feature Walkthrough
 
 ### 1. Hardware-Aware Hugging Face Discovery, Install Plan & License Manager
-- **Dynamic Hugging Face Hub Search:** Filter by format (**GGUF**, **Safetensors**, **ONNX**, **MLX**), sort by Downloads / Likes / Recent, paginate seamlessly, and inspect real hardware-aware tiers (**Recommended**, **Compatible**, **Incompatible**) with compact live memory badges (`required / available`).
+- **Dynamic Hugging Face Hub Search:** Filter by format (**GGUF**, **Safetensors**, **ONNX**, **MLX**), sort by Downloads / Likes / Recent, paginate seamlessly, and inspect real hardware-aware tiers (**Recommended**, **Compatible**, **Incompatible**) with compact live memory badges (`GiB`) and portal-based **Memory Compatibility** breakdown tooltips (separating physical System RAM, OS-reported available RAM, usable RAM budget, and dedicated GPU VRAM budgets for offload/hybrid modes).
 - **Model Details & Safety Margins:** Inspect sanitized model cards, revision SHAs, license metadata, and per-quantization compatibility scores (`Eco`, `Balanced`, `Performance`) with real VRAM/RAM safety margins.
 - **5-Step Transparent Installation Plan:** Preview disk staging (`.part`), HTTP Range resumable streaming, SHA-256 & GGUF magic header checks, runtime backend/context configuration, and offline readiness before a single byte is downloaded.
 - **Authoritative Model License Manager:** Displays commercial and personal usage rights, gated/AUP warnings, and direct upstream license links; requires explicit acceptance verified against Hugging Face Hub metadata before starting any download.
@@ -117,8 +117,8 @@
 </table>
 
 ### 3. Offline Playground & Dedicated AI Engine
-- **Offline Chat Playground (`127.0.0.1`):** Multi-session persistent chat history, rich Markdown & clean math formatting, quick-start prompts, per-model parameter persistence, **Eco / Balanced / Performance** profiles, local **document context** (`.pdf`, `.docx`, `.txt`, `.md`, `.csv`, code), **multimodal vision (`mmproj`)** image attachments, and direct **`--lora` adapter** execution.
-- **Dedicated AI Engine Page:** Monitor live `llama.cpp` (`llama-server`) status, active acceleration backend (`CUDA`, `Metal`, `Vulkan`, `CPU`), detected binary path & version, multi-backend readiness (`llama.cpp`, `MLX LM`, `ONNX Runtime GenAI`), one-click verified installer, and air-gapped manual setup instructions.
+- **Offline Chat Playground (`127.0.0.1`) & Floating Spotlight Widget:** Multi-session persistent chat history, shared safe Markdown & clean LaTeX math formatting (`SafeMessageBody`), quick-start prompts, per-model parameter persistence, **Eco / Balanced / Performance** profiles, local **document context** (`.pdf`, `.docx`, `.txt`, `.md`, `.csv`, code), **multimodal vision (`mmproj`)** image attachments, direct **`--lora` adapter** execution, and an opt-in **Floating Spotlight Chat Widget** that minimizes the main window to the tray and seamlessly hands multi-turn conversations back to Playground.
+- **Dedicated AI Engine Page (Multi-Backend Inference):** Unified `RuntimeSupervisor` adapters for **`llama.cpp`** (`GGUF`), **Apple Silicon `MLX LM`** (`MLX` / `Safetensors`), and **`ONNX Runtime GenAI`** (`ONNX`) with strictly `127.0.0.1` loopback binding, backend-specific health probing (`/health` & `/v1/models`), live acceleration telemetry, one-click `llama.cpp` installer, and per-backend **`(i)`** manual installation guide modals.
 
 <table>
   <tr>
@@ -217,7 +217,7 @@ nidusbyte-cli backup restore ./nidusbyte-backup
 | **Core Backend & CLI** | **Rust** (`tokio`, `reqwest`, `serde`, `sysinfo`, `sha2`, `keyring`, `getrandom`, `futures-util`, pure-Rust GGUF v2/v3 parser) |
 | **Frontend UI** | **React 19** + **TypeScript** (strict) + **Vite 8** + **Tailwind CSS v4** + `lucide-react` + `i18next` |
 | **Typography (Offline Bundled)** | **Plus Jakarta Sans**, **IBM Plex Sans**, **IBM Plex Mono**, **Inter**, **Space Grotesk**, **JetBrains Mono** (SIL OFL-1.1, verbatim licenses in `licenses/fonts/`) |
-| **Inference Backends** | Verified [`llama.cpp`](https://github.com/ggml-org/llama.cpp) (`llama-server`, loopback `127.0.0.1`, HTTPS + SHA-256 + Zip-Slip protected installer), plus real `ONNX Runtime GenAI` & Apple Silicon `MLX` detection |
+| **Inference Backends** | Unified multi-backend `RuntimeSupervisor` supporting [`llama.cpp`](https://github.com/ggml-org/llama.cpp) (`llama-server`, HTTPS + SHA-256 + Zip-Slip protected installer), Apple Silicon `MLX LM` (`mlx_lm.server`), and `ONNX Runtime GenAI` (`ort-genai-server`) — all strictly bound to `127.0.0.1` |
 | **Model Catalog** | Official [Hugging Face Hub API](https://huggingface.co/docs/hub/api) (sole online catalog source) |
 | **Security & Supply Chain** | OS Credential Store (`keyring`), OS CSPRNG (`getrandom`) PIN/key generation, constant-time auth checks, SHA-256 verification, GGUF/Safetensors header validation, backend-verified model license enforcement, CycloneDX SBOM, automated transitive license audit (`pnpm audit:licenses`) |
 | **Testing & CI/CD** | **Vitest** + Testing Library (Frontend), **Cargo Test** + **Clippy (`-D warnings`)** (Rust), 3-platform **GitHub Actions** |
@@ -262,8 +262,10 @@ See [`docs/ROADMAP.md`](docs/ROADMAP.md) and [`CHANGELOG.md`](CHANGELOG.md) for 
 | **`v1.0.0` – `v1.0.3`** | Released | General Availability, transitive license audit, verbatim third-party & font notice bundling, OS CSPRNG & runtime security hardening, authoritative backend upstream Hugging Face license verification |
 | **`v1.1.0`** | Released | **Hardware Intelligence:** quant-aware & exact GGUF KV-cache modeling, multi-GPU tensor-split VRAM aggregation, exact `--n-gpu-layers` offload estimation, max safe context calculation, Hardware Intelligence dashboard |
 | **`v1.1.1`** | Released | Live pre-start memory guardrails, swap & OS memory pressure scoring, primary-GPU VRAM fallback fix, Discover pagination & format cache fixes, compact RAM badges, in-app update installer improvements |
-| **`v1.1.2`** | **Current** | Redesigned floating workspace shell & refined Dark Ink / Soft Paper Light themes, dedicated **AI Engine** and **LAN Web Interface** pages, live sidebar VRAM/RAM donut, enhanced download & UI polish |
-| **`v1.2.0` – `v2.0.0`** | Planned | Multi-Backend Inference (`v1.2`), Local Knowledge / RAG (`v1.3`), Auto Optimization (`v1.4`), Local Training (`v1.5`), MCP Integration (`v1.6`), and `v2.0.0` Local AI Platform |
+| **`v1.1.2`** | Released | Redesigned floating workspace shell & refined Dark Ink / Soft Paper Light themes, dedicated **AI Engine** and **LAN Web Interface** pages, live sidebar VRAM/RAM donut, persistent download history & legal updates |
+| **`v1.1.3`** | Released | Hardware snapshot freshness TTL (30s), zero-RAM telemetry handling, separate RAM/VRAM budgets for GPU offload & hybrid modes, and portal-based Memory Compatibility breakdown tooltips |
+| **`v1.2.0`** | **Current** | **Multi-Backend Inference & Floating Chat Widget:** unified `RuntimeSupervisor` adapters for `llama.cpp`, Apple Silicon `MLX LM`, and `ONNX Runtime GenAI`, per-engine installation guide modals, backend badges across My Models & Playground, and opt-in floating Spotlight chat widget |
+| **`v1.3.0` – `v2.0.0`** | Planned | Local Knowledge / RAG (`v1.3`), Auto Optimization (`v1.4`), Local Training (`v1.5`), MCP Integration (`v1.6`), and `v2.0.0` Local AI Platform |
 
 ---
 

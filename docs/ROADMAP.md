@@ -95,8 +95,8 @@
 | Target Version | Planned Focus |
 |---|---|
 | **`v1.0.x`** | *(Released — `v1.0.3`)* Bug fixes, licensing & distribution compliance, CSPRNG & runtime security hardening, checksum verification |
-| **`v1.1.0`** | **Hardware Intelligence** *(Current)* — quant-aware & exact GGUF KV-cache modeling, multi-GPU tensor-split VRAM aggregation, exact `--n-gpu-layers` offload estimation, max safe context calculation, and Hardware Intelligence dashboard |
-| **`v1.2.0`** | **Multi-Backend Inference** — native `RuntimeSupervisor` adapters for `ONNX Runtime GenAI` and Apple Silicon `MLX` alongside `llama.cpp` |
+| **`v1.1.0`** | *(Released — `v1.1.3`)* **Hardware Intelligence** — quant-aware & exact GGUF KV-cache modeling, multi-GPU tensor-split VRAM aggregation, exact `--n-gpu-layers` offload estimation, max safe context calculation, snapshot freshness TTL, and Memory Compatibility breakdown tooltips |
+| **`v1.2.0`** | **Multi-Backend Inference** *(Current)* — unified `RuntimeSupervisor` adapters for `ONNX Runtime GenAI` and Apple Silicon `MLX` alongside `llama.cpp`, per-engine setup guides, and opt-in floating Spotlight chat widget |
 | **`v1.3.0`** | **Local Knowledge** — 100% offline local RAG, embeddings, SQLite vector index, semantic retrieval, and source citations |
 | **`v1.4.0`** | **Auto Optimization** — hardware-guided auto-tuning of GPU offload layers, context size, batching, and flash-attention profiles |
 | **`v1.5.0`** | **Local Training** — integrated LoRA training job supervision, memory guardrails, live loss telemetry, and adapter evaluation |

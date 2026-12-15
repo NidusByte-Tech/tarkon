@@ -2,6 +2,13 @@
 
 All notable changes to **NidusByte** are documented in this file.
 
+## [1.2.0] — Multi-Backend Inference & Floating Chat Widget (2026-12-15)
+
+### Highlights
+- **Multi-Backend Inference Architecture:** Extended `adapters/backends` and `RuntimeSupervisor` with unified launch specs (`RuntimeEngineId`, `BackendLaunchSpec`), loopback-only (`127.0.0.1`) CLI builders, and strategy-based health probing (`/health` and `/v1/models`) for **llama.cpp**, **Apple Silicon MLX LM**, and **ONNX Runtime GenAI**.
+- **Per-Engine Manual Installation Guides & Backend Badges:** Replaced the single-engine manual setup block on the **AI Engine** page with per-backend `(i)` guide modals (official links, copyable install commands & managed folders for `llama.cpp`, `MLX LM`, and `ONNX Runtime GenAI`), and added engine status badges and missing-backend warnings to **My Models** and **Playground**.
+- **Floating Spotlight Chat Widget:** Added an opt-in top-center floating chat widget (`widget_open`, `widget_close`, `widget_set_height` as async Tauri commands to prevent WebView2 deadlocks) with shared safe Markdown/LaTeX rendering (`SafeMessageBody`), transparent glass styling, multi-turn history persistence, and clean handoff back to the main Playground window.
+
 ## [1.1.3] — Memory Breakdown Tooltips, Snapshot Freshness TTL & Zero-RAM Handling (2026-12-15)
 
 ### Improvements & Fixes
