@@ -2,6 +2,14 @@
 
 All notable changes to **NidusByte** are documented in this file.
 
+## [1.1.3] — Memory Breakdown Tooltips, Snapshot Freshness TTL & Zero-RAM Handling (2026-12-15)
+
+### Improvements & Fixes
+- **Hardware Snapshot Freshness TTL:** Added a 30-second staleness check (`HARDWARE_SNAPSHOT_TTL_SECS`) to `hardware_scan` and `get_or_scan_hardware` so compatibility evaluations automatically refresh live RAM/VRAM readings instead of reusing stale snapshots.
+- **Zero-RAM Telemetry Handling:** Preserved genuinely exhausted available RAM (`available == 0` while `used > 0`) as `Some(0)` instead of converting it to `None`, preventing false fallback to total physical RAM, and fixed the corresponding falsy-zero check in Discover model classification.
+- **Physical RAM, OS Available RAM & GPU Offload/Hybrid VRAM Separation:** Extended `MemoryEstimate` with `systemRamBytes`, `osAvailableRamBytes`, and separate RAM vs. VRAM working-set/headroom fields so `GpuOffload` and `Hybrid` modes never label the total working set as required system RAM.
+- **Portal-Based Memory Compatibility Tooltip:** Added a viewport-aware `MemoryCompatibilityTooltip` component (with `tr`/`en` localization, utilization bar, OS-reported memory disclaimer, and separate GPU VRAM + System RAM sections for offload/hybrid modes) that renders via React Portal without clipping behind scroll containers or footers.
+
 ## [1.1.2] — UI Design Refresh, Dedicated AI Engine & LAN Web Pages, and Persistent Download History (2026-12-14)
 
 ### Improvements & Fixes

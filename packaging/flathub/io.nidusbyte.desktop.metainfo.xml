@@ -26,6 +26,11 @@
   <launchable type="desktop-id">io.nidusbyte.desktop.desktop</launchable>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="1.1.3" date="2026-12-15">
+      <description>
+        <p>NidusByte v1.1.3 — hardware snapshot freshness TTL, zero-RAM telemetry handling, separate RAM/VRAM budgets for GPU offload and hybrid modes, and portal-based Memory Compatibility breakdown tooltips.</p>
+      </description>
+    </release>
     <release version="1.1.2" date="2026-12-14">
       <description>
         <p>NidusByte v1.1.2 — UI design refresh, dedicated AI Engine and LAN Web pages, persistent download history with safe cleanup, and updated legal/privacy disclosures.</p>

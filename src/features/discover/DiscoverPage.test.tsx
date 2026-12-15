@@ -161,7 +161,7 @@ describe("DiscoverPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Inspect" }));
     expect(await screen.findByText("93/100")).toBeInTheDocument();
-    expect(screen.getByText("Optimal")).toBeInTheDocument();
+    expect(screen.getAllByText("Optimal").length).toBeGreaterThan(0);
     expect(
       screen.getByText("Clean sanitized model card excerpt."),
     ).toBeInTheDocument();
@@ -455,24 +455,24 @@ describe("DiscoverPage", () => {
       screen.getByRole("button", { name: "Load Popular GGUF Models" }),
     );
 
-    // Budget = 10 - max(14/7, 2) = 8.0 GB
-    // 1B -> 2.4 GB / 8.0 GB (recommended)
-    // 7B -> 7.5 GB / 8.0 GB (compatible)
-    // 70B -> 61.0 GB / 8.0 GB (incompatible)
-    expect(await screen.findByText("2.4 GB / 8.0 GB")).toBeInTheDocument();
-    expect(screen.getByText("7.5 GB / 8.0 GB")).toBeInTheDocument();
-    expect(screen.getByText("61.0 GB / 8.0 GB")).toBeInTheDocument();
+    // Budget = 10 - max(14/7, 2) = 8.0 GiB
+    // 1B -> 2.4 GiB / 8.0 GiB (recommended)
+    // 7B -> 7.5 GiB / 8.0 GiB (compatible)
+    // 70B -> 61.0 GiB / 8.0 GiB (incompatible)
+    expect(await screen.findByText("2.4 GiB / 8.0 GiB")).toBeInTheDocument();
+    expect(screen.getByText("7.5 GiB / 8.0 GiB")).toBeInTheDocument();
+    expect(screen.getByText("61.0 GiB / 8.0 GiB")).toBeInTheDocument();
 
     // Recommended tab
     await user.click(screen.getByRole("tab", { name: /Recommended/i }));
-    expect(screen.getByText("2.4 GB / 8.0 GB")).toBeInTheDocument();
+    expect(screen.getByText("2.4 GiB / 8.0 GiB")).toBeInTheDocument();
 
     // Compatible tab
     await user.click(screen.getByRole("tab", { name: /^Compatible/i }));
-    expect(screen.getByText("7.5 GB / 8.0 GB")).toBeInTheDocument();
+    expect(screen.getByText("7.5 GiB / 8.0 GiB")).toBeInTheDocument();
 
     // Incompatible tab
     await user.click(screen.getByRole("tab", { name: /Incompatible/i }));
-    expect(screen.getByText("61.0 GB / 8.0 GB")).toBeInTheDocument();
+    expect(screen.getByText("61.0 GiB / 8.0 GiB")).toBeInTheDocument();
   });
 });

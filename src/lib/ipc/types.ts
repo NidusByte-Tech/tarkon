@@ -226,8 +226,14 @@ export interface MemoryEstimate {
   computeBufferBytes: number;
   runtimeOverheadBytes: number;
   estimatedWorkingSetBytes: number | null;
+  systemRamBytes?: number | null;
+  osAvailableRamBytes?: number | null;
   availableRamBudgetBytes: number | null;
   availableVramBudgetBytes: number | null;
+  estimatedVramWorkingSetBytes?: number | null;
+  estimatedRamWorkingSetBytes?: number | null;
+  remainingVramMarginBytes?: number | null;
+  remainingRamMarginBytes?: number | null;
   remainingMarginBytes?: number | null;
   unifiedMemory: boolean;
   contextTokens: number;

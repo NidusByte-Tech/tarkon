@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.singleton.1.6.0.schema.json
 PackageIdentifier: NidusByte.NidusByte
-PackageVersion: 1.1.2
+PackageVersion: 1.1.3
 PackageLocale: en-US
 Publisher: Berk Semerci
 PublisherUrl: https://github.com/berksemerci/nidusbyte
@@ -27,12 +27,12 @@ Tags:
   - huggingface
   - openai-compatible
   - offline
-ReleaseNotesUrl: https://github.com/berksemerci/nidusbyte/releases/tag/v1.1.2
+ReleaseNotesUrl: https://github.com/berksemerci/nidusbyte/releases/tag/v1.1.3
 InstallerType: nullsoft
 Installers:
   - Architecture: x64
-    InstallerUrl: https://github.com/berksemerci/nidusbyte/releases/download/v1.1.2/NidusByte_1.1.2_x64-setup.exe
-    # Fill InstallerSha256 from SHA256SUMS-Windows.txt after v1.1.2 GitHub Release publishes
+    InstallerUrl: https://github.com/berksemerci/nidusbyte/releases/download/v1.1.3/NidusByte_1.1.3_x64-setup.exe
+    # Fill InstallerSha256 from SHA256SUMS-Windows.txt after v1.1.3 GitHub Release publishes
     InstallerSha256: REPLACE_WITH_SHA256_FROM_RELEASE_SHA256SUMS
 ManifestType: singleton
 ManifestVersion: 1.6.0

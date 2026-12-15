@@ -45,6 +45,89 @@ fn format_unix_secs_iso8601(total_secs: u64) -> String {
     format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}Z")
 }
 
+/// Parses an ISO-8601 UTC timestamp (`YYYY-MM-DDTHH:MM:SSZ`) back into Unix epoch seconds.
+pub fn parse_iso8601_utc_secs(ts: &str) -> Option<u64> {
+    let bytes = ts.as_bytes();
+    if bytes.len() != 20
+        || bytes[4] != b'-'
+        || bytes[7] != b'-'
+        || bytes[10] != b'T'
+        || bytes[13] != b':'
+        || bytes[16] != b':'
+        || bytes[19] != b'Z'
+    {
+        return None;
+    }
+
+    let year: i64 = ts[0..4].parse().ok()?;
+    let month: u32 = ts[5..7].parse().ok()?;
+    let day: u32 = ts[8..10].parse().ok()?;
+    let hour: u64 = ts[11..13].parse().ok()?;
+    let minute: u64 = ts[14..16].parse().ok()?;
+    let second: u64 = ts[17..19].parse().ok()?;
+
+    if !(1..=12).contains(&month)
+        || !(1..=31).contains(&day)
+        || hour > 23
+        || minute > 59
+        || second > 59
+    {
+        return None;
+    }
+
+    // Howard Hinnant's days_from_civil algorithm (inverse of civil_from_days)
+    let y = year - i64::from(month <= 2);
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = (y - era * 400) as u64;
+    let m = u64::from(month);
+    let d = u64::from(day);
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146_097 + doe as i64 - 719_468;
+    if days < 0 {
+        return None;
+    }
+
+    Some((days as u64) * 86_400 + hour * 3_600 + minute * 60 + second)
+}
+
+/// Returns `true` if `captured_at` is unparseable or older than `max_age_secs` relative to `now_secs`.
+pub fn is_timestamp_stale_at(captured_at: &str, now_secs: u64, max_age_secs: u64) -> bool {
+    match parse_iso8601_utc_secs(captured_at) {
+        Some(captured_secs) => now_secs.saturating_sub(captured_secs) >= max_age_secs,
+        None => true,
+    }
+}
+
+/// Returns `true` if `captured_at` is older than `max_age_secs` relative to current system time.
+pub fn is_snapshot_stale(captured_at: &str, max_age_secs: u64) -> bool {
+    let now_secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    is_timestamp_stale_at(captured_at, now_secs, max_age_secs)
+}
+
+/// Normalizes OS memory readings so genuinely exhausted RAM (`available == 0` while `used > 0`)
+/// is preserved as `Some(0)` rather than turned into `None` (which would falsely fall back to `total_bytes`).
+pub fn normalize_memory_readings(
+    total_mem: u64,
+    available_mem: u64,
+    used_mem: u64,
+) -> (Option<u64>, Option<u64>) {
+    if total_mem == 0 {
+        return (None, None);
+    }
+    let available = if available_mem > 0 {
+        Some(available_mem.min(total_mem))
+    } else if used_mem > 0 {
+        Some(0)
+    } else {
+        None
+    };
+    (Some(total_mem), available)
+}
+
 /// Detects runtime CPU instruction sets relevant to local LLM inference.
 pub fn detect_cpu_instruction_sets() -> Vec<String> {
     let mut sets = Vec::new();
@@ -762,6 +845,9 @@ pub fn scan_system_hardware(target_path: Option<&Path>) -> HardwareSnapshot {
 
     let total_mem = sys.total_memory();
     let available_mem = sys.available_memory();
+    let used_mem = sys.used_memory();
+    let (total_mem_opt, available_mem_opt) =
+        normalize_memory_readings(total_mem, available_mem, used_mem);
     let swap_total = sys.total_swap();
     let swap_used = sys.used_swap();
     let pressure_level = probe_memory_pressure(total_mem, available_mem, swap_total, swap_used);
@@ -809,12 +895,8 @@ pub fn scan_system_hardware(target_path: Option<&Path>) -> HardwareSnapshot {
             instruction_sets: detect_cpu_instruction_sets(),
         },
         memory: MemoryInfo {
-            total_bytes: if total_mem > 0 { Some(total_mem) } else { None },
-            available_bytes: if available_mem > 0 {
-                Some(available_mem)
-            } else {
-                None
-            },
+            total_bytes: total_mem_opt,
+            available_bytes: available_mem_opt,
             is_unified_memory,
             source: if mem_details.memory_type.is_some()
                 || mem_details.manufacturer.is_some()
@@ -975,5 +1057,42 @@ NVIDIA RTX A2000, 566.36, [N/A], [N/A]
         assert!(snapshot.memory.total_bytes.unwrap_or(0) > 0);
         assert!(snapshot.capabilities.cpu_fallback_available);
         assert!(!snapshot.captured_at.is_empty());
+    }
+
+    #[test]
+    fn iso8601_roundtrip_and_staleness_check() {
+        let ts = format_unix_secs_iso8601(1_700_000_000);
+        assert_eq!(parse_iso8601_utc_secs(&ts), Some(1_700_000_000));
+        assert_eq!(parse_iso8601_utc_secs("1970-01-01T00:00:00Z"), Some(0));
+        assert_eq!(parse_iso8601_utc_secs("invalid"), None);
+
+        // Fresh (10s old vs 30s TTL)
+        assert!(!is_timestamp_stale_at(&ts, 1_700_000_010, 30));
+        // Stale (30s old vs 30s TTL)
+        assert!(is_timestamp_stale_at(&ts, 1_700_000_030, 30));
+        // Unparseable timestamps are always treated as stale
+        assert!(is_timestamp_stale_at("not-a-timestamp", 1_700_000_010, 30));
+    }
+
+    #[test]
+    fn normalize_memory_preserves_zero_available_under_pressure() {
+        let gib = 1024 * 1024 * 1024u64;
+        // Normal live reading
+        assert_eq!(
+            normalize_memory_readings(32 * gib, 18 * gib, 14 * gib),
+            (Some(32 * gib), Some(18 * gib))
+        );
+        // Zero available RAM when used_mem > 0 must stay Some(0), NOT None
+        assert_eq!(
+            normalize_memory_readings(16 * gib, 0, 16 * gib),
+            (Some(16 * gib), Some(0))
+        );
+        // Both available and used are 0 -> unmeasurable -> None (triggers fallback)
+        assert_eq!(
+            normalize_memory_readings(16 * gib, 0, 0),
+            (Some(16 * gib), None)
+        );
+        // Total is 0 -> completely unmeasurable
+        assert_eq!(normalize_memory_readings(0, 0, 0), (None, None));
     }
 }

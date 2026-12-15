@@ -12,6 +12,7 @@ import {
   FileText,
   HardDrive,
   Heart,
+  Info,
   Lock,
   RefreshCw,
   Scale,
@@ -24,6 +25,7 @@ import {
 import { useTranslation } from "react-i18next";
 
 import { EmptyState } from "@/components/EmptyState";
+import { MemoryCompatibilityTooltip } from "@/components/MemoryCompatibilityTooltip";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { formatBytes } from "@/lib/format/bytes";
 import { ipcClient, normalizeIpcError } from "@/lib/ipc/client";
@@ -84,6 +86,12 @@ interface ModelClassification {
   category: ClassifiedCategory;
   estimatedGb: number | null;
   budgetGb: number | null;
+  systemRamBytes: number | null;
+  osAvailableRamBytes: number | null;
+  ramBudgetBytes: number | null;
+  vramBudgetBytes: number | null;
+  estimatedBytes: number | null;
+  unifiedMemory: boolean;
 }
 
 function classifyModelWithMemory(
@@ -91,11 +99,16 @@ function classifyModelWithMemory(
   hardwareSnapshot?: HardwareSnapshot | null,
 ): ModelClassification {
   // Match Rust compatibility.rs safe memory budget (available RAM minus OS reserve, pressure scaling, or GPU VRAM)
+  const GIB_BYTES = 1024 ** 3;
   const totalRamBytes = hardwareSnapshot?.memory.totalBytes ?? null;
-  const availRamBytes =
-    hardwareSnapshot?.memory.availableBytes ?? totalRamBytes;
-  const totalRamGb = totalRamBytes ? totalRamBytes / 1024 ** 3 : 16;
-  const availRamGb = availRamBytes ? availRamBytes / 1024 ** 3 : totalRamGb * 0.7;
+  const osAvailableRamBytes = hardwareSnapshot?.memory.availableBytes ?? null;
+  const availRamBytes = osAvailableRamBytes ?? totalRamBytes;
+  const totalRamGb =
+    totalRamBytes !== null && totalRamBytes > 0
+      ? totalRamBytes / GIB_BYTES
+      : 16;
+  const availRamGb =
+    availRamBytes !== null ? availRamBytes / GIB_BYTES : totalRamGb * 0.7;
   const osReserveGb = Math.max(totalRamGb / 7, 2);
   let ramBudgetGb = Math.max(0, availRamGb - osReserveGb);
   if (hardwareSnapshot?.memory.pressureLevel === "critical") {
@@ -104,19 +117,39 @@ function classifyModelWithMemory(
     ramBudgetGb *= 0.85;
   }
 
-  const maxVramBytes =
-    hardwareSnapshot?.gpus.reduce(
-      (max, gpu) =>
-        Math.max(max, gpu.availableVramBytes ?? gpu.totalVramBytes ?? 0),
-      0,
-    ) ?? 0;
-  const vramBudgetGb = maxVramBytes > 0 ? (maxVramBytes / 1024 ** 3) * 0.9 : 0;
+  const unifiedMemory = Boolean(hardwareSnapshot?.memory.isUnifiedMemory);
+  const maxVramBytes = unifiedMemory
+    ? 0
+    : (hardwareSnapshot?.gpus.reduce(
+        (max, gpu) =>
+          Math.max(max, gpu.availableVramBytes ?? gpu.totalVramBytes ?? 0),
+        0,
+      ) ?? 0);
+  const vramBudgetGb = maxVramBytes > 0 ? (maxVramBytes / GIB_BYTES) * 0.9 : 0;
   const effectiveBudgetGb = Math.max(vramBudgetGb, ramBudgetGb);
 
   const paramsB = extractParamBillions(model.repoId, model.modelName);
   // Conservative working set (weights + KV cache + compute buffer + runtime overhead)
   const estimatedGb = paramsB !== null ? paramsB * 0.85 + 1.5 : null;
   const budgetGb = estimatedGb !== null ? effectiveBudgetGb : null;
+  const ramBudgetBytes = Math.round(ramBudgetGb * GIB_BYTES);
+  const vramBudgetBytes =
+    !unifiedMemory && vramBudgetGb > 0
+      ? Math.round(vramBudgetGb * GIB_BYTES)
+      : null;
+  const estimatedBytes =
+    estimatedGb !== null ? Math.round(estimatedGb * GIB_BYTES) : null;
+
+  const baseBreakdown = {
+    estimatedGb,
+    budgetGb,
+    systemRamBytes: totalRamBytes,
+    osAvailableRamBytes,
+    ramBudgetBytes,
+    vramBudgetBytes,
+    estimatedBytes,
+    unifiedMemory,
+  };
 
   const tagsLower = model.tags.map((t) => t.toLowerCase());
   const isSupportedFormat =
@@ -125,7 +158,7 @@ function classifyModelWithMemory(
     tagsLower.includes("onnx") ||
     tagsLower.includes("mlx");
   if (!isSupportedFormat) {
-    return { category: "incompatible", estimatedGb, budgetGb };
+    return { category: "incompatible", ...baseBreakdown };
   }
   if (
     tagsLower.includes("mlx") &&
@@ -133,25 +166,31 @@ function classifyModelWithMemory(
     hardwareSnapshot &&
     !hardwareSnapshot.memory.isUnifiedMemory
   ) {
-    return { category: "incompatible", estimatedGb, budgetGb };
+    return { category: "incompatible", ...baseBreakdown };
   }
 
   if (estimatedGb !== null) {
     if (estimatedGb > effectiveBudgetGb) {
-      return { category: "incompatible", estimatedGb, budgetGb };
+      return { category: "incompatible", ...baseBreakdown };
     }
     if (
       estimatedGb <= effectiveBudgetGb * 0.65 &&
       !model.gated &&
       Boolean(model.license)
     ) {
-      return { category: "recommended", estimatedGb, budgetGb };
+      return { category: "recommended", ...baseBreakdown };
     }
-    return { category: "compatible", estimatedGb, budgetGb };
+    return { category: "compatible", ...baseBreakdown };
   }
 
   // Never blindly mark unknown-size models as "recommended"
-  return { category: "compatible", estimatedGb: null, budgetGb: null };
+  return {
+    category: "compatible",
+    ...baseBreakdown,
+    estimatedGb: null,
+    budgetGb: null,
+    estimatedBytes: null,
+  };
 }
 
 function isVramFallbackUsed(snapshot: HardwareSnapshot): boolean {
@@ -588,6 +627,7 @@ export function DiscoverPage({
         category: verifiedCategories[item.repoId] ?? info.category,
         estimatedGb: info.estimatedGb,
         budgetGb: info.budgetGb,
+        memoryInfo: info,
       };
     });
   }, [result, hardwareSnapshot, verifiedCategories]);
@@ -948,7 +988,8 @@ export function DiscoverPage({
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
-              {filteredItems.map(({ item, category, estimatedGb, budgetGb }) => {
+              {filteredItems.map(
+                ({ item, category, estimatedGb, budgetGb, memoryInfo }) => {
                 const isSelected = selectedRepoId === item.repoId;
                 const formatTag = item.hasGguf
                   ? "GGUF"
@@ -996,36 +1037,44 @@ export function DiscoverPage({
                         </span>
                         {estimatedGb !== null && budgetGb !== null
                           ? (() => {
-                              const diff = budgetGb - estimatedGb;
-                              const ramTooltip =
-                                diff >= 0
-                                  ? t("pages.discover.ramBadgeTooltipFits", {
-                                      estimated: estimatedGb.toFixed(1),
-                                      budget: budgetGb.toFixed(1),
-                                      margin: diff.toFixed(1),
-                                    })
-                                  : t("pages.discover.ramBadgeTooltipExceeds", {
-                                      estimated: estimatedGb.toFixed(1),
-                                      budget: budgetGb.toFixed(1),
-                                      excess: Math.abs(diff).toFixed(1),
-                                    });
+                              const diffBytes =
+                                memoryInfo.estimatedBytes !== null
+                                  ? Math.round(budgetGb * 1024 ** 3) -
+                                    memoryInfo.estimatedBytes
+                                  : null;
                               return (
-                                <span className="group/ram relative inline-flex">
-                                  <span
-                                    tabIndex={0}
-                                    title={ramTooltip}
-                                    className="cursor-help whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-2 py-px font-mono text-[9.5px] leading-tight text-[var(--text-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-secondary)]"
-                                  >
-                                    {estimatedGb.toFixed(1)} GB /{" "}
-                                    {budgetGb.toFixed(1)} GB
-                                  </span>
-                                  <span
-                                    role="tooltip"
-                                    className="pointer-events-none invisible absolute right-0 top-full z-30 mt-1.5 w-60 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface-elevated)] px-2.5 py-2 text-[11px] leading-relaxed text-[var(--text-secondary)] opacity-0 shadow-lg transition-opacity duration-150 group-focus-within/ram:visible group-focus-within/ram:opacity-100 group-hover/ram:visible group-hover/ram:opacity-100"
-                                  >
-                                    {ramTooltip}
-                                  </span>
-                                </span>
+                                <MemoryCompatibilityTooltip
+                                  data={{
+                                    statusLabel: t(
+                                      `pages.discover.categories.${category}`,
+                                    ),
+                                    statusTone: category,
+                                    unifiedMemory: memoryInfo.unifiedMemory,
+                                    systemRamBytes: memoryInfo.systemRamBytes,
+                                    osAvailableRamBytes:
+                                      memoryInfo.osAvailableRamBytes,
+                                    usableRamBudgetBytes:
+                                      memoryInfo.ramBudgetBytes,
+                                    usableVramBudgetBytes:
+                                      memoryInfo.vramBudgetBytes,
+                                    estimatedWorkingSetBytes:
+                                      memoryInfo.estimatedBytes,
+                                    remainingMarginBytes: diffBytes,
+                                  }}
+                                  trigger={
+                                    <span
+                                      tabIndex={0}
+                                      className="inline-flex cursor-help items-center gap-1 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-2 py-px font-mono text-[9.5px] leading-tight text-[var(--text-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-secondary)]"
+                                    >
+                                      {estimatedGb.toFixed(1)} GiB /{" "}
+                                      {budgetGb.toFixed(1)} GiB
+                                      <Info
+                                        className="h-2.5 w-2.5 opacity-75"
+                                        aria-hidden="true"
+                                      />
+                                    </span>
+                                  }
+                                />
                               );
                             })()
                           : null}
@@ -1265,13 +1314,64 @@ export function DiscoverPage({
                                 {artifact.group.displayName}
                               </span>
                               <div className="flex items-center gap-1.5">
-                                <span
-                                  className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-medium ${compatibilityBadgeClass(artifact.status)}`}
-                                >
-                                  {t(
-                                    `pages.discover.compatStatus.${artifact.status}`,
-                                  )}
-                                </span>
+                                <MemoryCompatibilityTooltip
+                                  data={{
+                                    statusLabel: t(
+                                      `pages.discover.compatStatus.${artifact.status}`,
+                                    ),
+                                    statusTone: artifact.status,
+                                    executionMode: artifact.executionMode,
+                                    unifiedMemory:
+                                      artifact.memoryEstimate.unifiedMemory,
+                                    systemRamBytes:
+                                      artifact.memoryEstimate.systemRamBytes ??
+                                      hardwareSnapshot?.memory.totalBytes ??
+                                      null,
+                                    osAvailableRamBytes:
+                                      artifact.memoryEstimate
+                                        .osAvailableRamBytes ??
+                                      hardwareSnapshot?.memory.availableBytes ??
+                                      null,
+                                    usableRamBudgetBytes:
+                                      artifact.memoryEstimate
+                                        .availableRamBudgetBytes,
+                                    usableVramBudgetBytes:
+                                      artifact.memoryEstimate
+                                        .availableVramBudgetBytes,
+                                    estimatedWorkingSetBytes:
+                                      artifact.memoryEstimate
+                                        .estimatedWorkingSetBytes,
+                                    estimatedVramWorkingSetBytes:
+                                      artifact.memoryEstimate
+                                        .estimatedVramWorkingSetBytes ?? null,
+                                    estimatedRamWorkingSetBytes:
+                                      artifact.memoryEstimate
+                                        .estimatedRamWorkingSetBytes ?? null,
+                                    remainingMarginBytes:
+                                      artifact.memoryEstimate
+                                        .remainingMarginBytes ?? null,
+                                    remainingVramMarginBytes:
+                                      artifact.memoryEstimate
+                                        .remainingVramMarginBytes ?? null,
+                                    remainingRamMarginBytes:
+                                      artifact.memoryEstimate
+                                        .remainingRamMarginBytes ?? null,
+                                  }}
+                                  trigger={
+                                    <span
+                                      tabIndex={0}
+                                      className={`inline-flex cursor-help items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-medium ${compatibilityBadgeClass(artifact.status)}`}
+                                    >
+                                      {t(
+                                        `pages.discover.compatStatus.${artifact.status}`,
+                                      )}
+                                      <Info
+                                        className="h-3 w-3 opacity-80"
+                                        aria-hidden="true"
+                                      />
+                                    </span>
+                                  }
+                                />
                                 {artifact.score ? (
                                   <span className="font-mono text-[11px] font-semibold text-[var(--text-primary)]">
                                     {artifact.score.total}/100

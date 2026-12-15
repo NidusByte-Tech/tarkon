@@ -108,6 +108,11 @@ pub fn settings_update(
     Ok(updated)
 }
 
+use crate::adapters::platform::is_snapshot_stale;
+
+/// Maximum age (seconds) for reusing a cached `HardwareSnapshot` before re-scanning live RAM/VRAM.
+const HARDWARE_SNAPSHOT_TTL_SECS: u64 = 30;
+
 /// Scans local hardware (CPU, GPU, RAM/VRAM, target disk) and emits `hardware.updated`.
 #[tauri::command]
 pub fn hardware_scan(
@@ -123,7 +128,9 @@ pub fn hardware_scan(
             .lock()
             .map_err(|_| AppError::state_lock_failed())?;
         if let Some(snapshot) = cached.clone() {
-            return Ok(snapshot);
+            if !is_snapshot_stale(&snapshot.captured_at, HARDWARE_SNAPSHOT_TTL_SECS) {
+                return Ok(snapshot);
+            }
         }
     }
 
@@ -212,7 +219,9 @@ fn get_or_scan_hardware(state: &State<'_, AppState>) -> Result<HardwareSnapshot,
             .lock()
             .map_err(|_| AppError::state_lock_failed())?;
         if let Some(snapshot) = cached.clone() {
-            return Ok(snapshot);
+            if !is_snapshot_stale(&snapshot.captured_at, HARDWARE_SNAPSHOT_TTL_SECS) {
+                return Ok(snapshot);
+            }
         }
     }
 

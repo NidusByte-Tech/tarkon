@@ -72,8 +72,20 @@ pub struct MemoryEstimate {
     pub compute_buffer_bytes: u64,
     pub runtime_overhead_bytes: u64,
     pub estimated_working_set_bytes: Option<u64>,
+    #[serde(default)]
+    pub system_ram_bytes: Option<u64>,
+    #[serde(default)]
+    pub os_available_ram_bytes: Option<u64>,
     pub available_ram_budget_bytes: Option<u64>,
     pub available_vram_budget_bytes: Option<u64>,
+    #[serde(default)]
+    pub estimated_vram_working_set_bytes: Option<u64>,
+    #[serde(default)]
+    pub estimated_ram_working_set_bytes: Option<u64>,
+    #[serde(default)]
+    pub remaining_vram_margin_bytes: Option<i64>,
+    #[serde(default)]
+    pub remaining_ram_margin_bytes: Option<i64>,
     #[serde(default)]
     pub remaining_margin_bytes: Option<i64>,
     pub unified_memory: bool,
@@ -399,6 +411,11 @@ pub fn evaluate_compatibility(
             "Available system RAM could not be measured; falling back to total physical RAM with a conservative OS reserve."
                 .to_string(),
         );
+    } else if snapshot.memory.available_bytes == Some(0) {
+        memory_warnings.push(
+            "Available system RAM is critically low (0 GiB reported by OS); safe RAM budget is 0 GiB."
+                .to_string(),
+        );
     }
 
     let total_ram = snapshot.memory.total_bytes;
@@ -588,14 +605,23 @@ fn evaluate_single_group(
         _ => None,
     };
 
-    let memory_estimate = MemoryEstimate {
+    let mut memory_estimate = MemoryEstimate {
         weight_bytes: group.total_bytes,
         kv_cache_bytes,
         compute_buffer_bytes,
         runtime_overhead_bytes: RUNTIME_OVERHEAD_BYTES,
         estimated_working_set_bytes: working_set,
+        system_ram_bytes: snapshot.memory.total_bytes,
+        os_available_ram_bytes: snapshot.memory.available_bytes,
         available_ram_budget_bytes: ram_budget,
         available_vram_budget_bytes: vram_budget,
+        estimated_vram_working_set_bytes: None,
+        estimated_ram_working_set_bytes: working_set,
+        remaining_vram_margin_bytes: None,
+        remaining_ram_margin_bytes: match (ram_budget, working_set) {
+            (Some(r), Some(need)) => Some(r as i64 - need as i64),
+            _ => None,
+        },
         remaining_margin_bytes,
         unified_memory: snapshot.memory.is_unified_memory,
         context_tokens,
@@ -936,6 +962,63 @@ fn evaluate_single_group(
     let max_safe_context_tokens = group.total_bytes.and_then(|w| {
         compute_max_safe_context(w, group.quantization.as_deref(), active_mem_budget)
     });
+
+    // Separate RAM and VRAM working-set allocations and headroom by execution mode so GPU offload
+    // and hybrid modes never label the total working set as required system RAM.
+    if snapshot.memory.is_unified_memory {
+        memory_estimate.estimated_vram_working_set_bytes = None;
+        memory_estimate.estimated_ram_working_set_bytes = Some(ws);
+        memory_estimate.remaining_vram_margin_bytes = None;
+        memory_estimate.remaining_ram_margin_bytes = Some(ram_b as i64 - ws as i64);
+        memory_estimate.remaining_margin_bytes = memory_estimate.remaining_ram_margin_bytes;
+    } else if let Some(vram_b) = vram_budget {
+        match execution_mode {
+            ExecutionMode::GpuOffload => {
+                let host_ram_need = RUNTIME_OVERHEAD_BYTES;
+                memory_estimate.estimated_vram_working_set_bytes = Some(ws);
+                memory_estimate.estimated_ram_working_set_bytes = Some(host_ram_need);
+                memory_estimate.remaining_vram_margin_bytes = Some(vram_b as i64 - ws as i64);
+                memory_estimate.remaining_ram_margin_bytes =
+                    Some(ram_b as i64 - host_ram_need as i64);
+                memory_estimate.remaining_margin_bytes =
+                    memory_estimate.remaining_vram_margin_bytes;
+            }
+            ExecutionMode::Hybrid => {
+                let offload_pct = u64::from(estimated_gpu_offload_pct.unwrap_or(0));
+                let vram_need = ws
+                    .saturating_mul(offload_pct)
+                    .saturating_div(100)
+                    .min(vram_b);
+                let ram_need = ws.saturating_sub(vram_need);
+                memory_estimate.estimated_vram_working_set_bytes = Some(vram_need);
+                memory_estimate.estimated_ram_working_set_bytes = Some(ram_need);
+                memory_estimate.remaining_vram_margin_bytes =
+                    Some(vram_b as i64 - vram_need as i64);
+                memory_estimate.remaining_ram_margin_bytes = Some(ram_b as i64 - ram_need as i64);
+                memory_estimate.remaining_margin_bytes = memory_estimate.remaining_ram_margin_bytes;
+            }
+            ExecutionMode::CpuOnly => {
+                memory_estimate.estimated_vram_working_set_bytes = None;
+                memory_estimate.estimated_ram_working_set_bytes = Some(ws);
+                memory_estimate.remaining_vram_margin_bytes = None;
+                memory_estimate.remaining_ram_margin_bytes = Some(ram_b as i64 - ws as i64);
+                memory_estimate.remaining_margin_bytes = memory_estimate.remaining_ram_margin_bytes;
+            }
+            ExecutionMode::Insufficient => {
+                memory_estimate.estimated_vram_working_set_bytes = Some(ws);
+                memory_estimate.estimated_ram_working_set_bytes = Some(ws);
+                memory_estimate.remaining_vram_margin_bytes = Some(vram_b as i64 - ws as i64);
+                memory_estimate.remaining_ram_margin_bytes = Some(ram_b as i64 - ws as i64);
+                memory_estimate.remaining_margin_bytes = Some(vram_b.max(ram_b) as i64 - ws as i64);
+            }
+        }
+    } else {
+        memory_estimate.estimated_vram_working_set_bytes = None;
+        memory_estimate.estimated_ram_working_set_bytes = Some(ws);
+        memory_estimate.remaining_vram_margin_bytes = None;
+        memory_estimate.remaining_ram_margin_bytes = Some(ram_b as i64 - ws as i64);
+        memory_estimate.remaining_margin_bytes = memory_estimate.remaining_ram_margin_bytes;
+    }
 
     if status == CompatibilityStatus::Incompatible {
         return ArtifactCompatibility {
@@ -1820,5 +1903,109 @@ mod tests {
             "general-chat",
         );
         assert!(report.memory_fallback_used);
+    }
+
+    #[test]
+    fn zero_available_ram_does_not_fallback_to_total_and_marks_incompatible() {
+        let mut snapshot = make_snapshot(32, None, false, 200);
+        snapshot.memory.available_bytes = Some(0);
+
+        let files = vec![make_gguf(
+            "model-7b-Q4_K_M.gguf",
+            Some(4 * GIB),
+            Some("Q4_K_M"),
+            None,
+        )];
+        let report = evaluate_compatibility(
+            "org/model-7b",
+            &files,
+            &snapshot,
+            RuntimeProfile::Balanced,
+            "general-chat",
+        );
+
+        assert!(
+            !report.memory_fallback_used,
+            "Some(0) available RAM must not fall back to total_bytes"
+        );
+        assert!(
+            report
+                .memory_warnings
+                .iter()
+                .any(|w| w.contains("0 GiB reported by OS")),
+            "expected critical low RAM warning"
+        );
+        let art = &report.artifacts[0];
+        assert_eq!(art.status, CompatibilityStatus::Incompatible);
+        assert_eq!(art.memory_estimate.os_available_ram_bytes, Some(0));
+        assert_eq!(art.memory_estimate.available_ram_budget_bytes, Some(0));
+    }
+
+    #[test]
+    fn gpu_offload_and_hybrid_separate_ram_and_vram_budgets() {
+        // 32 GiB system RAM, 12 GiB discrete VRAM
+        let snapshot = make_snapshot(32, Some(12), false, 200);
+
+        // 4 GiB model -> fits in VRAM (GpuOffload)
+        let small_files = vec![make_gguf(
+            "model-7b-Q4_K_M.gguf",
+            Some(4 * GIB),
+            Some("Q4_K_M"),
+            None,
+        )];
+        let offload_report = evaluate_compatibility(
+            "org/model-7b",
+            &small_files,
+            &snapshot,
+            RuntimeProfile::Balanced,
+            "general-chat",
+        );
+        let offload = &offload_report.artifacts[0];
+        assert_eq!(offload.execution_mode, ExecutionMode::GpuOffload);
+        assert_eq!(offload.memory_estimate.system_ram_bytes, Some(32 * GIB));
+        assert!(offload.memory_estimate.os_available_ram_bytes.is_some());
+        assert_eq!(
+            offload.memory_estimate.estimated_vram_working_set_bytes,
+            offload.memory_estimate.estimated_working_set_bytes
+        );
+        assert_eq!(
+            offload.memory_estimate.estimated_ram_working_set_bytes,
+            Some(RUNTIME_OVERHEAD_BYTES),
+            "GPU offload should only require host runtime overhead in system RAM, not full working set"
+        );
+        assert!(offload.memory_estimate.remaining_vram_margin_bytes.unwrap() > 0);
+        assert!(offload.memory_estimate.remaining_ram_margin_bytes.unwrap() > 0);
+
+        // 14 GiB model -> exceeds 12 GiB VRAM, runs Hybrid across VRAM + RAM
+        let large_files = vec![make_gguf(
+            "model-24b-Q4_K_M.gguf",
+            Some(14 * GIB),
+            Some("Q4_K_M"),
+            None,
+        )];
+        let hybrid_report = evaluate_compatibility(
+            "org/model-24b",
+            &large_files,
+            &snapshot,
+            RuntimeProfile::Balanced,
+            "general-chat",
+        );
+        let hybrid = &hybrid_report.artifacts[0];
+        assert_eq!(hybrid.execution_mode, ExecutionMode::Hybrid);
+        let vram_used = hybrid
+            .memory_estimate
+            .estimated_vram_working_set_bytes
+            .unwrap();
+        let ram_used = hybrid
+            .memory_estimate
+            .estimated_ram_working_set_bytes
+            .unwrap();
+        let total_ws = hybrid.memory_estimate.estimated_working_set_bytes.unwrap();
+        assert!(vram_used > 0 && ram_used > 0);
+        assert_eq!(vram_used + ram_used, total_ws);
+        assert!(
+            ram_used < total_ws,
+            "Hybrid mode must not attribute full working set to RAM"
+        );
     }
 }
