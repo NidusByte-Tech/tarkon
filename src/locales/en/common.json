@@ -1,4 +1,20 @@
 {
+  "widget": {
+    "placeholder": "Ask your local model... (Enter)",
+    "noModelRunning": "No active model",
+    "noModelHint": "Start a model first or open the main window to select one.",
+    "attachFile": "Attach File",
+    "attachImage": "Attach Image",
+    "send": "Send",
+    "stop": "Stop",
+    "restoreMain": "Return to Main Window",
+    "questionLabel": "Prompt",
+    "generating": "Generating locally...",
+    "localReady": "Local",
+    "continueInMain": "Continue in main window",
+    "enterHint": "New prompt",
+    "escHint": "Close answer"
+  },
   "brand": {
     "name": "NidusByte",
     "motto": "Native by Nature. Intelligent by Design.",
@@ -374,6 +390,7 @@
       "runtimeNoticeTitle": "Local Runtime Status",
       "notInstalledHint": "llama-server binary was not found in app-data/runtimes/llama_cpp or PATH. Place a verified llama.cpp release binary and retry.",
       "runtimeSetupTitle": "Local Inference Engine (llama.cpp) Not Installed",
+      "backendRequiredWarning": "Selected model requires {{engine}} ({{hint}}).",
       "runtimeSetupBody": "Running downloaded GGUF models locally requires the open-source llama.cpp server (llama-server). Install the official prebuilt release automatically with one click, or place it manually.",
       "installRuntimeAction": "Install Automatically (llama.cpp)",
       "installingRuntime": "Downloading & Installing llama.cpp...",
@@ -407,6 +424,7 @@
       "showThinking": "Show Reasoning",
       "hideThinking": "Hide Reasoning",
       "historyTitle": "History",
+      "widgetMode": "Widget Mode",
       "newChat": "New",
       "historySearch": "Search chats...",
       "historyEmpty": "No saved conversations yet.",
@@ -563,6 +581,38 @@
       "dependenciesEmpty": "No runtime backends scanned yet. Click Rescan to check.",
       "backendAvailable": "Available",
       "backendMissing": "Not Installed",
+      "backendUnsupported": "Unsupported OS",
+      "backendActive": "Active",
+      "managedDirLabel": "Managed Folder",
+      "installGuideAria": "Manual installation guide for {{name}}",
+      "guideCommandLabel": "Install Command",
+      "guideModalSubtitle": "Step-by-step local setup and verification instructions.",
+      "manualGuides": {
+        "llama_cpp": {
+          "step1Title": "Download the official llama.cpp release",
+          "step1Body": "Fetch the prebuilt archive matching your OS and GPU backend (CUDA, Vulkan, Metal, or CPU) from the official ggml-org/llama.cpp releases page.",
+          "step2Title": "Place llama-server in the managed folder or PATH",
+          "step2Body": "Extract llama-server (and required shared libraries) into NidusByte's managed llama_cpp folder below, or install via WinGet / Homebrew.",
+          "step3Title": "Click Rescan to verify",
+          "step3Body": "Return to AI Engine and click Rescan. NidusByte will automatically detect the binary and its build version."
+        },
+        "mlx_lm": {
+          "step1Title": "Verify Apple Silicon (macOS arm64)",
+          "step1Body": "MLX LM runs natively on Apple Silicon unified memory (M1/M2/M3/M4) using Metal acceleration. It is not supported on Windows or Linux.",
+          "step2Title": "Install mlx-lm locally",
+          "step2Body": "Install the official mlx-lm package so `mlx_lm.server` is available on PATH or inside NidusByte's managed mlx/venv folder.",
+          "step3Title": "Click Rescan to verify",
+          "step3Body": "Click Rescan in AI Engine. NidusByte will detect `mlx_lm.server` and enable local MLX / Safetensors execution."
+        },
+        "onnxruntime_genai": {
+          "step1Title": "Install ONNX Runtime GenAI",
+          "step1Body": "Install Microsoft's official onnxruntime-genai package (or CUDA/DirectML variant) and an OpenAI-compatible `ort-genai-server` binary.",
+          "step2Title": "Place the binary in the managed onnx folder or PATH",
+          "step2Body": "Put `ort-genai-server` (or `onnxruntime-genai`) in NidusByte's managed onnx folder below or make sure it is discoverable on your system PATH.",
+          "step3Title": "Click Rescan to verify",
+          "step3Body": "Click Rescan in AI Engine. NidusByte will verify the binary and route ONNX models to ONNX Runtime GenAI automatically."
+        }
+      },
       "manualTitle": "Manual Installation Steps",
       "manualSubtitle": "Step-by-step local setup for air-gapped environments or custom CUDA/Vulkan builds.",
       "manualStep1Title": "Download the official llama.cpp release",
@@ -616,6 +666,8 @@
       "launchAtLoginLabel": "Launch at OS Login",
       "launchAtLoginHint": "Optionally start NidusByte automatically when you sign in to your computer (disabled by default).",
       "fileAssocLabel": ".gguf File Association & Shortcuts",
+      "chatWidgetLabel": "Floating Chat Widget",
+      "chatWidgetHint": "Shows the Widget Mode button in Playground. Clicking it minimizes the main window to the tray and opens a top-center quick chat bar.",
       "fileAssocHint": "Open .gguf files with NidusByte to import them directly. Press Ctrl+K / Cmd+K for Quick Chat or Ctrl+B for sidebar.",
       "privacyTitle": "Privacy & Network",
       "offlineLabel": "Offline Mode (Network Control)",

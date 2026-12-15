@@ -13,14 +13,21 @@ import "@/lib/i18n";
 import "@/styles/index.css";
 
 import App from "@/app/App";
+import { ChatWidgetApp } from "@/features/widget/ChatWidgetApp";
 
 const rootElement = document.getElementById("root");
 if (!rootElement) {
   throw new Error("Root element #root was not found in index.html");
 }
 
+const isWidgetMode =
+  typeof window !== "undefined" &&
+  new URLSearchParams(window.location.search).get("mode") === "widget";
+
+if (isWidgetMode) {
+  document.documentElement.classList.add("nb-widget-mode");
+}
+
 createRoot(rootElement).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
+  <StrictMode>{isWidgetMode ? <ChatWidgetApp /> : <App />}</StrictMode>,
 );

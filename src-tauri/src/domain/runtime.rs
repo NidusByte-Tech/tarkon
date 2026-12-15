@@ -34,6 +34,10 @@ pub struct RuntimeConfig {
 pub struct RuntimeStatusSnapshot {
     pub state: RuntimeState,
     pub active_model_id: Option<String>,
+    #[serde(default)]
+    pub active_engine_id: Option<String>,
+    #[serde(default)]
+    pub active_engine_name: Option<String>,
     pub port: Option<u16>,
     pub backend: AccelerationBackend,
     pub binary_path: Option<String>,

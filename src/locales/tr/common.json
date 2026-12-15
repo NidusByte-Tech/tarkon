@@ -1,4 +1,20 @@
 {
+  "widget": {
+    "placeholder": "Yerel modele hızlıca sorun... (Enter)",
+    "noModelRunning": "Aktif model yok",
+    "noModelHint": "Sohbet göndermek için önce bir model başlatın veya ana pencereden seçin.",
+    "attachFile": "Dosya Ekle",
+    "attachImage": "Fotoğraf Ekle",
+    "send": "Gönder",
+    "stop": "Durdur",
+    "restoreMain": "Ana Pencereye Dön",
+    "questionLabel": "Soru",
+    "generating": "Yerel model yanıtlıyor...",
+    "localReady": "Yerel",
+    "continueInMain": "Ana pencerede devam et",
+    "enterHint": "Yeni soru",
+    "escHint": "Cevabı kapat"
+  },
   "brand": {
     "name": "NidusByte",
     "motto": "Native by Nature. Intelligent by Design.",
@@ -374,6 +390,7 @@
       "runtimeNoticeTitle": "Yerel Runtime Durumu",
       "notInstalledHint": "llama-server ikilisi app-data/runtimes/llama_cpp dizininde veya PATH içinde bulunamadı. Doğrulanmış llama.cpp sürümünü yerleştirip tekrar deneyin.",
       "runtimeSetupTitle": "Yerel Çalışma Motoru (llama.cpp) Kurulu Değil",
+      "backendRequiredWarning": "Seçili model için {{engine}} gerekiyor ({{hint}}).",
       "runtimeSetupBody": "İndirdiğiniz GGUF modellerini bilgisayarınızda çalıştırmak için açık kaynaklı llama.cpp motoru (llama-server) gerekir. Tek tıkla resmî sürümü otomatik kurabilir veya manuel olarak yerleştirebilirsiniz.",
       "installRuntimeAction": "Otomatik Kur (llama.cpp)",
       "installingRuntime": "llama.cpp İndiriliyor ve Kuruluyor...",
@@ -407,6 +424,7 @@
       "showThinking": "Düşünme Sürecini Göster",
       "hideThinking": "Düşünme Sürecini Gizle",
       "historyTitle": "Geçmiş",
+      "widgetMode": "Widget Modu",
       "newChat": "Yeni",
       "historySearch": "Sohbetlerde ara...",
       "historyEmpty": "Henüz kaydedilmiş sohbet yok.",
@@ -563,6 +581,38 @@
       "dependenciesEmpty": "Henüz motor taraması tamamlanmadı. Yeniden Tara butonuna tıklayın.",
       "backendAvailable": "Hazır",
       "backendMissing": "Kurulu Değil",
+      "backendUnsupported": "Desteklenmeyen OS",
+      "backendActive": "Aktif",
+      "managedDirLabel": "Yönetilen Klasör",
+      "installGuideAria": "{{name}} için manuel kurulum rehberi",
+      "guideCommandLabel": "Kurulum Komutu",
+      "guideModalSubtitle": "Adım adım yerel kurulum ve doğrulama yönergeleri.",
+      "manualGuides": {
+        "llama_cpp": {
+          "step1Title": "Resmî llama.cpp sürümünü indirin",
+          "step1Body": "İşletim sisteminiz ve GPU hızlandırmanıza (CUDA, Vulkan, Metal veya CPU) uygun arşivi resmî ggml-org/llama.cpp sürümlerinden indirin.",
+          "step2Title": "llama-server ikilisini yönetilen klasöre veya PATH'e koyun",
+          "step2Body": "llama-server ikilisini (ve gerekli DLL/.so dosyalarını) aşağıdaki yönetilen llama_cpp klasörüne çıkarın ya da WinGet / Homebrew ile kurun.",
+          "step3Title": "Doğrulamak için Yeniden Tara'ya tıklayın",
+          "step3Body": "AI Motoru sayfasında Yeniden Tara butonuna tıklayın; NidusByte ikiliyi ve derleme sürümünü otomatik algılar."
+        },
+        "mlx_lm": {
+          "step1Title": "Apple Silicon (macOS arm64) gereksinimini doğrulayın",
+          "step1Body": "MLX LM, Apple Silicon birleşik belleği (M1/M2/M3/M4) üzerinde Metal hızlandırmasıyla çalışır. Windows ve Linux'ta desteklenmez.",
+          "step2Title": "mlx-lm paketini yerel olarak kurun",
+          "step2Body": "`mlx_lm.server` komutunun PATH üzerinde veya NidusByte'ın yönetilen mlx/venv klasöründe erişilebilir olması için mlx-lm paketini kurun.",
+          "step3Title": "Doğrulamak için Yeniden Tara'ya tıklayın",
+          "step3Body": "AI Motoru sayfasında Yeniden Tara'ya tıklayın; NidusByte `mlx_lm.server` ikilisini algılayıp MLX / Safetensors çalıştırmasını açar."
+        },
+        "onnxruntime_genai": {
+          "step1Title": "ONNX Runtime GenAI paketini kurun",
+          "step1Body": "Microsoft'un resmî onnxruntime-genai paketini (veya CUDA/DirectML sürümünü) ve OpenAI uyumlu `ort-genai-server` ikilisini kurun.",
+          "step2Title": "İkiliyi yönetilen onnx klasörüne veya PATH'e yerleştirin",
+          "step2Body": "`ort-genai-server` (veya `onnxruntime-genai`) ikilisini aşağıdaki yönetilen onnx klasörüne koyun ya da sistem PATH'ine ekleyin.",
+          "step3Title": "Doğrulamak için Yeniden Tara'ya tıklayın",
+          "step3Body": "AI Motoru sayfasında Yeniden Tara'ya tıklayın; NidusByte ikiliyi doğrulayıp ONNX modellerini otomatik olarak bu motora yönlendirir."
+        }
+      },
       "manualTitle": "Manuel Kurulum Adımları",
       "manualSubtitle": "İnternetsiz ortamlar veya özel CUDA/Vulkan sürümleri için adım adım yerel kurulum.",
       "manualStep1Title": "Resmî llama.cpp sürümünü indirin",
@@ -616,6 +666,8 @@
       "launchAtLoginLabel": "Sistem Açılışında Otomatik Başlat",
       "launchAtLoginHint": "İsteğe bağlı olarak işletim sistemi oturumu açıldığında NidusByte'ı başlatır (varsayılan: kapalı).",
       "fileAssocLabel": ".gguf Dosya İlişkilendirme & Kısayollar",
+      "chatWidgetLabel": "Yüzer Sohbet Widget'ı",
+      "chatWidgetHint": "Sohbet Alanı'nda Widget Modu butonunu etkinleştirir. Tıklandığında ana pencere tepsiye küçültülür ve ekranın üst ortasında hızlı sohbet çubuğu açılır.",
       "fileAssocHint": ".gguf dosyalarına çift tıklayarak doğrudan içe aktarın. Ctrl+K / Cmd+K ile Sohbet Alanı'na, Ctrl+B ile kenar çubuğuna geçin.",
       "privacyTitle": "Gizlilik ve Ağ",
       "offlineLabel": "Çevrimdışı Mod (Ağ Kontrolü)",

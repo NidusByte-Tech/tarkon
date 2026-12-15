@@ -13,16 +13,17 @@ use reqwest::Client;
 use sysinfo::System;
 
 use crate::adapters::backends::{
-    detect_available_backends, locate_mlx_server_binary, RuntimeBackendInfo,
+    check_backend_health, detect_available_backends, resolve_backend_launch_spec,
+    RuntimeBackendInfo, RuntimeEngineId,
 };
 use crate::adapters::llama_cpp::{
-    build_llama_server_args, check_health, detect_llama_server_version, find_mmproj_for_model,
-    locate_llama_server_binary, pick_loopback_port, stream_chat_completion, HealthStatus,
+    detect_llama_server_version, locate_llama_server_binary, pick_loopback_port,
+    stream_chat_completion, HealthStatus,
 };
 use crate::adapters::platform::probe_memory_pressure;
 use crate::domain::runtime::classify_runtime_error;
 use crate::domain::{
-    AccelerationBackend, AppError, ArtifactFormat, ChatMessage, ErrorCode, InferenceOptions,
+    AccelerationBackend, AppError, ChatMessage, ErrorCode, InferenceOptions,
     InstalledModelManifest, RuntimeConfig, RuntimeState, RuntimeStatusSnapshot,
 };
 
@@ -31,6 +32,8 @@ const HEALTH_TIMEOUT: Duration = Duration::from_secs(30);
 struct ActiveProcess {
     child: Child,
     model_id: String,
+    engine_id: RuntimeEngineId,
+    engine_name: String,
     port: u16,
     backend: AccelerationBackend,
     config: RuntimeConfig,
@@ -106,15 +109,18 @@ impl RuntimeSupervisor {
     pub fn status(&self) -> RuntimeStatusSnapshot {
         let binary_path = locate_llama_server_binary(&self.runtimes_dir);
         let active_guard = self.active.lock().ok();
-        let (active_model_id, port, backend, config) = match active_guard.as_deref() {
-            Some(Some(proc)) => (
-                Some(proc.model_id.clone()),
-                Some(proc.port),
-                proc.backend,
-                Some(proc.config.clone()),
-            ),
-            _ => (None, None, AccelerationBackend::Cpu, None),
-        };
+        let (active_model_id, active_engine_id, active_engine_name, port, backend, config) =
+            match active_guard.as_deref() {
+                Some(Some(proc)) => (
+                    Some(proc.model_id.clone()),
+                    Some(proc.engine_id.as_str().to_string()),
+                    Some(proc.engine_name.clone()),
+                    Some(proc.port),
+                    proc.backend,
+                    Some(proc.config.clone()),
+                ),
+                _ => (None, None, None, None, AccelerationBackend::Cpu, None),
+            };
 
         let mut current_state = self
             .state
@@ -146,6 +152,8 @@ impl RuntimeSupervisor {
         RuntimeStatusSnapshot {
             state: current_state,
             active_model_id,
+            active_engine_id,
+            active_engine_name,
             port,
             backend,
             binary_path: binary_path.map(|p| p.to_string_lossy().to_string()),
@@ -199,92 +207,32 @@ impl RuntimeSupervisor {
         }
 
         let port = pick_loopback_port()?;
-        let (binary, args): (PathBuf, Vec<String>) = match manifest.format {
-            ArtifactFormat::Gguf => {
-                let Some(bin) = locate_llama_server_binary(&self.runtimes_dir) else {
+        let launch = match resolve_backend_launch_spec(
+            &self.runtimes_dir,
+            manifest.format,
+            model_path,
+            &manifest.install_dir,
+            port,
+            &mut config,
+        ) {
+            Ok(spec) => spec,
+            Err(err) => {
+                if err.code == ErrorCode::NotFound
+                    && manifest.format == crate::domain::ArtifactFormat::Gguf
+                {
                     self.set_state(RuntimeState::NotInstalled);
-                    let msg = "llama-server binary was not found in app-data/runtimes/llama_cpp or PATH. Install a verified llama.cpp release binary first."
-                        .to_string();
-                    self.set_error(&msg);
-                    return Err(AppError {
-                        code: ErrorCode::NotFound,
-                        message: msg,
-                        retryable: false,
-                        details: None,
-                    });
-                };
-                if config.mmproj_path.is_none() {
-                    if let Some(mmproj) = find_mmproj_for_model(model_path) {
-                        config.mmproj_path = Some(mmproj.to_string_lossy().to_string());
-                    }
-                }
-                if let Some(ref lora) = config.lora_path {
-                    let trimmed = lora.trim();
-                    if !trimmed.is_empty() {
-                        let lora_file = Path::new(trimmed);
-                        if !lora_file.is_file() {
-                            let msg = format!("LoRA adapter file not found: {trimmed}");
-                            self.set_state(RuntimeState::Error);
-                            self.set_error(&msg);
-                            return Err(AppError::invalid_input(msg));
-                        }
-                    }
-                }
-                let llama_args = build_llama_server_args(model_path, port, &config);
-                (bin, llama_args)
-            }
-            ArtifactFormat::Mlx | ArtifactFormat::Safetensors => {
-                if let Some(mlx_bin) = locate_mlx_server_binary(&self.runtimes_dir) {
-                    let model_dir = model_path
-                        .parent()
-                        .unwrap_or_else(|| Path::new(&manifest.install_dir));
-                    let mlx_args = vec![
-                        "--model".to_string(),
-                        model_dir.to_string_lossy().to_string(),
-                        "--host".to_string(),
-                        "127.0.0.1".to_string(),
-                        "--port".to_string(),
-                        port.to_string(),
-                    ];
-                    (mlx_bin, mlx_args)
                 } else {
-                    let msg = format!(
-                        "Model format {:?} requires `mlx_lm.server` (Apple Silicon macOS: `pip install mlx-lm`) or local conversion to GGUF for llama.cpp.",
-                        manifest.format
-                    );
                     self.set_state(RuntimeState::Error);
-                    self.set_error(&msg);
-                    return Err(AppError {
-                        code: ErrorCode::NotFound,
-                        message: msg,
-                        retryable: false,
-                        details: None,
-                    });
                 }
-            }
-            ArtifactFormat::Onnx => {
-                let msg = "ONNX models require an ONNX Runtime GenAI OpenAI-compatible server (`pip install onnxruntime-genai`) to execute locally."
-                    .to_string();
-                self.set_state(RuntimeState::Error);
-                self.set_error(&msg);
-                return Err(AppError {
-                    code: ErrorCode::NotFound,
-                    message: msg,
-                    retryable: false,
-                    details: None,
-                });
-            }
-            ArtifactFormat::Other => {
-                let msg = "Unsupported model artifact format for local execution.".to_string();
-                self.set_state(RuntimeState::Error);
-                self.set_error(&msg);
-                return Err(AppError::invalid_input(msg));
+                self.set_error(&err.message);
+                return Err(err);
             }
         };
 
+        let engine_name = launch.engine_name.clone();
         self.set_state(RuntimeState::Starting);
-        let mut cmd = Command::new(&binary);
-        cmd.args(&args)
+        let mut cmd = Command::new(&launch.binary);
+        cmd.args(&launch.args)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::piped());
@@ -295,7 +243,7 @@ impl RuntimeSupervisor {
             cmd.creation_flags(CREATE_NO_WINDOW);
         }
         let child = cmd.spawn().map_err(|e| {
-            let msg = format!("Failed to spawn llama-server: {e}");
+            let msg = format!("Failed to spawn {engine_name}: {e}");
             self.set_state(RuntimeState::Error);
             self.set_error(&msg);
             AppError {
@@ -314,6 +262,8 @@ impl RuntimeSupervisor {
             *active = Some(ActiveProcess {
                 child,
                 model_id: manifest.id.clone(),
+                engine_id: launch.engine_id,
+                engine_name: engine_name.clone(),
                 port,
                 backend,
                 config,
@@ -322,7 +272,7 @@ impl RuntimeSupervisor {
 
         self.set_state(RuntimeState::Loading);
 
-        // Poll /health until ready, exited, or timed out (no infinite restarts).
+        // Poll backend health endpoint until ready, exited, or timed out (no infinite restarts).
         let started_at = Instant::now();
         while started_at.elapsed() < HEALTH_TIMEOUT {
             if let Some(exit_msg) = self.check_unexpected_exit() {
@@ -336,7 +286,7 @@ impl RuntimeSupervisor {
                 });
             }
 
-            match check_health(&self.http, port).await {
+            match check_backend_health(&self.http, port, launch.health_strategy).await {
                 HealthStatus::Ready => {
                     self.set_state(RuntimeState::Running);
                     return Ok(self.status());
@@ -348,8 +298,7 @@ impl RuntimeSupervisor {
         }
 
         let _ = self.stop_model();
-        let timeout_msg =
-            "Model load timed out waiting for llama-server /health check.".to_string();
+        let timeout_msg = format!("Model load timed out waiting for {engine_name} health check.");
         self.set_state(RuntimeState::Error);
         self.set_error(&timeout_msg);
         Err(AppError {
@@ -429,6 +378,7 @@ impl RuntimeSupervisor {
         let proc = guard.as_mut()?;
         match proc.child.try_wait() {
             Ok(Some(status)) => {
+                let engine_name = proc.engine_name.clone();
                 let mut stderr_text = String::new();
                 if let Some(mut stderr) = proc.child.stderr.take() {
                     use std::io::Read;
@@ -444,10 +394,10 @@ impl RuntimeSupervisor {
                     *fb = hint;
                 }
                 if stderr_text.is_empty() {
-                    Some(format!("llama-server exited unexpectedly ({status})."))
+                    Some(format!("{engine_name} exited unexpectedly ({status})."))
                 } else {
                     Some(format!(
-                        "llama-server exited ({status}): {}",
+                        "{engine_name} exited ({status}): {}",
                         stderr_text.lines().last().unwrap_or(&stderr_text)
                     ))
                 }

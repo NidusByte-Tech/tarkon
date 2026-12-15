@@ -29,6 +29,8 @@ pub struct Settings {
     pub minimize_to_tray: bool,
     #[serde(default)]
     pub launch_at_login: bool,
+    #[serde(default)]
+    pub chat_widget_enabled: bool,
 }
 
 impl Default for Settings {
@@ -41,6 +43,7 @@ impl Default for Settings {
             models_dir: None,
             minimize_to_tray: false,
             launch_at_login: false,
+            chat_widget_enabled: false,
         }
     }
 }
@@ -55,6 +58,7 @@ pub struct SettingsPatch {
     pub models_dir: Option<String>,
     pub minimize_to_tray: Option<bool>,
     pub launch_at_login: Option<bool>,
+    pub chat_widget_enabled: Option<bool>,
 }
 
 impl Settings {
@@ -81,6 +85,9 @@ impl Settings {
         }
         if let Some(launch_at_login) = patch.launch_at_login {
             self.launch_at_login = launch_at_login;
+        }
+        if let Some(chat_widget_enabled) = patch.chat_widget_enabled {
+            self.chat_widget_enabled = chat_widget_enabled;
         }
     }
 }
@@ -123,11 +130,13 @@ mod tests {
             models_dir: Some("D:\\Models".to_string()),
             minimize_to_tray: Some(true),
             launch_at_login: Some(false),
+            chat_widget_enabled: Some(true),
         });
 
         assert_eq!(settings.language, Language::Tr);
         assert_eq!(settings.theme, ThemeMode::Dark);
         assert!(settings.offline_mode);
+        assert!(settings.chat_widget_enabled);
         assert_eq!(settings.models_dir.as_deref(), Some("D:\\Models"));
         assert_eq!(settings.schema_version, SETTINGS_SCHEMA_VERSION);
     }

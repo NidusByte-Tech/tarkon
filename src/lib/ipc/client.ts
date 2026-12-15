@@ -738,4 +738,29 @@ export const ipcClient = {
       modelId: params.modelId ?? null,
     });
   },
+
+  async widgetOpen(): Promise<boolean> {
+    if (!isTauriRuntime()) {
+      window.open(`${window.location.origin}/?mode=widget`, "_blank", "width=680,height=420");
+      return true;
+    }
+    return invokeTyped<boolean>("widget_open");
+  },
+
+  async widgetClose(restoreMain = true): Promise<boolean> {
+    if (!isTauriRuntime()) {
+      window.close();
+      return true;
+    }
+    return invokeTyped<boolean>("widget_close", { restoreMain });
+  },
+
+  async widgetSetHeight(height: number): Promise<boolean> {
+    if (!isTauriRuntime()) {
+      return true;
+    }
+    return invokeTyped<boolean>("widget_set_height", {
+      height: Math.round(height),
+    });
+  },
 };

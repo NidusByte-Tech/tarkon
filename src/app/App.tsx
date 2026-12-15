@@ -125,6 +125,7 @@ export function App() {
   });
   const [assistants, setAssistants] = useState<CustomAssistantProfile[]>([]);
   const [activeRequestId, setActiveRequestId] = useState<string | null>(null);
+  const activeRequestIdRef = useRef<string | null>(null);
   const lastInferenceSeqRef = useRef<number>(0);
   const latestChatRef = useRef<{
     sessionId: string;
@@ -540,7 +541,12 @@ export function App() {
     });
 
     register<InferenceDeltaEvent>("inference:delta", (event) => {
-      const { seq, delta } = event.payload;
+      const { requestId, seq, delta } = event.payload;
+      // Ignore deltas from requests initiated by the floating widget window
+      const currentReq = activeRequestIdRef.current;
+      if (!currentReq || (currentReq !== "pending" && currentReq !== requestId)) {
+        return;
+      }
       if (seq <= lastInferenceSeqRef.current) return;
       lastInferenceSeqRef.current = seq;
       setChatMessages((prev) => {
@@ -557,6 +563,14 @@ export function App() {
     });
 
     register<InferenceDoneEvent>("inference:done", (event) => {
+      const currentReq = activeRequestIdRef.current;
+      if (
+        !currentReq ||
+        (currentReq !== "pending" && currentReq !== event.payload.requestId)
+      ) {
+        return;
+      }
+      activeRequestIdRef.current = null;
       setActiveRequestId(null);
       if (event.payload.error) {
         setIpcError({
@@ -569,6 +583,27 @@ export function App() {
           void persistCurrentChat();
         }, 50);
       }
+    });
+
+    register<boolean>("widget:restored", () => {
+      void ipcClient
+        .chatSessionsList()
+        .then((sessions) => {
+          setChatSessions(sessions);
+          const newest = sessions[0];
+          if (
+            newest &&
+            newest.id.startsWith("widget-") &&
+            newest.messages.length > 0 &&
+            newest.id !== latestChatRef.current.sessionId
+          ) {
+            setActiveSessionId(newest.id);
+            setChatMessages(newest.messages);
+            setActiveSystemPrompt(newest.systemPrompt ?? "");
+          }
+        })
+        .catch(() => {});
+      void ipcClient.runtimeStatus().then(setRuntimeStatus).catch(() => {});
     });
 
     return () => {
@@ -900,15 +935,18 @@ export function App() {
         : cleanedTurns;
 
       setChatMessages([...nextHistory, { role: "assistant", content: "" }]);
+      activeRequestIdRef.current = "pending";
       setActiveRequestId("pending");
       try {
         const { requestId } = await ipcClient.inferenceGenerate(
           payloadHistory,
           options,
         );
+        activeRequestIdRef.current = requestId;
         setActiveRequestId(requestId);
       } catch (err) {
         setIpcError(normalizeIpcError(err));
+        activeRequestIdRef.current = null;
         setActiveRequestId(null);
       }
     },
@@ -1158,6 +1196,7 @@ export function App() {
         return (
           <MyModelsPage
             models={installedModels}
+            backends={runtimeBackends}
             assistants={assistants}
             trainingDataset={trainingDataset}
             offlineMode={settings.offlineMode}
@@ -1189,6 +1228,7 @@ export function App() {
         return (
           <PlaygroundPage
             models={installedModels}
+            backends={runtimeBackends}
             runtimeStatus={runtimeStatus}
             messages={chatMessages}
             chatSessions={chatSessions}
@@ -1210,6 +1250,12 @@ export function App() {
             onDeleteSession={handleDeleteChatSession}
             onSaveModelPrefs={handleSaveModelPrefs}
             onSaveTrainingExample={handleSaveTrainingExample}
+            chatWidgetEnabled={Boolean(settings.chatWidgetEnabled)}
+            onOpenWidget={() => {
+              void ipcClient.widgetOpen().catch((err) => {
+                setIpcError(normalizeIpcError(err));
+              });
+            }}
             onGoToModels={() => setActiveRoute("models")}
           />
         );

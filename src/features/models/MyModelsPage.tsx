@@ -23,17 +23,23 @@ import { useTranslation } from "react-i18next";
 import { EmptyState } from "@/components/EmptyState";
 import { formatBytes } from "@/lib/format/bytes";
 import { ipcClient } from "@/lib/ipc/client";
+import {
+  findBackendForFormat,
+  shortEngineLabel,
+} from "@/lib/runtime/backends";
 import type {
   CustomAssistantProfile,
   GgufMetadataReport,
   InstalledModelManifest,
   ModelUpdateCheckResult,
   OfflineExportResult,
+  RuntimeBackendInfo,
   TrainingDatasetStatus,
 } from "@/lib/ipc/types";
 
 interface MyModelsPageProps {
   models: InstalledModelManifest[];
+  backends?: RuntimeBackendInfo[];
   assistants?: CustomAssistantProfile[];
   trainingDataset?: TrainingDatasetStatus;
   offlineMode: boolean;
@@ -53,6 +59,7 @@ interface MyModelsPageProps {
 
 export function MyModelsPage({
   models,
+  backends = [],
   assistants = [],
   trainingDataset,
   offlineMode,
@@ -298,6 +305,26 @@ export function MyModelsPage({
                       <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-2 py-0.5 font-mono text-[10px] uppercase text-[var(--text-primary)]">
                         {model.format ?? "gguf"}
                       </span>
+                      {(() => {
+                        const matched = findBackendForFormat(
+                          model.format,
+                          backends,
+                        );
+                        const label = shortEngineLabel(model.format, matched);
+                        const ready = matched ? matched.available : true;
+                        return (
+                          <span
+                            title={matched?.installHint}
+                            className={`rounded-full border px-2 py-0.5 font-mono text-[10px] ${
+                              ready
+                                ? "border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] text-[var(--text-secondary)]"
+                                : "border-[var(--status-warn-fg)] bg-[var(--status-warn-bg)] text-[var(--status-warn-fg)]"
+                            }`}
+                          >
+                            {label}
+                          </span>
+                        );
+                      })()}
                       {model.quantization ? (
                         <span className="rounded-full border border-[var(--border-accent-soft)] bg-[var(--accent-primary-soft)] px-2 py-0.5 font-mono text-[10px] text-[var(--accent-primary)]">
                           {model.quantization}

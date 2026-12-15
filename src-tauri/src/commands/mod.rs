@@ -2,7 +2,7 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::adapters::credentials;
 use crate::domain::runtime::build_auto_config;
@@ -1245,6 +1245,95 @@ pub fn window_set_icon_rgba(
     }
     if let Some(tray) = app.tray_by_id("nidusbyte-tray") {
         let _ = tray.set_icon(Some(image));
+    }
+    Ok(true)
+}
+
+const WIDGET_WIDTH: f64 = 680.0;
+const WIDGET_INITIAL_HEIGHT: f64 = 118.0;
+
+fn compute_widget_top_center(app: &tauri::AppHandle) -> (f64, f64) {
+    if let Ok(Some(monitor)) = app.primary_monitor() {
+        let scale = monitor.scale_factor().max(1.0);
+        let mon_pos = monitor.position();
+        let mon_size = monitor.size();
+        let logical_w = (mon_size.width as f64) / scale;
+        let logical_x = (mon_pos.x as f64) / scale;
+        let logical_y = (mon_pos.y as f64) / scale;
+        let x = logical_x + ((logical_w - WIDGET_WIDTH) / 2.0).max(16.0);
+        let y = logical_y + 24.0;
+        return (x, y);
+    }
+    (240.0, 24.0)
+}
+
+/// Minimizes the main window to the system tray and opens the floating top-center Spotlight chat widget.
+/// Must be `async fn` so Tauri executes it off the main UI thread (prevents WebView2 deadlock on Windows).
+#[tauri::command]
+pub async fn widget_open(app: tauri::AppHandle) -> Result<bool, AppError> {
+    if let Some(main_win) = app.get_webview_window("main") {
+        let _ = main_win.hide();
+    }
+
+    let (x, y) = compute_widget_top_center(&app);
+
+    if let Some(widget_win) = app.get_webview_window("widget") {
+        let _ = widget_win.set_size(tauri::LogicalSize::new(WIDGET_WIDTH, WIDGET_INITIAL_HEIGHT));
+        let _ = widget_win.set_position(tauri::LogicalPosition::new(x, y));
+        let _ = widget_win.show();
+        let _ = widget_win.set_focus();
+        let _ = app.emit("widget:opened", true);
+        return Ok(true);
+    }
+
+    let builder = tauri::WebviewWindowBuilder::new(
+        &app,
+        "widget",
+        tauri::WebviewUrl::App("index.html?mode=widget".into()),
+    )
+    .title("NidusByte Widget")
+    .decorations(false)
+    .transparent(true)
+    .always_on_top(true)
+    .skip_taskbar(true)
+    .resizable(false)
+    .shadow(false)
+    .inner_size(WIDGET_WIDTH, WIDGET_INITIAL_HEIGHT)
+    .position(x, y);
+
+    let win = builder.build().map_err(|e| AppError {
+        code: ErrorCode::InternalError,
+        message: format!("Failed to open floating chat widget: {e}"),
+        retryable: true,
+        details: None,
+    })?;
+    let _ = win.set_focus();
+    Ok(true)
+}
+
+/// Closes/hides the floating chat widget and optionally restores the main window from the tray.
+#[tauri::command]
+pub async fn widget_close(app: tauri::AppHandle, restore_main: bool) -> Result<bool, AppError> {
+    if let Some(widget_win) = app.get_webview_window("widget") {
+        let _ = widget_win.hide();
+    }
+    if restore_main {
+        if let Some(main_win) = app.get_webview_window("main") {
+            let _ = main_win.show();
+            let _ = main_win.unminimize();
+            let _ = main_win.set_focus();
+        }
+        let _ = app.emit("widget:restored", true);
+    }
+    Ok(true)
+}
+
+/// Dynamically adjusts the floating widget window height to fit the open/closed response drawer.
+#[tauri::command]
+pub async fn widget_set_height(app: tauri::AppHandle, height: u32) -> Result<bool, AppError> {
+    let clamped = height.clamp(108, 520) as f64;
+    if let Some(widget_win) = app.get_webview_window("widget") {
+        let _ = widget_win.set_size(tauri::LogicalSize::new(WIDGET_WIDTH, clamped));
     }
     Ok(true)
 }

@@ -29,6 +29,7 @@ export interface Settings {
   modelsDir: string | null;
   minimizeToTray?: boolean;
   launchAtLogin?: boolean;
+  chatWidgetEnabled?: boolean;
 }
 
 export interface SettingsPatch {
@@ -38,6 +39,7 @@ export interface SettingsPatch {
   modelsDir?: string;
   minimizeToTray?: boolean;
   launchAtLogin?: boolean;
+  chatWidgetEnabled?: boolean;
 }
 
 export interface AppInfo {
@@ -374,6 +376,8 @@ export interface RuntimeConfig {
 export interface RuntimeStatusSnapshot {
   state: RuntimeState;
   activeModelId: string | null;
+  activeEngineId?: string | null;
+  activeEngineName?: string | null;
   port: number | null;
   backend: AccelerationBackend;
   binaryPath: string | null;
@@ -532,6 +536,8 @@ export interface RuntimeBackendInfo {
   available: boolean;
   platformSupported: boolean;
   binaryPath: string | null;
+  version?: string | null;
+  managedDir?: string | null;
   installHint: string;
 }
 

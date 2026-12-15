@@ -73,6 +73,9 @@ pub fn run() {
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "show" => {
+                        if let Some(widget) = app.get_webview_window("widget") {
+                            let _ = widget.hide();
+                        }
                         if let Some(window) = app.get_webview_window("main") {
                             let _ = window.show();
                             let _ = window.unminimize();
@@ -101,6 +104,9 @@ pub fn run() {
                     } = event
                     {
                         let app = tray.app_handle();
+                        if let Some(widget) = app.get_webview_window("widget") {
+                            let _ = widget.hide();
+                        }
                         if let Some(window) = app.get_webview_window("main") {
                             let _ = window.show();
                             let _ = window.unminimize();
@@ -184,6 +190,9 @@ pub fn run() {
             commands::workspace_backup_export,
             commands::workspace_backup_import,
             commands::window_set_icon_rgba,
+            commands::widget_open,
+            commands::widget_close,
+            commands::widget_set_height,
             commands::license_acceptances_list,
             commands::license_accept,
             commands::system_open_url,

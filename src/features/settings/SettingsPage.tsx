@@ -191,6 +191,38 @@ export function SettingsPage({
             </button>
           </div>
 
+          <div className="flex flex-col justify-between gap-4 py-5 sm:flex-row sm:items-center">
+            <div>
+              <p className="text-sm font-medium text-[var(--text-primary)]">
+                {t("pages.settings.chatWidgetLabel")}
+              </p>
+              <p className="text-xs text-[var(--text-muted)]">
+                {t("pages.settings.chatWidgetHint")}
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={Boolean(settings.chatWidgetEnabled)}
+              onClick={() =>
+                void onUpdateSettings({
+                  chatWidgetEnabled: !settings.chatWidgetEnabled,
+                })
+              }
+              className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                settings.chatWidgetEnabled
+                  ? "border-[var(--border-accent-soft)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
+                  : "border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] text-[var(--text-secondary)]"
+              }`}
+            >
+              <span>
+                {settings.chatWidgetEnabled
+                  ? t("pages.settings.offlineEnabled")
+                  : t("pages.settings.offlineDisabled")}
+              </span>
+            </button>
+          </div>
+
           <div className="flex flex-col justify-between gap-4 pt-5 sm:flex-row sm:items-center">
             <div>
               <p className="text-sm font-medium text-[var(--text-primary)]">
