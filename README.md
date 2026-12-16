@@ -265,7 +265,7 @@ See [`docs/ROADMAP.md`](docs/ROADMAP.md) and [`CHANGELOG.md`](CHANGELOG.md) for 
 | **`v1.1.2`** | Released | Redesigned floating workspace shell & refined Dark Ink / Soft Paper Light themes, dedicated **AI Engine** and **LAN Web Interface** pages, live sidebar VRAM/RAM donut, persistent download history & legal updates |
 | **`v1.1.3`** | Released | Hardware snapshot freshness TTL (30s), zero-RAM telemetry handling, separate RAM/VRAM budgets for GPU offload & hybrid modes, and portal-based Memory Compatibility breakdown tooltips |
 | **`v1.2.0`** | **Current** | **Multi-Backend Inference & Floating Chat Widget:** unified `RuntimeSupervisor` adapters for `llama.cpp`, Apple Silicon `MLX LM`, and `ONNX Runtime GenAI`, per-engine installation guide modals, backend badges across My Models & Playground, and opt-in floating Spotlight chat widget |
-| **`v1.3.0` – `v2.0.0`** | Planned | Local Knowledge / RAG (`v1.3`), Auto Optimization (`v1.4`), Local Training (`v1.5`), MCP Integration (`v1.6`), and `v2.0.0` Local AI Platform |
+| **`v1.3.0` – `v2.0.0`** | Planned | Opt-In OpenRouter Integration & Enriched Discover Token/Context/Price Metadata (`v1.3`), Local Knowledge / RAG (`v1.4`), Auto Optimization (`v1.5`), Local Training (`v1.6`), MCP Integration (`v1.7`), and `v2.0.0` Local AI Platform |
 
 ---
 

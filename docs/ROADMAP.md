@@ -2,7 +2,7 @@
 
 > **Motto:** *Native by Nature. Intelligent by Design.*  
 > **Primary Specification:** [`docs/PROJECT_SPEC.md`](PROJECT_SPEC.md)  
-> **Architecture Principles:** 100% local-first, zero telemetry, no mandatory account, user-controlled Online/Offline mode, Hugging Face Hub as the sole online model catalog.
+> **Architecture Principles:** 100% local-first by default, zero telemetry, no mandatory account, user-controlled Online/Offline mode, Hugging Face Hub as the default online model catalog (with strictly opt-in OpenRouter API integration planned in `v1.3.0`, see [`ADR-0005`](adr/0005-opt-in-openrouter-integration.md)).
 
 ---
 
@@ -97,8 +97,53 @@
 | **`v1.0.x`** | *(Released — `v1.0.3`)* Bug fixes, licensing & distribution compliance, CSPRNG & runtime security hardening, checksum verification |
 | **`v1.1.0`** | *(Released — `v1.1.3`)* **Hardware Intelligence** — quant-aware & exact GGUF KV-cache modeling, multi-GPU tensor-split VRAM aggregation, exact `--n-gpu-layers` offload estimation, max safe context calculation, snapshot freshness TTL, and Memory Compatibility breakdown tooltips |
 | **`v1.2.0`** | **Multi-Backend Inference** *(Current)* — unified `RuntimeSupervisor` adapters for `ONNX Runtime GenAI` and Apple Silicon `MLX` alongside `llama.cpp`, per-engine setup guides, and opt-in floating Spotlight chat widget |
-| **`v1.3.0`** | **Local Knowledge** — 100% offline local RAG, embeddings, SQLite vector index, semantic retrieval, and source citations |
-| **`v1.4.0`** | **Auto Optimization** — hardware-guided auto-tuning of GPU offload layers, context size, batching, and flash-attention profiles |
-| **`v1.5.0`** | **Local Training** — integrated LoRA training job supervision, memory guardrails, live loss telemetry, and adapter evaluation |
-| **`v1.6.0`** | **MCP Integration** — permission-gated local Model Context Protocol (MCP) tool execution adhering to `docs/security.md` boundaries |
+| **`v1.3.0`** | **Opt-In OpenRouter Integration & Enriched Discover Metadata** *(Planned — [`ADR-0005`](adr/0005-opt-in-openrouter-integration.md))* — optional OpenRouter API integration (disabled by default, OS keychain API key, Offline Mode enforced), OpenRouter model selection in Discover (`Keşfet`) & Playground, **Input/Output Token** & **Context Window** metadata across Discover, and **Input/Output Price** (per 1M tokens) for OpenRouter models |
+| **`v1.4.0`** | **Local Knowledge** — 100% offline local RAG, embeddings, SQLite vector index, semantic retrieval, and source citations |
+| **`v1.5.0`** | **Auto Optimization** — hardware-guided auto-tuning of GPU offload layers, context size, batching, and flash-attention profiles |
+| **`v1.6.0`** | **Local Training** — integrated LoRA training job supervision, memory guardrails, live loss telemetry, and adapter evaluation |
+| **`v1.7.0`** | **MCP Integration** — permission-gated local Model Context Protocol (MCP) tool execution adhering to `docs/security.md` boundaries |
 | **`v2.0.0`** | **Local AI Platform** — unified multi-backend, local RAG, MCP tool ecosystem, and modular plugin workflows |
+
+---
+
+## `v1.3.0` Detailed Development Plan — Opt-In OpenRouter Integration & Enriched Discover Metadata
+
+See [`docs/adr/0005-opt-in-openrouter-integration.md`](adr/0005-opt-in-openrouter-integration.md) for architectural and privacy boundaries.
+
+### 1. Rust Core & OpenRouter Adapter (`src-tauri/`)
+- **Credential & Settings Layer:**
+  - Add `openrouter_enabled: bool` (default `false`) to persistent `Settings`.
+  - Store the OpenRouter API key strictly in the OS Credential Store (`src-tauri/src/adapters/credentials/`) with typed IPC commands (`openrouter_key_set`, `openrouter_key_remove`, `openrouter_key_status`, `openrouter_test_connection`); never persist keys in SQLite, logs, frontend state, or exports.
+- **OpenRouter HTTP Adapter (`src-tauri/src/adapters/openrouter/`):**
+  - Implement `GET https://openrouter.ai/api/v1/models` with TTL caching, cancellation, rate-limit backoff, and strict `OFFLINE_BLOCKED` enforcement when Offline Mode is active.
+  - Implement streaming chat completions (`POST https://openrouter.ai/api/v1/chat/completions`) via SSE, emitting typed inference events (`inference.delta`, `inference.done`) with cancel support and zero prompt/token logging.
+- **Domain Model Extensions (`src-tauri/src/domain/catalog.rs`):**
+  - Extend `CatalogModelSummary` and `CatalogModelDetails` with `provider` (`huggingface` | `openrouter`), `context_length: Option<u64>`, `max_input_tokens: Option<u64>`, `max_output_tokens: Option<u64>`, and `pricing: Option<ModelPricing>` (`prompt_per_million`, `completion_per_million`, `is_free`).
+  - Extract context window and token limits for Hugging Face models from `config.json` / GGUF metadata when available (keeping `null` when unavailable — never fabricating values).
+
+### 2. Typed IPC & Frontend Client (`src/lib/ipc/`)
+- Mirror Rust catalog/pricing/token types and OpenRouter commands in `src/lib/ipc/types.ts` and `src/lib/ipc/client.ts`.
+- Support provider-aware catalog search (`provider?: "huggingface" | "openrouter"`) and unified streaming chat execution for selected OpenRouter models.
+
+### 3. Settings UI (`src/features/settings/SettingsPage.tsx`)
+- Add an **OpenRouter API (Optional)** card placed directly beneath the **Hugging Face Access Token (Optional)** (`hfTokenTitle`) card (disabled by default) with:
+  - Opt-in enable/disable toggle and explicit privacy notice explaining that prompts sent to OpenRouter models leave the local device.
+  - Secure API key input (save/remove via OS keychain) and connection verification action.
+  - Clear disabled state notice when Offline Mode is active.
+
+### 4. Discover (`Keşfet`) UI Enhancements (`src/features/discover/`)
+- **Provider Switcher:** When OpenRouter integration is enabled, surface a clean source selector (**Local / Hugging Face** vs **OpenRouter**) in Discover so users can browse and select models directly from OpenRouter.
+- **Token & Context Metadata (All Models):** Display **Context Window** (`contextLength`) and **Input / Output Token** limits (`maxInputTokens`, `maxOutputTokens`) on model cards and inside the Model Detail modal (showing unknown/unavailable cleanly when metadata is absent).
+- **OpenRouter Pricing Metadata:** For OpenRouter-provided models, display **Input Price** and **Output Price** (normalized per 1M tokens, e.g. `$X.XX / 1M` or `Free` badge when `0`), plus sorting/filtering options by price and context window.
+- **Direct Model Selection:** Allow selecting an OpenRouter model directly from Discover to use immediately in **Playground** without requiring a local download.
+
+### 5. Playground Integration (`src/features/playground/`)
+- Support selecting and chatting with an active OpenRouter model when OpenRouter is enabled.
+- Display an unmistakable **OpenRouter (API)** vs **Local** execution badge in the header/composer so users always know whether inference runs locally or remotely.
+- Show per-turn input/output token counts and estimated request cost for OpenRouter responses when returned by the API.
+
+### 6. Localization, Security & Verification
+- Add full `tr` and `en` translations in `src/locales/tr/` and `src/locales/en/` (zero hardcoded strings).
+- Add Rust unit & mock-HTTP integration tests covering OpenRouter model parsing, pricing normalization, SSE streaming/cancellation, `OFFLINE_BLOCKED` enforcement, and secret redaction.
+- Add Vitest UI tests for Discover token/context/price rendering, provider switching when enabled vs hidden when disabled, and Settings opt-in flow.
+- Verify with `pnpm typecheck`, `pnpm lint`, `pnpm test`, `cargo fmt --check`, `cargo clippy -- -D warnings`, and `cargo test`.
