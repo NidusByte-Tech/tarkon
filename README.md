@@ -13,8 +13,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/berksemerci/nidusbyte/releases/latest"><img src="https://img.shields.io/github/v/release/berksemerci/nidusbyte?include_prereleases&style=flat-square&color=133930&label=Release" alt="Latest Release" /></a>
-  <a href="https://github.com/berksemerci/nidusbyte/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/berksemerci/nidusbyte/ci.yml?branch=main&style=flat-square&label=CI" alt="CI Status" /></a>
+  <a href="https://github.com/berksemerci/tarkon/releases/latest"><img src="https://img.shields.io/github/v/release/berksemerci/tarkon?include_prereleases&style=flat-square&color=133930&label=Release" alt="Latest Release" /></a>
+  <a href="https://github.com/berksemerci/tarkon/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/berksemerci/tarkon/ci.yml?branch=main&style=flat-square&label=CI" alt="CI Status" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-133930?style=flat-square" alt="License: Apache-2.0" /></a>
   <img src="https://img.shields.io/badge/Platforms-Windows%20x64%20%7C%20Linux%20x64%20%7C%20macOS%20Apple%20Silicon-1E2927?style=flat-square" alt="Target Platforms" />
   <a href="https://buymeacoffee.com/berksemerci"><img src="https://img.shields.io/badge/Support-Buy%20Me%20a%20Coffee-E2B969?style=flat-square&logo=buymeacoffee&logoColor=141311" alt="Buy Me a Coffee" /></a>
@@ -278,7 +278,7 @@ See [`docs/ROADMAP.md`](docs/ROADMAP.md) and [`CHANGELOG.md`](CHANGELOG.md) for 
 
 ## Download & Installation
 
-Prebuilt native installers for **Windows x64** (`.exe` / `.msi`), **Linux x64** (`.deb` / `.AppImage`), and **macOS Apple Silicon** (`.dmg`) — along with standalone `tarkon-cli` archives, `SHA256SUMS`, and `sbom.cdx.json` — are published on the [**GitHub Releases**](https://github.com/berksemerci/nidusbyte/releases) page.
+Prebuilt native installers for **Windows x64** (`.exe` / `.msi`), **Linux x64** (`.deb` / `.AppImage`), and **macOS Apple Silicon** (`.dmg`) — along with standalone `tarkon-cli` archives, `SHA256SUMS`, and `sbom.cdx.json` — are published on the [**GitHub Releases**](https://github.com/berksemerci/tarkon/releases) page.
 
 - **Packaging Manifests:** [`packaging/winget/NidusByte.Tarkon.yaml`](packaging/winget/NidusByte.Tarkon.yaml) (WinGet), [`packaging/homebrew/tarkon.rb`](packaging/homebrew/tarkon.rb) (Homebrew Cask), [`packaging/flathub/io.nidusbyte.tarkon.yml`](packaging/flathub/io.nidusbyte.tarkon.yml) (Flathub).
 - **Upgrading from NidusByte (`≤ v1.2.0`):** Tarkon (`v1.2.1+`) automatically preserves existing `nidusbyte` local data directories, downloaded models, settings, and OS keychain tokens.

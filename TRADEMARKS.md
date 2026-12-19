@@ -52,4 +52,4 @@ If you fork Tarkon under the Apache-2.0 license and distribute modified binaries
 ## 5. Contact
 
 For trademark permissions or brand inquiries, please open an inquiry through the official repository:
-- https://github.com/berksemerci/nidusbyte
+- https://github.com/berksemerci/tarkon

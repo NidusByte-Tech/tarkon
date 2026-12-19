@@ -697,7 +697,7 @@
       "restoreAction": "Yedekten Geri Yükle",
       "backupRestored": "Geri yükleme tamamlandı: {{files}} dosya ({{chats}} sohbet, {{assistants}} asistan).",
       "updatesTitle": "Uygulama Güncellemeleri (GitHub Releases)",
-      "updatesHint": "Yeni sürümler için berksemerci/nidusbyte GitHub Releases sayfasını kontrol edin. Çevrimdışı Mod etkinse istek gönderilmez.",
+      "updatesHint": "Yeni sürümler için berksemerci/tarkon GitHub Releases sayfasını kontrol edin. Çevrimdışı Mod etkinse istek gönderilmez.",
       "checkingUpdates": "Kontrol ediliyor...",
       "checkUpdatesAction": "Güncellemeleri Kontrol Et",
       "updateAvailableNotice": "Yeni sürüm mevcut: v{{latest}} (Mevcut: v{{current}})",

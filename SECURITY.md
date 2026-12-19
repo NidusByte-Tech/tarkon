@@ -17,7 +17,7 @@ Security fixes are provided for the latest release on the `main` branch.
 
 Instead, please report them privately using **GitHub Security Advisories**:
 
-1. Go to https://github.com/berksemerci/nidusbyte/security/advisories/new
+1. Go to https://github.com/berksemerci/tarkon/security/advisories/new
 2. Provide:
    - A clear description of the vulnerability and affected component (e.g., IPC command, download verification, offline bundle import, credential handling, local API, or LAN Web Studio).
    - Step-by-step reproduction instructions or a minimal proof of concept.

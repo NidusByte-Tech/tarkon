@@ -265,7 +265,7 @@ export function AboutPage({
             <button
               type="button"
               onClick={() =>
-                openExternal("https://github.com/berksemerci/nidusbyte")
+                openExternal("https://github.com/berksemerci/tarkon")
               }
               className="inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)]"
             >
@@ -277,7 +277,7 @@ export function AboutPage({
               type="button"
               onClick={() =>
                 openExternal(
-                  "https://github.com/berksemerci/nidusbyte/blob/main/LICENSE",
+                  "https://github.com/berksemerci/tarkon/blob/main/LICENSE",
                 )
               }
               className="inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"

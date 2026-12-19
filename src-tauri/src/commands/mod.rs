@@ -979,7 +979,7 @@ pub fn api_server_rotate_key(state: State<'_, AppState>) -> Result<ApiServerStat
     state.api_gateway.rotate_key()
 }
 
-/// Checks GitHub Releases (`berksemerci/nidusbyte`) for a newer Tarkon version.
+/// Checks GitHub Releases (`berksemerci/tarkon`) for a newer Tarkon version.
 #[tauri::command]
 pub async fn app_check_update(state: State<'_, AppState>) -> Result<AppUpdateInfo, AppError> {
     let offline_mode = {

@@ -5,11 +5,11 @@ cask "tarkon" do
   # Fill sha256 from SHA256SUMS-macOS.txt after v1.2.1 GitHub Release publishes
   sha256 :no_check
 
-  url "https://github.com/berksemerci/nidusbyte/releases/download/v#{version}/Tarkon_#{version}_#{arch}.dmg",
-      verified: "github.com/berksemerci/nidusbyte/"
+  url "https://github.com/berksemerci/tarkon/releases/download/v#{version}/Tarkon_#{version}_#{arch}.dmg",
+      verified: "github.com/berksemerci/tarkon/"
   name "Tarkon"
   desc "Local-first AI workspace for hardware-aware model discovery and offline execution (by NidusByte)"
-  homepage "https://github.com/berksemerci/nidusbyte"
+  homepage "https://github.com/berksemerci/tarkon"
 
   livecheck do
     url :url

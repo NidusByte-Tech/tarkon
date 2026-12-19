@@ -121,7 +121,7 @@ export const ipcClient = {
         updateAvailable: false,
         releaseName: null,
         releaseNotes: null,
-        releaseUrl: "https://github.com/berksemerci/nidusbyte/releases",
+        releaseUrl: "https://github.com/berksemerci/tarkon/releases",
         publishedAt: null,
         assetDownloadUrl: null,
       };
