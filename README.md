@@ -1,8 +1,8 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/primary-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="assets/brand/primary-light.png" />
-    <img src="assets/brand/primary-dark.png" alt="TARKON (by NidusByte) — Awaken Intelligence." width="420" />
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/primary-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/brand/primary-light.svg" />
+    <img src="assets/brand/primary-dark.svg" alt="TARKON (by NidusByte) — Awaken Intelligence." width="420" />
   </picture>
 </p>
 
@@ -27,7 +27,7 @@
   <img src="https://img.shields.io/badge/TypeScript-Strict-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
   <img src="https://img.shields.io/badge/Vite-8-646CFF?style=flat-square&logo=vite&logoColor=white" alt="Vite 8" />
   <img src="https://img.shields.io/badge/Tailwind%20CSS-v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white" alt="Tailwind CSS v4" />
-  <img src="https://img.shields.io/badge/Backends-llama.cpp%20%7C%20ONNX%20%7C%20MLX-14181A?style=flat-square" alt="Backends" />
+  <img src="https://img.shields.io/badge/Backends-llama.cpp%20%7C%20ONNX%20%7C%20MLX-1E2927?style=flat-square" alt="Backends" />
   <img src="https://img.shields.io/badge/Catalog-Hugging%20Face%20Hub-FFD21E?style=flat-square&logo=huggingface&logoColor=141311" alt="Hugging Face Hub" />
 </p>
 
@@ -216,7 +216,7 @@ tarkon-cli backup restore ./tarkon-backup
 | **Desktop Shell** | [Tauri v2](https://v2.tauri.app/) (frameless floating workspace, system tray, drag-and-drop, `.gguf` file association, least-privilege capabilities, typed IPC) |
 | **Core Backend & CLI** | **Rust** (`tokio`, `reqwest`, `serde`, `sysinfo`, `sha2`, `keyring`, `getrandom`, `futures-util`, pure-Rust GGUF v2/v3 parser) |
 | **Frontend UI** | **React 19** + **TypeScript** (strict) + **Vite 8** + **Tailwind CSS v4** + `lucide-react` + `i18next` |
-| **Typography (Offline Bundled)** | **Plus Jakarta Sans**, **IBM Plex Sans**, **IBM Plex Mono**, **Inter**, **Space Grotesk**, **JetBrains Mono** (SIL OFL-1.1, verbatim licenses in `licenses/fonts/`) |
+| **Typography (Offline Bundled)** | **Space Grotesk**, **IBM Plex Sans**, **IBM Plex Mono**, **Plus Jakarta Sans**, **Inter**, **JetBrains Mono** (SIL OFL-1.1, verbatim licenses in `licenses/fonts/`) |
 | **Inference Backends** | Unified multi-backend `RuntimeSupervisor` supporting [`llama.cpp`](https://github.com/ggml-org/llama.cpp) (`llama-server`, HTTPS + SHA-256 + Zip-Slip protected installer), Apple Silicon `MLX LM` (`mlx_lm.server`), and `ONNX Runtime GenAI` (`ort-genai-server`) — all strictly bound to `127.0.0.1` |
 | **Model Catalog** | Official [Hugging Face Hub API](https://huggingface.co/docs/hub/api) (sole online catalog source) |
 | **Security & Supply Chain** | OS Credential Store (`keyring`), OS CSPRNG (`getrandom`) PIN/key generation, constant-time auth checks, SHA-256 verification, GGUF/Safetensors header validation, backend-verified model license enforcement, CycloneDX SBOM, automated transitive license audit (`pnpm audit:licenses`) |
@@ -254,7 +254,7 @@ See [`docs/ROADMAP.md`](docs/ROADMAP.md) and [`CHANGELOG.md`](CHANGELOG.md) for 
 | Version | Status | Milestone |
 |---|---|---|
 | **`v0.1.0`** | Released | First 3-platform desktop release (Windows x64, Linux x64, macOS Apple Silicon + SHA-256 + CycloneDX SBOM) |
-| **`v0.2.0` – `v0.9.0`** | Implemented | Persistent chat history, document/vision (`mmproj`) context, System Tray/Autostart/`Ctrl+K`, multi-format catalog (`GGUF`, `Safetensors`, `ONNX`, `MLX`), LoRA & Custom Assistants Studio, pure-Rust GGUF inspector, opt-in LAN Web Studio, SHA-256 workspace backup & offline bundles, License Manager, standalone `nidusbyte-cli` |
+| **`v0.2.0` – `v0.9.0`** | Implemented | Persistent chat history, document/vision (`mmproj`) context, System Tray/Autostart/`Ctrl+K`, multi-format catalog (`GGUF`, `Safetensors`, `ONNX`, `MLX`), LoRA & Custom Assistants Studio, pure-Rust GGUF inspector, opt-in LAN Web Studio, SHA-256 workspace backup & offline bundles, License Manager, standalone CLI (now `tarkon-cli`) |
 | **`v1.0.0` – `v1.0.3`** | Released | General Availability, transitive license audit, verbatim third-party & font notice bundling, OS CSPRNG & runtime security hardening, authoritative backend upstream Hugging Face license verification |
 | **`v1.1.0`** | Released | **Hardware Intelligence:** quant-aware & exact GGUF KV-cache modeling, multi-GPU tensor-split VRAM aggregation, exact `--n-gpu-layers` offload estimation, max safe context calculation, Hardware Intelligence dashboard |
 | **`v1.1.1`** | Released | Live pre-start memory guardrails, swap & OS memory pressure scoring, primary-GPU VRAM fallback fix, Discover pagination & format cache fixes, compact RAM badges, in-app update installer improvements |
@@ -269,6 +269,9 @@ See [`docs/ROADMAP.md`](docs/ROADMAP.md) and [`CHANGELOG.md`](CHANGELOG.md) for 
 ## Download & Installation
 
 Prebuilt native installers for **Windows x64** (`.exe` / `.msi`), **Linux x64** (`.deb` / `.AppImage`), and **macOS Apple Silicon** (`.dmg`) — along with standalone `tarkon-cli` archives, `SHA256SUMS`, and `sbom.cdx.json` — are published on the [**GitHub Releases**](https://github.com/berksemerci/nidusbyte/releases) page.
+
+- **Packaging Manifests:** [`packaging/winget/NidusByte.Tarkon.yaml`](packaging/winget/NidusByte.Tarkon.yaml) (WinGet), [`packaging/homebrew/tarkon.rb`](packaging/homebrew/tarkon.rb) (Homebrew Cask), [`packaging/flathub/io.nidusbyte.tarkon.yml`](packaging/flathub/io.nidusbyte.tarkon.yml) (Flathub).
+- **Upgrading from NidusByte (`≤ v1.2.0`):** Tarkon (`v1.2.1+`) automatically preserves existing `nidusbyte` local data directories, downloaded models, settings, and OS keychain tokens.
 
 > End users installing packaged native binaries do **not** need Node.js, Rust, Python, Docker, or compilers.
 
@@ -311,6 +314,7 @@ corepack pnpm tauri dev
 
 ## Documentation & Legal
 
+- [`docs/TARKON_Brand_Guidelines.pdf`](docs/TARKON_Brand_Guidelines.pdf) — Official TARKON (by NidusByte) brand identity guidelines
 - [`docs/ROADMAP.md`](docs/ROADMAP.md) — `v0.1.0` → `v2.0.0` release roadmap
 - [`docs/PROJECT_SPEC.md`](docs/PROJECT_SPEC.md) — Technical specification and architecture
 - [`docs/adr/`](docs/adr/) — Architecture Decision Records (ADRs)
