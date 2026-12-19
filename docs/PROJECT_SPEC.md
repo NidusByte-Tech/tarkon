@@ -1,7 +1,7 @@
-# NidusByte — Proje Spesifikasyonu ve AI Geliştirme Talimatları
+# Tarkon (by NidusByte) — Proje Spesifikasyonu ve AI Geliştirme Talimatları
 
-> **Native by Nature. Intelligent by Design.**  
-> Belge: v1.0 | 12 Aralık 2026 | Durum: Geliştirme öncesi teknik taslak  
+> **Awaken Intelligence.**  
+> Üst Marka: NidusByte | Ürün: TARKON | Belge: v1.1 | 19 Aralık 2026  
 > Hedef okuyucu: Codex, diğer kodlama ajanları ve insan geliştiriciler.
 
 Bu belge ürün gereksinimlerini, önerilen teknik mimariyi, uygulama tariflerini, geliştirme sırasını ve kabul kriterlerini bir araya getirir. Buradaki özellikler mevcut bir çalışan ürünün iddiası değil, geliştirme hedefidir. **MUST** zorunlu, **SHOULD** önerilen, **LATER** sonraki sürümlere ayrılan gereksinimdir.
@@ -20,9 +20,9 @@ NidusByte, kullanıcıların kendi bilgisayarlarında yerel yapay zekâ modeller
 
 | Konu | Karar |
 |---|---|
-| Marka | NidusByte (`nidusbyte`) |
-| Motto | Native by Nature. Intelligent by Design. |
-| Figür | Anatolian Wild Sheep — Anadolu Yaban Koyunu |
+| Marka | TARKON (`tarkon`) — Üst Marka: NidusByte (`io.nidusbyte.tarkon`) |
+| Motto | Awaken Intelligence. (Ancient Power. Modern Intelligence.) |
+| Konsept / Figür | Anatolian Core — Sekizgen Mührü (Tarkon Seal) |
 | Hedef | Windows, macOS, Linux masaüstü |
 | Çevrimiçi model kaynağı | Yalnızca Hugging Face |
 | Katalog | Dinamik; sabit model listesi yok |

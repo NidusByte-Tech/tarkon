@@ -5,7 +5,8 @@ use keyring::Entry;
 
 use crate::domain::{AppError, ErrorCode};
 
-const SERVICE_NAME: &str = "io.nidusbyte.desktop";
+const SERVICE_NAME: &str = "io.nidusbyte.tarkon";
+const LEGACY_SERVICE_NAME: &str = "io.nidusbyte.desktop";
 const HF_TOKEN_ACCOUNT: &str = "huggingface_access_token";
 
 fn entry() -> Result<Entry, AppError> {
@@ -15,6 +16,10 @@ fn entry() -> Result<Entry, AppError> {
         retryable: false,
         details: None,
     })
+}
+
+fn legacy_entry() -> Option<Entry> {
+    Entry::new(LEGACY_SERVICE_NAME, HF_TOKEN_ACCOUNT).ok()
 }
 
 pub fn set_hf_token(token: &str) -> Result<(), AppError> {
@@ -36,7 +41,16 @@ pub fn get_hf_token() -> Result<Option<String>, AppError> {
     match entry()?.get_password() {
         Ok(secret) if !secret.trim().is_empty() => Ok(Some(secret)),
         Ok(_) => Ok(None),
-        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(keyring::Error::NoEntry) => {
+            if let Some(legacy) = legacy_entry() {
+                if let Ok(secret) = legacy.get_password() {
+                    if !secret.trim().is_empty() {
+                        return Ok(Some(secret));
+                    }
+                }
+            }
+            Ok(None)
+        }
         Err(_) => Err(AppError {
             code: ErrorCode::KeychainError,
             message: "Failed to read Hugging Face token from the OS credential store.".to_string(),

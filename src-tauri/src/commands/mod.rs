@@ -58,7 +58,7 @@ pub struct ModelUpdateCheckResult {
 #[tauri::command]
 pub fn app_info() -> Result<AppInfo, AppError> {
     Ok(AppInfo {
-        name: "NidusByte".to_string(),
+        name: "Tarkon".to_string(),
         version: env!("CARGO_PKG_VERSION").to_string(),
         stage: "stage-9-release-ready".to_string(),
         platform: std::env::consts::OS.to_string(),
@@ -979,7 +979,7 @@ pub fn api_server_rotate_key(state: State<'_, AppState>) -> Result<ApiServerStat
     state.api_gateway.rotate_key()
 }
 
-/// Checks GitHub Releases (`berksemerci/nidusbyte`) for a newer NidusByte version.
+/// Checks GitHub Releases (`berksemerci/nidusbyte`) for a newer Tarkon version.
 #[tauri::command]
 pub async fn app_check_update(state: State<'_, AppState>) -> Result<AppUpdateInfo, AppError> {
     let offline_mode = {
@@ -999,7 +999,7 @@ pub async fn app_check_update(state: State<'_, AppState>) -> Result<AppUpdateInf
     .await
 }
 
-/// Downloads an official NidusByte GitHub Release installer to the Downloads folder and opens it.
+/// Downloads an official Tarkon GitHub Release installer to the Downloads folder and opens it.
 #[tauri::command]
 pub async fn app_download_update(
     state: State<'_, AppState>,
@@ -1195,7 +1195,7 @@ pub fn lan_web_rotate_pin(
     state.lan_web.rotate_pin()
 }
 
-/// Exports the full local NidusByte workspace (settings, chats, assistants, prefs, benchmarks, dataset)
+/// Exports the full local Tarkon workspace (settings, chats, assistants, prefs, benchmarks, dataset)
 /// into a SHA-256 verified backup directory.
 #[tauri::command]
 pub fn workspace_backup_export(
@@ -1205,7 +1205,7 @@ pub fn workspace_backup_export(
     crate::services::backup::export_workspace_backup(&state.storage.root, target_dir.as_deref())
 }
 
-/// Verifies SHA-256 integrity and restores a NidusByte workspace backup directory.
+/// Verifies SHA-256 integrity and restores a Tarkon workspace backup directory.
 #[tauri::command]
 pub fn workspace_backup_import(
     state: State<'_, AppState>,
@@ -1243,7 +1243,7 @@ pub fn window_set_icon_rgba(
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.set_icon(image.clone());
     }
-    if let Some(tray) = app.tray_by_id("nidusbyte-tray") {
+    if let Some(tray) = app.tray_by_id("tarkon-tray") {
         let _ = tray.set_icon(Some(image));
     }
     Ok(true)
@@ -1291,7 +1291,7 @@ pub async fn widget_open(app: tauri::AppHandle) -> Result<bool, AppError> {
         "widget",
         tauri::WebviewUrl::App("index.html?mode=widget".into()),
     )
-    .title("NidusByte Widget")
+    .title("Tarkon Widget")
     .decorations(false)
     .transparent(true)
     .always_on_top(true)
@@ -1469,7 +1469,7 @@ mod tests {
     #[test]
     fn app_info_returns_package_version_and_stage_9() {
         let info = app_info().expect("app_info should succeed");
-        assert_eq!(info.name, "NidusByte");
+        assert_eq!(info.name, "Tarkon");
         assert_eq!(info.version, env!("CARGO_PKG_VERSION"));
         assert_eq!(info.stage, "stage-9-release-ready");
     }

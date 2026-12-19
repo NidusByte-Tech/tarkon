@@ -62,14 +62,14 @@ pub fn run() {
     tauri::Builder::default()
         .manage(AppState::default())
         .setup(|app| {
-            let show_i = MenuItem::with_id(app, "show", "Show NidusByte", true, None::<&str>)?;
+            let show_i = MenuItem::with_id(app, "show", "Show Tarkon", true, None::<&str>)?;
             let hide_i = MenuItem::with_id(app, "hide", "Hide to Tray", true, None::<&str>)?;
-            let quit_i = MenuItem::with_id(app, "quit", "Quit NidusByte", true, None::<&str>)?;
+            let quit_i = MenuItem::with_id(app, "quit", "Quit Tarkon", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&show_i, &hide_i, &quit_i])?;
 
-            let mut tray_builder = TrayIconBuilder::with_id("nidusbyte-tray")
+            let mut tray_builder = TrayIconBuilder::with_id("tarkon-tray")
                 .menu(&menu)
-                .tooltip("NidusByte — Local AI")
+                .tooltip("Tarkon — Local AI by NidusByte")
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "show" => {
@@ -206,5 +206,5 @@ pub fn run() {
             commands::system_take_pending_gguf,
         ])
         .run(tauri::generate_context!())
-        .expect("error while running NidusByte application");
+        .expect("error while running Tarkon application");
 }

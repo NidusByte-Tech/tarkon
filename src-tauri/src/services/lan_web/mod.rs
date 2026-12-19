@@ -409,7 +409,7 @@ async fn handle_lan_connection(
                 &mut stream,
                 "503 Service Unavailable",
                 "application/json",
-                r#"{"error":"No local model is currently running in NidusByte."}"#,
+                r#"{"error":"No local model is currently running in Tarkon."}"#,
             )
             .await;
             return;
@@ -501,7 +501,7 @@ const EMBEDDED_WEB_UI: &str = r#"<!doctype html>
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>NidusByte LAN — Local AI Studio</title>
+<title>Tarkon LAN — Local AI Studio</title>
 <style>
   :root[data-theme="dark"] {
     color-scheme: dark;
@@ -759,8 +759,8 @@ const EMBEDDED_WEB_UI: &str = r#"<!doctype html>
 <div id="loginWrap">
   <div id="login">
     <div class="brand-badge" style="margin:0 auto;width:44px;height:44px;font-size:16px;">NB</div>
-    <h2>Connect to NidusByte LAN</h2>
-    <p>Enter the 6-digit pairing PIN shown in NidusByte → Local API Server.</p>
+    <h2>Connect to Tarkon LAN</h2>
+    <p>Enter the 6-digit pairing PIN shown in Tarkon → Local API Server.</p>
     <input id="pinInput" maxlength="6" inputmode="numeric" placeholder="000000" autocomplete="off" />
     <div id="err"></div>
     <button id="loginBtn" class="btn-primary" type="button">Connect</button>
@@ -786,7 +786,7 @@ const EMBEDDED_WEB_UI: &str = r#"<!doctype html>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
       </button>
     </form>
-    <div class="foot-hint">Private LAN session • Powered by NidusByte</div>
+    <div class="foot-hint">Private LAN session • Powered by Tarkon (by NidusByte)</div>
   </footer>
 </div>
 
@@ -1064,7 +1064,7 @@ mod tests {
             .text()
             .await
             .expect("html");
-        assert!(html.contains("NidusByte LAN"));
+        assert!(html.contains("Tarkon LAN"));
 
         // 2. Unauthenticated /api/status rejected with 401
         let unauth = client

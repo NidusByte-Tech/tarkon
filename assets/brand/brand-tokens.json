@@ -1,0 +1,57 @@
+{
+  "brand": {
+    "name": "TARKON",
+    "parent": "NidusByte",
+    "motto": "Awaken Intelligence.",
+    "concept": "Ancient Power. Modern Intelligence.",
+    "product": "Local AI Runtime & Model Management Platform",
+    "selectedConcept": "B \u2014 Anatolian Core"
+  },
+  "colors": {
+    "tarkonGreen": {
+      "hex": "#133930",
+      "rgb": [
+        19,
+        57,
+        48
+      ],
+      "role": "Primary Brand Color"
+    },
+    "paleJade": {
+      "hex": "#EBFAF7",
+      "rgb": [
+        235,
+        250,
+        247
+      ],
+      "role": "Light Theme Surface / Dark Theme Foreground"
+    },
+    "darkForest": {
+      "hex": "#1E2927",
+      "rgb": [
+        30,
+        41,
+        39
+      ],
+      "role": "Dark Theme Surface"
+    }
+  },
+  "typography": {
+    "primaryRecommended": [
+      "Space Grotesk",
+      "Sora",
+      "Manrope",
+      "IBM Plex Sans",
+      "Geist",
+      "Exo 2"
+    ],
+    "wordmarkCase": "UPPERCASE",
+    "style": "Geometric Sans-Serif"
+  },
+  "minimumSizes": {
+    "microSymbolPx": 16,
+    "detailedSealPx": 48,
+    "horizontalLockupPx": 120,
+    "printWidthMm": 20
+  }
+}

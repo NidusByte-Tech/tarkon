@@ -119,7 +119,7 @@ fn collect_workspace_files(root: &Path) -> Vec<String> {
     rel_paths
 }
 
-/// Exports the full local NidusByte workspace into a SHA-256 verified backup directory.
+/// Exports the full local Tarkon workspace into a SHA-256 verified backup directory.
 pub fn export_workspace_backup(
     workspace_root: &Path,
     target_parent_override: Option<&str>,
@@ -133,7 +133,7 @@ pub fn export_workspace_backup(
         Some(custom) => PathBuf::from(custom),
         None => workspace_root.join("backups"),
     };
-    let backup_dir = base_dir.join(format!("nidusbyte-backup-{stamp}"));
+    let backup_dir = base_dir.join(format!("tarkon-backup-{stamp}"));
     std::fs::create_dir_all(&backup_dir).map_err(|e| AppError {
         code: ErrorCode::InternalError,
         message: format!("Failed to create backup directory: {e}"),
@@ -209,7 +209,7 @@ pub fn export_workspace_backup(
     })
 }
 
-/// Verifies every file's SHA-256 and restores a NidusByte workspace backup atomically.
+/// Verifies every file's SHA-256 and restores a Tarkon workspace backup atomically.
 pub fn import_workspace_backup(
     workspace_root: &Path,
     backup_dir_str: &str,

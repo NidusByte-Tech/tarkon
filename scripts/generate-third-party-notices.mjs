@@ -122,7 +122,7 @@ function collectCargoCrates() {
   );
   const meta = JSON.parse(raw);
   return meta.packages
-    .filter((p) => p.name !== "nidusbyte")
+    .filter((p) => p.name !== "tarkon")
     .map((p) => ({
       name: p.name,
       version: p.version,
@@ -141,7 +141,7 @@ const cargoCrates = collectCargoCrates();
 
 // 1. Write verbatim npm runtime license bundle
 const npmLicenseChunks = [
-  "NidusByte — Verbatim Third-Party Frontend Runtime Licenses (npm)\n" +
+  "Tarkon (by NidusByte) — Verbatim Third-Party Frontend Runtime Licenses (npm)\n" +
     "=================================================================\n",
 ];
 let npmTextCount = 0;
@@ -172,7 +172,7 @@ fs.writeFileSync(
 
 // 2. Write verbatim Cargo crate license bundle
 const cargoLicenseChunks = [
-  "NidusByte — Verbatim Third-Party Rust Crate Licenses (Cargo)\n" +
+  "Tarkon (by NidusByte) — Verbatim Third-Party Rust Crate Licenses (Cargo)\n" +
     "============================================================\n",
 ];
 let cargoTextCount = 0;
@@ -239,8 +239,8 @@ const cargoRows = cargoCrates.map(
 
 const md = `# Third-Party Notices
 
-NidusByte is licensed under the **Apache License, Version 2.0** (see \`LICENSE\` and \`NOTICE\`).
-This document provides attribution, license notices, and version-pinned source-availability disclosures for all third-party software, fonts, and runtimes bundled with or invoked by NidusByte.
+Tarkon (by NidusByte) is licensed under the **Apache License, Version 2.0** (see \`LICENSE\` and \`NOTICE\`).
+This document provides attribution, license notices, and version-pinned source-availability disclosures for all third-party software, fonts, and runtimes bundled with or invoked by Tarkon.
 
 Verbatim copyright headers and full upstream \`LICENSE\` / \`NOTICE\` texts for all distributed components are preserved in:
 
@@ -278,7 +278,7 @@ ${oflFullText}
 
 ## 3. AI Model Weights (Separate Upstream Licenses)
 
-AI models discovered from **Hugging Face Hub** or imported locally are **not** covered by NidusByte's Apache-2.0 license. Each model remains governed exclusively by its upstream publisher license and gated access terms. See \`MODEL_LICENSE_POLICY.md\` for full details.
+AI models discovered from **Hugging Face Hub** or imported locally are **not** covered by Tarkon's Apache-2.0 license. Each model remains governed exclusively by its upstream publisher license and gated access terms. See \`MODEL_LICENSE_POLICY.md\` for full details.
 
 ---
 
@@ -294,7 +294,7 @@ ${npmRows.join("\n")}
 
 ## 5. Weak Copyleft (MPL-2.0) & Unicode-3.0 Transitive Rust Crates
 
-The following transitive Rust crates are licensed under the **Mozilla Public License 2.0 (MPL-2.0)**. NidusByte uses these crates unmodified as dependencies. In accordance with MPL-2.0 §3.2, the exact version-pinned source code of each crate is publicly available at the links below:
+The following transitive Rust crates are licensed under the **Mozilla Public License 2.0 (MPL-2.0)**. Tarkon uses these crates unmodified as dependencies. In accordance with MPL-2.0 §3.2, the exact version-pinned source code of each crate is publicly available at the links below:
 
 | Crate | Version | License | Version-Pinned Source (crates.io) | Upstream Repository |
 |---|---|---|---|---|

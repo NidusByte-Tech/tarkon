@@ -1,6 +1,13 @@
 # Changelog
 
-All notable changes to **NidusByte** are documented in this file.
+All notable changes to **Tarkon (by NidusByte)** are documented in this file.
+
+## [1.2.1] — Tarkon (by NidusByte) Brand Identity & Theme Refresh (2026-12-19)
+
+### Highlights
+- **Official Product Rebrand to TARKON (by NidusByte):** Positioned **NidusByte** as the parent brand and rebranded the desktop application, icons, logos, motto (*"Awaken Intelligence."*), documentation, legal notices, and packaging manifests (`io.nidusbyte.tarkon`, `NidusByte.Tarkon`, `tarkon.rb`) to **Tarkon**.
+- **Anatolian Core Theme Palette:** Updated `src/styles/tokens.css` to the official Tarkon **Dark Forest (`#1E2927`)**, **Pale Jade (`#EBFAF7`)**, and **Tarkon Green (`#133930`)** corporate themes with locally bundled **Space Grotesk** display typography.
+- **Standalone `tarkon-cli` & Seamless Legacy Compatibility:** Renamed the Rust crate (`tarkon` / `tarkon_lib`) and headless CLI (`tarkon-cli`) while preserving automatic fallback to existing `nidusbyte` local data directories, `io.nidusbyte.desktop` OS keychain tokens, and onboarding state.
 
 ## [1.2.0] — Multi-Backend Inference & Floating Chat Widget (2026-12-15)
 

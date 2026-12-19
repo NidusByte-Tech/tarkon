@@ -87,7 +87,10 @@ export function App() {
   const [showOnboarding, setShowOnboarding] = useState<boolean>(() => {
     if (import.meta.env.MODE === "test") return false;
     try {
-      return window.localStorage.getItem("nidusbyte.onboardingDone") !== "1";
+      return (
+        window.localStorage.getItem("tarkon.onboardingDone") !== "1" &&
+        window.localStorage.getItem("nidusbyte.onboardingDone") !== "1"
+      );
     } catch {
       return false;
     }
@@ -441,7 +444,7 @@ export function App() {
 
   const finishOnboarding = useCallback((initialQuery?: string) => {
     try {
-      window.localStorage.setItem("nidusbyte.onboardingDone", "1");
+      window.localStorage.setItem("tarkon.onboardingDone", "1");
     } catch {
       // ignore storage errors
     }
@@ -1415,7 +1418,7 @@ export function App() {
               <span
                 className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] shadow-xs ${
                   resolvedTheme === "dark"
-                    ? "bg-[#262e31]"
+                    ? "bg-[#133930]"
                     : "border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
                 }`}
               >
@@ -1429,9 +1432,13 @@ export function App() {
                   className="h-5 w-5 object-contain"
                 />
               </span>
-              <span className="font-display truncate text-[15px] font-bold tracking-tight text-[var(--text-primary)]">
-                Nidus
-                <span className="text-[var(--accent-primary)]">Byte</span>
+              <span className="flex min-w-0 flex-col leading-none">
+                <span className="font-display truncate text-[15px] font-bold tracking-[0.06em] text-[var(--text-primary)]">
+                  TARKON
+                </span>
+                <span className="mt-0.5 truncate text-[10px] font-medium tracking-wide text-[var(--text-muted)]">
+                  by NidusByte
+                </span>
               </span>
             </button>
 

@@ -33,14 +33,14 @@ describe("OnboardingModal", () => {
       />,
     );
 
-    expect(screen.getByText("Welcome to NidusByte")).toBeInTheDocument();
+    expect(screen.getByText("Welcome to Tarkon")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Continue" }));
     expect(screen.getByText("Your Hardware Profile")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Continue" }));
     expect(
-      screen.getByText("What Will You Use NidusByte For?"),
+      screen.getByText("What Will You Use Tarkon For?"),
     ).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /Coding/i }));

@@ -64,7 +64,7 @@ try {
   );
   const meta = JSON.parse(rawMeta);
   const crates = meta.packages
-    .filter((p) => p.name !== "nidusbyte")
+    .filter((p) => p.name !== "tarkon")
     .sort((a, b) => `${a.name}@${a.version}`.localeCompare(`${b.name}@${b.version}`));
 
   for (const crate of crates) {
@@ -97,7 +97,7 @@ if (!cargoAdded) {
     if (!nameMatch || !versionMatch) continue;
     const name = nameMatch[1];
     const version = versionMatch[1];
-    if (name === "nidusbyte") continue;
+    if (name === "tarkon") continue;
 
     components.push({
       type: "library",

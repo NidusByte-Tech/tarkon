@@ -94,7 +94,7 @@ async function invokeTyped<T>(
 function desktopRuntimeRequiredError(feature: string): AppError {
   return {
     code: "NOT_IMPLEMENTED",
-    message: `${feature} requires the native NidusByte desktop runtime (Tauri).`,
+    message: `${feature} requires the native Tarkon desktop runtime (Tauri).`,
     retryable: false,
   };
 }
@@ -103,7 +103,7 @@ export const ipcClient = {
   async appInfo(): Promise<AppInfo> {
     if (!isTauriRuntime()) {
       return {
-        name: "NidusByte",
+        name: "Tarkon",
         version: "0.1.0",
         stage: "stage-9-release-ready",
         platform: "browser-preview",

@@ -128,10 +128,10 @@ impl HuggingFaceClient {
             let mut redirect_count = 0;
 
             let response = loop {
-                let mut req = self.http.get(current_url.clone()).header(
-                    USER_AGENT,
-                    format!("NidusByte/{}", env!("CARGO_PKG_VERSION")),
-                );
+                let mut req = self
+                    .http
+                    .get(current_url.clone())
+                    .header(USER_AGENT, format!("Tarkon/{}", env!("CARGO_PKG_VERSION")));
 
                 if let Some(secret) = token {
                     if self.is_trusted_auth_host(&current_url) {

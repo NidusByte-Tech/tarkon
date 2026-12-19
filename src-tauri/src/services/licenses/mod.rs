@@ -1,4 +1,4 @@
-//! NidusByte License Manager — Local License Acceptance Registry & Compliance Classification.
+//! Tarkon License Manager — Local License Acceptance Registry & Compliance Classification.
 //! Stores user license acceptances strictly on-device (`license_acceptances.json`, zero cloud).
 //! Enforces revision-bound SHA-256 license hashing, pre-download verification, and strict
 //! offline export redistribution controls.
@@ -32,7 +32,7 @@ pub enum LicensePermission {
 }
 
 /// Structured legal classification of a model's upstream license, kept distinct from
-/// NidusByte's conservative product export policy.
+/// Tarkon's conservative product export policy.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ModelLicensePolicy {
@@ -267,7 +267,7 @@ pub fn classify_model_license_policy(
     )
 }
 
-/// Classifies NidusByte's conservative product export policy from the structured legal policy.
+/// Classifies Tarkon's conservative product export policy from the structured legal policy.
 /// Only unconditionally redistributable, non-gated, non-ShareAlike, non-AUP licenses are allowed
 /// for offline bundle export.
 pub fn classify_redistribution_policy(license_type: &str, gated: bool) -> RedistributionPolicy {

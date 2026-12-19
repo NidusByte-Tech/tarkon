@@ -1,25 +1,25 @@
-//! Standalone `nidusbyte-cli` headless terminal tool powered by the shared `nidusbyte_lib` Rust core.
+//! Standalone `tarkon-cli` headless terminal tool powered by the shared `tarkon_lib` Rust core.
 //! Zero telemetry, zero cloud inference, strictly local-first.
 
 use std::path::Path;
 use std::process::ExitCode;
 
-use nidusbyte_lib::adapters::backends::detect_available_backends;
-use nidusbyte_lib::services::assistants::list_assistants;
-use nidusbyte_lib::services::backup::{export_workspace_backup, import_workspace_backup};
-use nidusbyte_lib::services::gguf_inspect::inspect_gguf_file;
-use nidusbyte_lib::services::hardware::perform_hardware_scan;
-use nidusbyte_lib::services::models::list_installed_models;
-use nidusbyte_lib::storage::AppStoragePaths;
+use tarkon_lib::adapters::backends::detect_available_backends;
+use tarkon_lib::services::assistants::list_assistants;
+use tarkon_lib::services::backup::{export_workspace_backup, import_workspace_backup};
+use tarkon_lib::services::gguf_inspect::inspect_gguf_file;
+use tarkon_lib::services::hardware::perform_hardware_scan;
+use tarkon_lib::services::models::list_installed_models;
+use tarkon_lib::storage::AppStoragePaths;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 fn print_help() {
     println!(
-        "NidusByte CLI v{VERSION} — Native by Nature. Intelligent by Design.
+        "Tarkon CLI v{VERSION} (by NidusByte) — Awaken Intelligence.
 
 USAGE:
-  nidusbyte-cli <COMMAND> [OPTIONS]
+  tarkon-cli <COMMAND> [OPTIONS]
 
 COMMANDS:
   scan [--json]                      Run a real local hardware capability scan
@@ -61,7 +61,7 @@ fn run_cli(args: &[String]) -> Result<(), String> {
         return Ok(());
     }
     if args.iter().any(|a| a == "--version" || a == "-V") {
-        println!("nidusbyte-cli {VERSION}");
+        println!("tarkon-cli {VERSION}");
         return Ok(());
     }
 
@@ -78,7 +78,7 @@ fn run_cli(args: &[String]) -> Result<(), String> {
                     serde_json::to_string_pretty(&snap).map_err(|e| e.to_string())?
                 );
             } else {
-                println!("NidusByte Hardware Scan ({})", snap.captured_at);
+                println!("Tarkon Hardware Scan ({})", snap.captured_at);
                 println!("  OS:       {} ({})", snap.os.name, snap.os.arch);
                 println!(
                     "  CPU:      {} ({} physical / {} logical)",
@@ -177,9 +177,7 @@ fn run_cli(args: &[String]) -> Result<(), String> {
         }
         "inspect" => {
             let Some(target) = pos.get(1) else {
-                return Err(
-                    "Usage: nidusbyte-cli inspect <gguf-path|model-id> [--json]".to_string()
-                );
+                return Err("Usage: tarkon-cli inspect <gguf-path|model-id> [--json]".to_string());
             };
             let direct = Path::new(target);
             let resolved = if direct.is_file() {
@@ -283,7 +281,7 @@ fn run_cli(args: &[String]) -> Result<(), String> {
                 "restore" => {
                     let Some(dir) = pos.get(2) else {
                         return Err(
-                            "Usage: nidusbyte-cli backup restore <backup-dir> [--json]".to_string()
+                            "Usage: tarkon-cli backup restore <backup-dir> [--json]".to_string()
                         );
                     };
                     let res = import_workspace_backup(&storage.root, dir).map_err(|e| e.message)?;
@@ -301,13 +299,12 @@ fn run_cli(args: &[String]) -> Result<(), String> {
                     Ok(())
                 }
                 _ => Err(
-                    "Usage: nidusbyte-cli backup <export [dir] | restore <dir>> [--json]"
-                        .to_string(),
+                    "Usage: tarkon-cli backup <export [dir] | restore <dir>> [--json]".to_string(),
                 ),
             }
         }
         other => Err(format!(
-            "Unknown command '{other}'. Run `nidusbyte-cli --help` for available commands."
+            "Unknown command '{other}'. Run `tarkon-cli --help` for available commands."
         )),
     }
 }

@@ -2,21 +2,21 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/brand/primary-dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="assets/brand/primary-light.png" />
-    <img src="assets/brand/primary-dark.png" alt="NidusByte — Native by Nature. Intelligent by Design." width="420" />
+    <img src="assets/brand/primary-dark.png" alt="TARKON (by NidusByte) — Awaken Intelligence." width="420" />
   </picture>
 </p>
 
 <h3 align="center">Local-first AI workspace for hardware-aware model discovery, verified installation, fine-tuning workflows, and offline execution</h3>
 
 <p align="center">
-  <strong>Native by Nature. Intelligent by Design.</strong>
+  <strong>Awaken Intelligence.</strong> · <em>by NidusByte</em>
 </p>
 
 <p align="center">
-  <a href="https://github.com/berksemerci/nidusbyte/releases/latest"><img src="https://img.shields.io/github/v/release/berksemerci/nidusbyte?include_prereleases&style=flat-square&color=30D5C8&label=Release" alt="Latest Release" /></a>
+  <a href="https://github.com/berksemerci/nidusbyte/releases/latest"><img src="https://img.shields.io/github/v/release/berksemerci/nidusbyte?include_prereleases&style=flat-square&color=133930&label=Release" alt="Latest Release" /></a>
   <a href="https://github.com/berksemerci/nidusbyte/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/berksemerci/nidusbyte/ci.yml?branch=main&style=flat-square&label=CI" alt="CI Status" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-59643C?style=flat-square" alt="License: Apache-2.0" /></a>
-  <img src="https://img.shields.io/badge/Platforms-Windows%20x64%20%7C%20Linux%20x64%20%7C%20macOS%20Apple%20Silicon-14181A?style=flat-square" alt="Target Platforms" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-133930?style=flat-square" alt="License: Apache-2.0" /></a>
+  <img src="https://img.shields.io/badge/Platforms-Windows%20x64%20%7C%20Linux%20x64%20%7C%20macOS%20Apple%20Silicon-1E2927?style=flat-square" alt="Target Platforms" />
   <a href="https://buymeacoffee.com/berksemerci"><img src="https://img.shields.io/badge/Support-Buy%20Me%20a%20Coffee-E2B969?style=flat-square&logo=buymeacoffee&logoColor=141311" alt="Buy Me a Coffee" /></a>
 </p>
 
@@ -33,7 +33,7 @@
 
 <p align="center">
   <a href="#feature-walkthrough">Feature Walkthrough</a> ·
-  <a href="#standalone-headless-cli-nidusbyte-cli">CLI</a> ·
+  <a href="#standalone-headless-cli-tarkon-cli">CLI</a> ·
   <a href="#tech-stack--architecture">Architecture</a> ·
   <a href="#brand-palette">Brand Palette</a> ·
   <a href="#release-roadmap-v010--v200">Roadmap</a> ·
@@ -43,27 +43,27 @@
 
 ---
 
-## Rooted in Anatolia. Built for Local Intelligence.
+## Ancient Power. Modern Intelligence.
 
-**NidusByte** is a free, open-source, cross-platform desktop application — and standalone headless CLI (`nidusbyte-cli`) — for discovering, verifying, installing, benchmarking, and running local AI models directly on your own hardware. It ships with **zero telemetry**, **no mandatory account**, **strict loopback/private-LAN security**, and **instant Offline Mode control**.
+**Tarkon** (by **NidusByte**) is a free, open-source, cross-platform desktop application — and standalone headless CLI (`tarkon-cli`) — for discovering, verifying, installing, benchmarking, and running local AI models directly on your own hardware. It ships with **zero telemetry**, **no mandatory account**, **strict loopback/private-LAN security**, and **instant Offline Mode control**.
 
-- **Nidus** *(Latin)*: *Nest* — **Byte**: *Unit of digital information*. Together, they represent intelligence finding a native home on your device.
-- The **Anatolian Wild Sheep** emblem symbolizes adaptability, resilience, and grounded independence.
+- **TARKON** *(Anatolian Core)*: Built under the **NidusByte** umbrella to awaken private, local intelligence directly on your device.
+- **Motto**: *Awaken Intelligence.*
 
 <p align="center">
-  <img src="docs/screenshots/overview.jpg" alt="NidusByte Overview Command Center (Dark Ink Theme)" width="900" />
+  <img src="docs/screenshots/overview.jpg" alt="Tarkon Overview Command Center" width="900" />
   <br />
-  <em>Overview Command Center (Dark Ink) — live hardware donut telemetry (RAM, GPU VRAM, Storage), installed models, active service status cards, and quick-launch controls.</em>
+  <em>Overview Command Center — live hardware donut telemetry (RAM, GPU VRAM, Storage), installed models, active service status cards, and quick-launch controls.</em>
 </p>
 
-### Why NidusByte?
+### Why Tarkon?
 
 | Pillar | What It Guarantees |
 |---|---|
 | **Hardware-First Intelligence** | Probes real CPU cores/ISA (`AVX2`, `FMA`, `NEON`), RAM (DDR generation, MHz, DIMM model, swap), discrete GPU VRAM / Apple Silicon unified memory, and storage (`NVMe SSD`, `SATA SSD`, `HDD`). Computes quant-aware GGUF KV-cache footprints, safety margins, and pre-start memory guardrails before launching a model. |
 | **Privacy & Security by Architecture** | Zero telemetry, zero remote fonts, zero cloud inference. Local inference and the OpenAI-compatible API bind strictly to `127.0.0.1` by default (never `0.0.0.0`). Opt-in LAN Web UI binds only to a private RFC-1918 IPv4 with OS CSPRNG 6-digit PIN + Bearer auth. Secrets stay in the OS Credential Store (`keyring`). |
 | **Verified Supply Chain & Licensing** | Official Hugging Face Hub API only (no scraping). Every download requires explicit confirmation in the pre-download **Model License Modal** with backend upstream metadata verification, HTTP Range resume, SHA-256 verification, and GGUF/Safetensors header validation. |
-| **Native Experience & Tooling** | Built with Tauri v2 + Rust core and React 19. Includes Dark Ink & Soft Paper Light corporate themes, instant English (`EN`) / Turkish (`TR`) switching, `Ctrl+K` Command Palette, System Tray, `.gguf` file association, verified workspace backups, and the standalone `nidusbyte-cli`. |
+| **Native Experience & Tooling** | Built with Tauri v2 + Rust core and React 19. Includes Tarkon Dark Forest & Pale Jade corporate themes, instant English (`EN`) / Turkish (`TR`) switching, `Ctrl+K` Command Palette, System Tray, `.gguf` file association, verified workspace backups, and the standalone `tarkon-cli`. |
 
 ---
 
@@ -168,15 +168,15 @@
 </table>
 
 ### 6. Dual Corporate Themes, Native System Integration & Updates
-- **Dual Corporate Themes & Bilingual UI:** Instant switching between **Dark Ink** (deep matte slate-charcoal with corporate turquoise accents) and **Soft Paper Light** (low-glare archival stone paper with corporate olive accents), plus instant **English (`EN`) / Turkish (`TR`)** localization.
+- **Dual Corporate Themes & Bilingual UI:** Instant switching between **Dark Forest** (`#1E2927` with Pale Jade `#EBFAF7` text and jade accents) and **Pale Jade Light** (`#EBFAF7` with Tarkon Green `#133930` accents), plus instant **English (`EN`) / Turkish (`TR`)** localization.
 - **Native System Integration & Backups:** Minimize-to-System-Tray, opt-in OS login autostart, `.gguf` file association, floating **`Ctrl+K` Command Palette**, OS Keychain Hugging Face token storage, and SHA-256 verified full workspace backup & restore (excluding keychain secrets).
 - **Dedicated About & Updates:** Built-in GitHub Releases update checker, platform & build metadata, Apache-2.0 license, and project links.
 
 <table>
   <tr>
     <td width="50%">
-      <img src="docs/screenshots/overview-light.jpg" alt="NidusByte Soft Paper Light Theme" />
-      <p align="center"><em>Soft Paper Light corporate theme — low-glare matte stone canvas with WCAG 2.2 AA olive accents</em></p>
+      <img src="docs/screenshots/overview-light.jpg" alt="Tarkon Light Theme" />
+      <p align="center"><em>Light corporate theme — crisp low-glare surface with WCAG 2.2 AA Tarkon Green accents</em></p>
     </td>
     <td width="50%">
       <img src="docs/screenshots/settings.jpg" alt="Settings — Language, Themes, System Integration & HF Token" />
@@ -186,25 +186,25 @@
 </table>
 
 <p align="center">
-  <img src="docs/screenshots/about.jpg" alt="About NidusByte & GitHub Releases Update Checker" width="760" />
+  <img src="docs/screenshots/about.jpg" alt="About Tarkon & GitHub Releases Update Checker" width="760" />
   <br />
-  <em>About NidusByte — version details, GitHub Releases update checker, platform info, Apache-2.0 license, and project links.</em>
+  <em>About Tarkon — version details, GitHub Releases update checker, platform info, Apache-2.0 license, and project links.</em>
 </p>
 
 ---
 
-## Standalone Headless CLI (`nidusbyte-cli`)
+## Standalone Headless CLI (`tarkon-cli`)
 
-NidusByte ships a standalone headless Rust CLI (`src-tauri/src/bin/nidusbyte-cli.rs`) sharing the same Rust core, with machine-readable `--json` output for automation, servers, and CI workflows:
+Tarkon ships a standalone headless Rust CLI (`src-tauri/src/bin/tarkon-cli.rs`) sharing the same Rust core, with machine-readable `--json` output for automation, servers, and CI workflows:
 
 ```bash
-nidusbyte-cli scan --json
-nidusbyte-cli backends --json
-nidusbyte-cli models
-nidusbyte-cli inspect path/to/model.gguf --json
-nidusbyte-cli assistants
-nidusbyte-cli backup export ./nidusbyte-backup
-nidusbyte-cli backup restore ./nidusbyte-backup
+tarkon-cli scan --json
+tarkon-cli backends --json
+tarkon-cli models
+tarkon-cli inspect path/to/model.gguf --json
+tarkon-cli assistants
+tarkon-cli backup export ./tarkon-backup
+tarkon-cli backup restore ./tarkon-backup
 ```
 
 ---
@@ -229,25 +229,21 @@ React 19 / TypeScript UI (src/)  ◄── Typed Tauri IPC Commands & Events ─
                                                                               │              gguf_inspect, licenses, api_server, lan_web, backup, system
                                                                               ├── adapters/  OS hardware probes, HF API, llama.cpp, multi-backend discovery
                                                                               ├── security/  Path traversal guards, secret redaction, OS keychain
-                                                                              └── bin/       Standalone nidusbyte-cli
+                                                                              └── bin/       Standalone tarkon-cli
 ```
 
 ---
 
 ## Brand Palette
 
-NidusByte separates its two corporate identities cleanly: **Dark Ink** uses pure corporate turquoise/sky accents (zero green) on a matte slate-charcoal canvas, while **Soft Paper Light** uses pure corporate olive green accents (zero blue) on a low-glare matte stone paper canvas — both meeting **WCAG 2.2 AA** contrast standards.
+Tarkon (by NidusByte) uses the official **Anatolian Core** palette across its **Dark Forest** and **Pale Jade** corporate themes — meeting **WCAG 2.2 AA** contrast standards (see [`docs/TARKON_Brand_Guidelines.pdf`](docs/TARKON_Brand_Guidelines.pdf) and [`assets/brand/brand-tokens.json`](assets/brand/brand-tokens.json)).
 
 | Swatch | Token | HEX | Usage |
 |---|---|---|---|
-| ![#30D5C8](https://img.shields.io/badge/%20-30D5C8?style=flat-square&color=30D5C8) | **Corporate Turquoise** | `#30D5C8` | Primary brand accent (Dark Ink theme) |
-| ![#78B7CF](https://img.shields.io/badge/%20-78B7CF?style=flat-square&color=78B7CF) | **Corporate Sky** | `#78B7CF` | Secondary accent (Dark Ink theme) |
-| ![#59643C](https://img.shields.io/badge/%20-59643C?style=flat-square&color=59643C) | **Corporate Olive** | `#59643C` | Primary brand accent (Soft Paper Light theme) |
-| ![#758055](https://img.shields.io/badge/%20-758055?style=flat-square&color=758055) | **Soft Olive** | `#758055` | Secondary accent (Soft Paper Light theme) |
-| ![#14181A](https://img.shields.io/badge/%20-14181A?style=flat-square&color=14181A) | **Ink Charcoal Canvas** | `#14181A` | Deep matte slate-charcoal dark canvas |
-| ![#E5E2DB](https://img.shields.io/badge/%20-E5E2DB?style=flat-square&color=E5E2DB) | **Soft Stone Paper** | `#E5E2DB` | Low-glare archival paper light canvas |
-| ![#EAE8E2](https://img.shields.io/badge/%20-EAE8E2?style=flat-square&color=EAE8E2) | **Uncoated Paper Ink** | `#EAE8E2` | Primary text on dark ink surfaces |
-| ![#1A1C1D](https://img.shields.io/badge/%20-1A1C1D?style=flat-square&color=1A1C1D) | **Matte Charcoal Ink** | `#1A1C1D` | Primary text on light paper surfaces |
+| ![#133930](https://img.shields.io/badge/%20-133930?style=flat-square&color=133930) | **Tarkon Green** | `#133930` | Primary brand color & Light theme accent/foreground |
+| ![#EBFAF7](https://img.shields.io/badge/%20-EBFAF7?style=flat-square&color=EBFAF7) | **Pale Jade** | `#EBFAF7` | Light theme surface & Dark theme primary foreground |
+| ![#1E2927](https://img.shields.io/badge/%20-1E2927?style=flat-square&color=1E2927) | **Dark Forest** | `#1E2927` | Dark theme primary surface |
+| ![#3DD6B5](https://img.shields.io/badge/%20-3DD6B5?style=flat-square&color=3DD6B5) | **Jade Accent** | `#3DD6B5` | Interactive accent on Dark Forest surfaces |
 
 ---
 
@@ -264,14 +260,15 @@ See [`docs/ROADMAP.md`](docs/ROADMAP.md) and [`CHANGELOG.md`](CHANGELOG.md) for 
 | **`v1.1.1`** | Released | Live pre-start memory guardrails, swap & OS memory pressure scoring, primary-GPU VRAM fallback fix, Discover pagination & format cache fixes, compact RAM badges, in-app update installer improvements |
 | **`v1.1.2`** | Released | Redesigned floating workspace shell & refined Dark Ink / Soft Paper Light themes, dedicated **AI Engine** and **LAN Web Interface** pages, live sidebar VRAM/RAM donut, persistent download history & legal updates |
 | **`v1.1.3`** | Released | Hardware snapshot freshness TTL (30s), zero-RAM telemetry handling, separate RAM/VRAM budgets for GPU offload & hybrid modes, and portal-based Memory Compatibility breakdown tooltips |
-| **`v1.2.0`** | **Current** | **Multi-Backend Inference & Floating Chat Widget:** unified `RuntimeSupervisor` adapters for `llama.cpp`, Apple Silicon `MLX LM`, and `ONNX Runtime GenAI`, per-engine installation guide modals, backend badges across My Models & Playground, and opt-in floating Spotlight chat widget |
+| **`v1.2.0`** | Released | **Multi-Backend Inference & Floating Chat Widget:** unified `RuntimeSupervisor` adapters for `llama.cpp`, Apple Silicon `MLX LM`, and `ONNX Runtime GenAI`, per-engine installation guide modals, backend badges across My Models & Playground, and opt-in floating Spotlight chat widget |
+| **`v1.2.1`** | **Current** | **Tarkon (by NidusByte) Rebrand:** Anatolian Core brand identity (*"Awaken Intelligence."*), Tarkon Green / Pale Jade / Dark Forest corporate themes, `io.nidusbyte.tarkon` & `tarkon-cli`, and seamless legacy NidusByte workspace & keychain compatibility |
 | **`v1.3.0` – `v2.0.0`** | Planned | Opt-In OpenRouter Integration & Enriched Discover Token/Context/Price Metadata (`v1.3`), Local Knowledge / RAG (`v1.4`), Auto Optimization (`v1.5`), Local Training (`v1.6`), MCP Integration (`v1.7`), and `v2.0.0` Local AI Platform |
 
 ---
 
 ## Download & Installation
 
-Prebuilt native installers for **Windows x64** (`.exe` / `.msi`), **Linux x64** (`.deb` / `.AppImage`), and **macOS Apple Silicon** (`.dmg`) — along with standalone `nidusbyte-cli` archives, `SHA256SUMS`, and `sbom.cdx.json` — are published on the [**GitHub Releases**](https://github.com/berksemerci/nidusbyte/releases) page.
+Prebuilt native installers for **Windows x64** (`.exe` / `.msi`), **Linux x64** (`.deb` / `.AppImage`), and **macOS Apple Silicon** (`.dmg`) — along with standalone `tarkon-cli` archives, `SHA256SUMS`, and `sbom.cdx.json` — are published on the [**GitHub Releases**](https://github.com/berksemerci/nidusbyte/releases) page.
 
 > End users installing packaged native binaries do **not** need Node.js, Rust, Python, Docker, or compilers.
 
@@ -327,7 +324,7 @@ corepack pnpm tauri dev
 - [`MODEL_LICENSE_POLICY.md`](MODEL_LICENSE_POLICY.md) — Model license separation, acceptance & offline export policy
 - [`PRIVACY.md`](PRIVACY.md) — Zero-telemetry local-first privacy policy (KVKK / GDPR aligned)
 - [`DISCLAIMER.md`](DISCLAIMER.md) — Warranty disclaimer & limitation of liability
-- [`TRADEMARKS.md`](TRADEMARKS.md) — NidusByte brand & trademark policy
+- [`TRADEMARKS.md`](TRADEMARKS.md) — Tarkon & NidusByte brand & trademark policy
 - [`SECURITY.md`](SECURITY.md) — Vulnerability disclosure policy
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — Contribution guidelines & quality bar
 
@@ -335,7 +332,7 @@ corepack pnpm tauri dev
 
 ## Support & License
 
-If you find **NidusByte** useful, you can support ongoing open-source development:
+If you find **Tarkon** useful, you can support ongoing open-source development:
 
 <p>
   <a href="https://buymeacoffee.com/berksemerci">

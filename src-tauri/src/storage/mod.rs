@@ -29,7 +29,12 @@ impl AppStoragePaths {
         let base = dirs::data_local_dir()
             .or_else(dirs::home_dir)
             .unwrap_or_else(|| PathBuf::from("."));
-        Self::from_root(base.join("nidusbyte"))
+        let tarkon_dir = base.join("tarkon");
+        let legacy_dir = base.join("nidusbyte");
+        if !tarkon_dir.exists() && legacy_dir.exists() {
+            return Self::from_root(legacy_dir);
+        }
+        Self::from_root(tarkon_dir)
     }
 
     pub fn models_dir_or_override(&self, custom: Option<&str>) -> PathBuf {

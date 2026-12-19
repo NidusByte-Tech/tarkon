@@ -1,0 +1,52 @@
+id: io.nidusbyte.tarkon
+runtime: org.gnome.Platform
+runtime-version: '47'
+sdk: org.gnome.Sdk
+command: tarkon
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --share=network
+  - --talk-name=org.freedesktop.secrets
+  - --talk-name=org.kde.StatusNotifierWatcher
+modules:
+  - name: tarkon
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 tarkon /app/bin/tarkon
+      - install -Dm755 tarkon-cli /app/bin/tarkon-cli
+      - install -Dm644 io.nidusbyte.tarkon.metainfo.xml /app/share/metainfo/io.nidusbyte.tarkon.metainfo.xml
+      - install -Dm644 LICENSE /app/share/licenses/tarkon/LICENSE
+      - install -Dm644 NOTICE /app/share/licenses/tarkon/NOTICE
+      - install -Dm644 THIRD_PARTY_NOTICES.md /app/share/licenses/tarkon/THIRD_PARTY_NOTICES.md
+      - install -Dm644 MODEL_LICENSE_POLICY.md /app/share/licenses/tarkon/MODEL_LICENSE_POLICY.md
+      - install -Dm644 PRIVACY.md /app/share/licenses/tarkon/PRIVACY.md
+      - install -Dm644 DISCLAIMER.md /app/share/licenses/tarkon/DISCLAIMER.md
+      - install -Dm644 TRADEMARKS.md /app/share/licenses/tarkon/TRADEMARKS.md
+      - install -d /app/share/licenses/tarkon/fonts /app/share/licenses/tarkon/npm /app/share/licenses/tarkon/cargo
+      - install -Dm644 licenses/fonts/*.txt /app/share/licenses/tarkon/fonts/
+      - install -Dm644 licenses/npm/*.txt /app/share/licenses/tarkon/npm/
+      - install -Dm644 licenses/cargo/*.txt /app/share/licenses/tarkon/cargo/
+    sources:
+      - type: file
+        path: io.nidusbyte.tarkon.metainfo.xml
+      - type: file
+        path: ../../LICENSE
+      - type: file
+        path: ../../NOTICE
+      - type: file
+        path: ../../THIRD_PARTY_NOTICES.md
+      - type: file
+        path: ../../MODEL_LICENSE_POLICY.md
+      - type: file
+        path: ../../PRIVACY.md
+      - type: file
+        path: ../../DISCLAIMER.md
+      - type: file
+        path: ../../TRADEMARKS.md
+      - type: dir
+        path: ../../licenses/fonts
+        dest: licenses/fonts
+      # Attach verified Linux x64 release binaries from GitHub Releases

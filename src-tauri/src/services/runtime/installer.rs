@@ -215,7 +215,7 @@ pub async fn install_llama_cpp_release(
             details: None,
         })?;
 
-    let ua = format!("NidusByte/{}", env!("CARGO_PKG_VERSION"));
+    let ua = format!("Tarkon/{}", env!("CARGO_PKG_VERSION"));
     let resp = client
         .get(api_url)
         .header(USER_AGENT, &ua)

@@ -1,4 +1,4 @@
-NidusByte
+Tarkon (by NidusByte)
 Copyright 2026 Berk Semerci & NidusByte Contributors
 
 This product includes software developed by the NidusByte project
@@ -20,7 +20,7 @@ limitations under the License.
 Third-Party Components, Bundled Fonts, and External Runtimes
 ------------------------------------------------------------------------
 
-NidusByte bundles open-source JavaScript/TypeScript libraries, Rust crates,
+Tarkon bundles open-source JavaScript/TypeScript libraries, Rust crates,
 and SIL Open Font License 1.1 (OFL-1.1) typefaces, and invokes external
 user-installed inference runtimes such as llama.cpp (`llama-server`, MIT
 License) and, where optionally installed by the user, MLX LM (MIT License)
@@ -35,9 +35,9 @@ included in:
   - sbom.cdx.json
 
 AI model weights downloaded from Hugging Face Hub or imported locally are
-NOT part of NidusByte and are governed exclusively by their respective
+NOT part of Tarkon and are governed exclusively by their respective
 upstream publisher licenses (see MODEL_LICENSE_POLICY.md).
 
-Trademarks, logos, and brand assets ("NidusByte", the Anatolian Wild Sheep
-emblem, and the motto "Native by Nature. Intelligent by Design.") are
+Trademarks, logos, and brand assets ("Tarkon", "TARKON", "NidusByte",
+the Anatolian Core octagonal seal, and the motto "Awaken Intelligence.") are
 excluded from the Apache-2.0 license grant (see TRADEMARKS.md).

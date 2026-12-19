@@ -107,7 +107,7 @@ pub async fn download_and_open_update(
     let trimmed = download_url.trim();
     if !trimmed.starts_with("https://github.com/berksemerci/nidusbyte/releases/download/") {
         return Err(AppError::invalid_input(
-            "Update download URL must point to an official NidusByte GitHub Release asset.",
+            "Update download URL must point to an official Tarkon GitHub Release asset.",
         ));
     }
 
@@ -115,7 +115,7 @@ pub async fn download_and_open_update(
         .rsplit('/')
         .next()
         .filter(|s| !s.is_empty() && !s.contains("..") && !s.contains('\\'))
-        .unwrap_or("NidusByte-update-installer")
+        .unwrap_or("Tarkon-update-installer")
         .to_string();
 
     let downloads_dir: PathBuf = dirs::download_dir()
@@ -136,10 +136,7 @@ pub async fn download_and_open_update(
 
     let resp = http
         .get(trimmed)
-        .header(
-            USER_AGENT,
-            format!("NidusByte/{}", env!("CARGO_PKG_VERSION")),
-        )
+        .header(USER_AGENT, format!("Tarkon/{}", env!("CARGO_PKG_VERSION")))
         .send()
         .await
         .map_err(|e| AppError {
@@ -242,7 +239,7 @@ fn open_downloaded_installer(path: &std::path::Path) -> bool {
     }
 }
 
-/// Queries GitHub Releases API for the latest NidusByte release.
+/// Queries GitHub Releases API for the latest Tarkon release.
 pub async fn check_github_release(
     api_base: &str,
     current_version: &str,
@@ -274,7 +271,7 @@ pub async fn check_github_release(
     );
     let resp = http
         .get(url)
-        .header(USER_AGENT, format!("NidusByte/{current_version}"))
+        .header(USER_AGENT, format!("Tarkon/{current_version}"))
         .header(ACCEPT, "application/vnd.github+json")
         .send()
         .await
@@ -355,19 +352,19 @@ mod tests {
     fn pick_platform_asset_ignores_cli_binaries() {
         let assets = vec![
             GithubReleaseAsset {
-                name: "nidusbyte-cli-windows-x64.exe".to_string(),
+                name: "tarkon-cli-windows-x64.exe".to_string(),
                 browser_download_url: "https://example.com/cli.exe".to_string(),
             },
             GithubReleaseAsset {
-                name: "NidusByte_1.1.0_x64-setup.exe".to_string(),
+                name: "Tarkon_1.1.0_x64-setup.exe".to_string(),
                 browser_download_url: "https://example.com/setup.exe".to_string(),
             },
             GithubReleaseAsset {
-                name: "NidusByte_1.1.0_aarch64.dmg".to_string(),
+                name: "Tarkon_1.1.0_aarch64.dmg".to_string(),
                 browser_download_url: "https://example.com/app.dmg".to_string(),
             },
             GithubReleaseAsset {
-                name: "NidusByte_1.1.0_amd64.AppImage".to_string(),
+                name: "Tarkon_1.1.0_amd64.AppImage".to_string(),
                 browser_download_url: "https://example.com/app.AppImage".to_string(),
             },
         ];
@@ -398,12 +395,12 @@ mod tests {
             let _ = socket.read(&mut buf).await;
             let body = r#"{
                 "tag_name": "v0.2.0",
-                "name": "NidusByte v0.2.0",
+                "name": "Tarkon v0.2.0",
                 "body": "Improved UI and performance.",
                 "html_url": "https://github.com/berksemerci/nidusbyte/releases/tag/v0.2.0",
                 "published_at": "2026-12-20T10:00:00Z",
                 "assets": [
-                    {"name": "NidusByte_0.2.0_x64-setup.exe", "browser_download_url": "https://github.com/berksemerci/nidusbyte/releases/download/v0.2.0/NidusByte_0.2.0_x64-setup.exe"}
+                    {"name": "Tarkon_0.2.0_x64-setup.exe", "browser_download_url": "https://github.com/berksemerci/nidusbyte/releases/download/v0.2.0/Tarkon_0.2.0_x64-setup.exe"}
                 ]
             }"#;
             let resp = format!(

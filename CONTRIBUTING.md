@@ -1,6 +1,6 @@
-# Contributing to NidusByte
+# Contributing to Tarkon (by NidusByte)
 
-Thank you for your interest in contributing to **NidusByte** (*Native by Nature. Intelligent by Design.*).
+Thank you for your interest in contributing to **Tarkon** (*Awaken Intelligence.*), built by **NidusByte**.
 
 ---
 
@@ -55,9 +55,9 @@ pnpm generate:sbom
 
 ## 3. Licensing of Contributions (Apache-2.0)
 
-NidusByte is licensed under the **Apache License, Version 2.0** (`LICENSE`).
+Tarkon is licensed under the **Apache License, Version 2.0** (`LICENSE`).
 
-Under Apache-2.0 Section 5, unless you explicitly state otherwise, any Contribution intentionally submitted for inclusion in NidusByte by you shall be under the terms and conditions of the Apache License, Version 2.0, without any additional terms or conditions.
+Under Apache-2.0 Section 5, unless you explicitly state otherwise, any Contribution intentionally submitted for inclusion in Tarkon by you shall be under the terms and conditions of the Apache License, Version 2.0, without any additional terms or conditions.
 
 By submitting a Pull Request, you certify that:
 

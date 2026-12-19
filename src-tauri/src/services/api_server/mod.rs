@@ -405,7 +405,7 @@ async fn handle_connection(
                 &mut socket,
                 "404 Not Found",
                 cors_origin,
-                r#"{"error":{"message":"Endpoint not supported by NidusByte Local API."}}"#,
+                r#"{"error":{"message":"Endpoint not supported by Tarkon Local API."}}"#,
             )
             .await;
         }
@@ -434,7 +434,7 @@ async fn proxy_openai_endpoint(
             socket,
             "503 Service Unavailable",
             cors_origin,
-            r#"{"error":{"message":"No local model is currently running in NidusByte."}}"#,
+            r#"{"error":{"message":"No local model is currently running in Tarkon."}}"#,
         )
         .await;
         return;

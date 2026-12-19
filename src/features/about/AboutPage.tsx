@@ -77,12 +77,14 @@ export function AboutPage({
             />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-display text-xl font-bold tracking-tight text-[var(--text-primary)]">
-                  Nidus
-                  <span className="text-[var(--accent-primary)]">Byte</span>
+                <h2 className="font-display text-xl font-bold tracking-[0.06em] text-[var(--text-primary)]">
+                  TARKON
                 </h2>
+                <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+                  by NidusByte
+                </span>
                 <span className="rounded-full border border-[var(--border-accent-soft)] bg-[var(--accent-primary-soft)] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[var(--accent-primary)]">
-                  v{appInfo?.version ?? "1.1.2"}
+                  v{appInfo?.version ?? "1.2.1"}
                 </span>
               </div>
               <p className="mt-0.5 font-mono text-xs text-[var(--text-muted)]">

@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "NidusByte",
-  "version": "1.2.0",
-  "identifier": "io.nidusbyte.desktop",
+  "productName": "Tarkon",
+  "version": "1.2.1",
+  "identifier": "io.nidusbyte.tarkon",
   "build": {
     "beforeDevCommand": "corepack pnpm dev",
     "devUrl": "http://localhost:1420",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "NidusByte",
+        "title": "Tarkon",
         "width": 1160,
         "height": 824,
         "minWidth": 900,
@@ -48,7 +48,7 @@
       {
         "ext": ["gguf"],
         "name": "GGUF AI Model",
-        "description": "Local GGUF AI Model for NidusByte",
+        "description": "Local GGUF AI Model for Tarkon",
         "role": "Viewer"
       }
     ],

@@ -653,10 +653,10 @@ impl DownloadManager {
         let mut redirects = 0;
 
         let response = loop {
-            let mut req = self.http.get(current_url.clone()).header(
-                USER_AGENT,
-                format!("NidusByte/{}", env!("CARGO_PKG_VERSION")),
-            );
+            let mut req = self
+                .http
+                .get(current_url.clone())
+                .header(USER_AGENT, format!("Tarkon/{}", env!("CARGO_PKG_VERSION")));
             if existing_len > 0 {
                 req = req.header(RANGE, format!("bytes={existing_len}-"));
             }

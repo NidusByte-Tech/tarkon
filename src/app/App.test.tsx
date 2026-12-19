@@ -6,7 +6,7 @@ import App from "@/app/App";
 import i18n from "@/lib/i18n";
 import { ipcClient } from "@/lib/ipc/client";
 
-describe("NidusByte Stage 0 Foundation Shell", () => {
+describe("Tarkon Foundation Shell", () => {
   beforeEach(async () => {
     await i18n.changeLanguage("en");
     document.documentElement.dataset.theme = "dark";
@@ -21,7 +21,7 @@ describe("NidusByte Stage 0 Foundation Shell", () => {
     render(<App />);
 
     expect(
-      screen.getByText("Native by Nature. Intelligent by Design."),
+      screen.getByText("Awaken Intelligence."),
     ).toBeInTheDocument();
     expect(
       await screen.findByRole("heading", { name: "Overview" }),

@@ -1,16 +1,16 @@
-# NidusByte Privacy Policy (Local-First & Zero Telemetry)
+# Tarkon (by NidusByte) Privacy Policy (Local-First & Zero Telemetry)
 
-**Last updated:** 2026-12-14  
+**Last updated:** 2026-12-19  
 **Data Controller / Maintainer:** Berk Semerci & NidusByte Contributors  
 **Repository:** https://github.com/berksemerci/nidusbyte
 
-NidusByte is designed from the ground up with **Privacy by Design** and **Zero Telemetry**. The project does not operate user accounts, analytics servers, crash-collection endpoints, or cloud inference backends.
+Tarkon (by NidusByte) is designed from the ground up with **Privacy by Design** and **Zero Telemetry**. The project does not operate user accounts, analytics servers, crash-collection endpoints, or cloud inference backends.
 
 ---
 
 ## 1. Data We Do NOT Collect
 
-NidusByte **never** collects, transmits, sells, or shares:
+Tarkon **never** collects, transmits, sells, or shares:
 
 - Prompts, chat transcripts, system instructions, or model outputs
 - Hardware profiles (CPU, GPU, RAM, VRAM, disk capacity, or OS details)
@@ -37,9 +37,9 @@ You have full control over this local data and can delete it at any time from wi
 
 ## 3. Optional Network Activity (User-Controlled)
 
-Network access in NidusByte is strictly **opt-in and user-triggered**:
+Network access in Tarkon is strictly **opt-in and user-triggered**:
 
-- **Offline Mode:** When Offline Mode is enabled, NidusByte blocks all application-initiated outbound network requests. Local models continue to run completely offline.
+- **Offline Mode:** When Offline Mode is enabled, Tarkon blocks all application-initiated outbound network requests. Local models continue to run completely offline.
 - **Online Mode:** Outbound HTTPS requests occur **only** when you explicitly trigger actions such as:
   - Searching or viewing models on **Hugging Face Hub** (`huggingface.co`), governed by [Hugging Face's Privacy Policy](https://huggingface.co/privacy)
   - Downloading model weights from Hugging Face Hub (and its CDN redirect hosts)
@@ -58,9 +58,9 @@ Hardware specifications are **never** sent to Hugging Face or any external serve
 
 ## 5. KVKK (Turkey) & GDPR Alignment
 
-Because NidusByte operates as a strictly local desktop application without a central backend or telemetry pipeline, **Berk Semerci & NidusByte Contributors do not collect, receive, or process personal data of end users** within the meaning of Law No. 6698 on the Protection of Personal Data (KVKK) or the EU General Data Protection Regulation (GDPR).
+Because Tarkon operates as a strictly local desktop application without a central backend or telemetry pipeline, **Berk Semerci & NidusByte Contributors do not collect, receive, or process personal data of end users** within the meaning of Law No. 6698 on the Protection of Personal Data (KVKK) or the EU General Data Protection Regulation (GDPR).
 
-If you interact with third-party services through NidusByte (such as Hugging Face Hub or GitHub), those services act as independent data controllers under their respective privacy policies.
+If you interact with third-party services through Tarkon (such as Hugging Face Hub or GitHub), those services act as independent data controllers under their respective privacy policies.
 
 ---
 

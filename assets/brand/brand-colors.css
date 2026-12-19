@@ -1,0 +1,14 @@
+:root {
+  --tarkon-green: #133930;
+  --tarkon-green-rgb: 19, 57, 48;
+  --tarkon-pale-jade: #EBFAF7;
+  --tarkon-pale-jade-rgb: 235, 250, 247;
+  --tarkon-dark-forest: #1E2927;
+  --tarkon-dark-forest-rgb: 30, 41, 39;
+
+  /* Theme Mappings */
+  --tarkon-bg-light: var(--tarkon-pale-jade);
+  --tarkon-fg-light: var(--tarkon-green);
+  --tarkon-bg-dark: var(--tarkon-dark-forest);
+  --tarkon-fg-dark: var(--tarkon-pale-jade);
+}

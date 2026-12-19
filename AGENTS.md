@@ -1,4 +1,4 @@
-# AGENTS.md — NidusByte AI Development Guidelines
+# AGENTS.md — Tarkon (by NidusByte) AI Development Guidelines
 
 Primary technical specification: [`docs/PROJECT_SPEC.md`](docs/PROJECT_SPEC.md).  
 Architecture Decision Records: [`docs/adr/`](docs/adr/).
@@ -20,7 +20,7 @@ Architecture Decision Records: [`docs/adr/`](docs/adr/).
 6. **Brand & localization:**
    - All user-facing strings must live in `src/locales/tr/` and `src/locales/en/`. No hardcoded UI strings.
    - Use approved brand assets in `assets/brand/` and tokens in `src/styles/tokens.css`.
-   - Motto: `Native by Nature. Intelligent by Design.`
+   - Motto: `Awaken Intelligence.` (Brand: `TARKON`, Parent: `NidusByte`)
 7. **Quality bar:**
    - TypeScript strict mode, ESLint, Vitest, `cargo fmt`, `cargo clippy`, `cargo test`.
    - Report only commands and tests actually executed. Mark untested platform/hardware combinations as `unverified`.

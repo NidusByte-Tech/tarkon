@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 
 use crate::domain::{AppError, ErrorCode};
 
-const APP_ID: &str = "io.nidusbyte.desktop";
-const APP_NAME: &str = "NidusByte";
+const APP_ID: &str = "io.nidusbyte.tarkon";
+const APP_NAME: &str = "Tarkon";
 
 /// Extracts the first existing `.gguf` file path passed via OS command-line arguments.
 pub fn extract_gguf_arg<I, S>(args: I) -> Option<PathBuf>
@@ -49,7 +49,7 @@ pub fn build_macos_launch_agent_plist(exe_path: &Path) -> String {
     )
 }
 
-/// Enables or disables OS login autostart for the current NidusByte executable.
+/// Enables or disables OS login autostart for the current Tarkon executable.
 pub fn set_os_autostart(enabled: bool) -> Result<(), AppError> {
     let exe_path = std::env::current_exe().map_err(|e| AppError {
         code: ErrorCode::InternalError,
@@ -103,7 +103,7 @@ pub fn set_os_autostart(enabled: bool) -> Result<(), AppError> {
             details: None,
         })?;
         let autostart_dir = config_dir.join("autostart");
-        let entry_path = autostart_dir.join("nidusbyte.desktop");
+        let entry_path = autostart_dir.join("tarkon.desktop");
         if enabled {
             std::fs::create_dir_all(&autostart_dir).map_err(|e| AppError {
                 code: ErrorCode::InternalError,
@@ -168,25 +168,25 @@ mod tests {
         std::fs::write(&gguf, b"GGUF").expect("write mock gguf");
 
         let found = extract_gguf_arg([
-            "nidusbyte".to_string(),
+            "tarkon".to_string(),
             "--flag".to_string(),
             gguf.to_string_lossy().to_string(),
         ]);
         assert_eq!(found, Some(gguf));
 
-        let missing = extract_gguf_arg(["nidusbyte", "not_found.gguf"]);
+        let missing = extract_gguf_arg(["tarkon", "not_found.gguf"]);
         assert_eq!(missing, None);
     }
 
     #[test]
     fn builds_valid_linux_and_macos_autostart_manifests() {
-        let exe = Path::new("/usr/bin/nidusbyte");
+        let exe = Path::new("/usr/bin/tarkon");
         let desktop = build_linux_autostart_desktop(exe);
         assert!(desktop.contains("[Desktop Entry]"));
-        assert!(desktop.contains("Exec=\"/usr/bin/nidusbyte\""));
+        assert!(desktop.contains("Exec=\"/usr/bin/tarkon\""));
 
         let plist = build_macos_launch_agent_plist(exe);
-        assert!(plist.contains("<string>io.nidusbyte.desktop</string>"));
-        assert!(plist.contains("<string>/usr/bin/nidusbyte</string>"));
+        assert!(plist.contains("<string>io.nidusbyte.tarkon</string>"));
+        assert!(plist.contains("<string>/usr/bin/tarkon</string>"));
     }
 }

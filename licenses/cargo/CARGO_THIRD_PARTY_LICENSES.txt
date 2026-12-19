@@ -1,4 +1,4 @@
-NidusByte — Verbatim Third-Party Rust Crate Licenses (Cargo)
+Tarkon (by NidusByte) — Verbatim Third-Party Rust Crate Licenses (Cargo)
 ============================================================
 
 

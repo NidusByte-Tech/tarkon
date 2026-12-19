@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>io.nidusbyte.desktop</id>
+  <id>io.nidusbyte.tarkon</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>Apache-2.0</project_license>
-  <name>NidusByte</name>
-  <summary>Local-first AI model discovery, installation, and offline execution studio</summary>
+  <name>Tarkon</name>
+  <summary>Local-first AI model discovery, installation, and offline execution studio by NidusByte</summary>
   <description>
     <p>
-      NidusByte is a free, open-source, zero-telemetry desktop application for discovering,
+      Tarkon (by NidusByte) is a free, open-source, zero-telemetry desktop application for discovering,
       verifying, installing, optimizing, and running local AI models directly on your own hardware.
     </p>
     <ul>
@@ -15,7 +15,7 @@
       <li>Multi-format Hugging Face Hub discovery (GGUF, Safetensors, ONNX, MLX) with License Manager</li>
       <li>Offline multi-session Playground with document &amp; vision context and LoRA profiles</li>
       <li>Full OpenAI-compatible loopback Local API (SSE streaming, completions, embeddings)</li>
-      <li>Opt-in PIN-protected private LAN Web Studio and standalone nidusbyte-cli</li>
+      <li>Opt-in PIN-protected private LAN Web Studio and standalone tarkon-cli</li>
     </ul>
   </description>
   <url type="homepage">https://github.com/berksemerci/nidusbyte</url>
@@ -23,9 +23,14 @@
   <developer id="io.nidusbyte">
     <name>Berk Semerci</name>
   </developer>
-  <launchable type="desktop-id">io.nidusbyte.desktop.desktop</launchable>
+  <launchable type="desktop-id">io.nidusbyte.tarkon.desktop</launchable>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="1.2.1" date="2026-12-19">
+      <description>
+        <p>Tarkon (by NidusByte) v1.2.1 — Official rebrand to TARKON (Anatolian Core identity, Dark Forest &amp; Pale Jade corporate themes, io.nidusbyte.tarkon identifier, tarkon-cli, and seamless legacy NidusByte workspace &amp; keychain compatibility).</p>
+      </description>
+    </release>
     <release version="1.2.0" date="2026-12-15">
       <description>
         <p>NidusByte v1.2.0 — Multi-Backend Inference (llama.cpp, Apple Silicon MLX LM, ONNX Runtime GenAI), per-engine installation guides, and opt-in floating Spotlight chat widget.</p>

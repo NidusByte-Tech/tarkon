@@ -208,7 +208,7 @@ pub fn export_offline_bundle(
     })?;
 
     let attribution_md = format!(
-        "# Model Attribution & Provenance\n\n- **Model ID:** `{}`\n- **Publisher:** `{}`\n- **Revision:** `{}`\n- **Declared License:** `{}`\n- **Upstream URL:** {}\n\n> This bundle was exported by NidusByte for verified offline transfer. NidusByte's Apache-2.0 license applies only to the NidusByte application and never to AI model weights.\n",
+        "# Model Attribution & Provenance\n\n- **Model ID:** `{}`\n- **Publisher:** `{}`\n- **Revision:** `{}`\n- **Declared License:** `{}`\n- **Upstream URL:** {}\n\n> This bundle was exported by Tarkon (by NidusByte) for verified offline transfer. Tarkon's Apache-2.0 license applies only to the Tarkon application and never to AI model weights.\n",
         model.repo_id,
         verified_license.publisher.as_deref().unwrap_or("Unknown"),
         verified_license.model_revision,

@@ -135,7 +135,7 @@ pub fn serialize_chat_messages(messages: &[ChatMessage]) -> serde_json::Value {
     serde_json::Value::Array(serialized)
 }
 
-/// Locates `llama-server` (`llama-server.exe` on Windows) inside NidusByte's managed runtimes dir,
+/// Locates `llama-server` (`llama-server.exe` on Windows) inside Tarkon's managed runtimes dir,
 /// system PATH, or well-known package manager directories (WinGet, Scoop, Homebrew, etc.).
 pub fn locate_llama_server_binary(runtimes_dir: &Path) -> Option<PathBuf> {
     let bin_name = if cfg!(windows) {

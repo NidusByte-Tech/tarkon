@@ -229,7 +229,7 @@ pub fn import_local_gguf(
 /// Deletes an installed model record.
 /// - Requires explicit `confirm == true`.
 /// - For Hugging Face managed installs, deletes the managed install directory inside `models_root`.
-/// - For `local` imports, removes ONLY NidusByte's manifest entry and NEVER deletes the external file.
+/// - For `local` imports, removes ONLY Tarkon's manifest entry and NEVER deletes the external file.
 pub fn delete_installed_model(
     models_root: &Path,
     model_id: &str,

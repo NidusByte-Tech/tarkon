@@ -394,11 +394,11 @@ export function ChatWidgetApp() {
         onSubmit={(e) => void handleSubmit(e)}
         className="nb-widget-bar flex h-[52px] w-full max-w-[650px] shrink-0 items-center gap-2 rounded-full border border-[var(--border-strong)] pr-2 pl-2.5 transition-colors focus-within:border-[var(--accent-primary)]"
       >
-        {/* NidusByte Mini Mark */}
+        {/* Tarkon Mini Mark */}
         <div
           data-tauri-drag-region
           className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] ${
-            resolvedTheme === "dark" ? "bg-[#262e31]" : "bg-[var(--bg-surface)]"
+            resolvedTheme === "dark" ? "bg-[#133930]" : "bg-[var(--bg-surface)]"
           }`}
         >
           <img

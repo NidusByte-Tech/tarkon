@@ -1,8 +1,8 @@
 [package]
-name = "nidusbyte"
-version = "1.2.0"
-default-run = "nidusbyte"
-description = "NidusByte — Local AI model discovery, installation, and management desktop app"
+name = "tarkon"
+version = "1.2.1"
+default-run = "tarkon"
+description = "Tarkon (by NidusByte) — Local AI model discovery, installation, and management desktop app"
 authors = ["NidusByte Contributors"]
 license = "Apache-2.0"
 repository = "https://github.com/berksemerci/nidusbyte"
@@ -10,7 +10,7 @@ edition = "2021"
 rust-version = "1.77.2"
 
 [lib]
-name = "nidusbyte_lib"
+name = "tarkon_lib"
 crate-type = ["rlib"]
 
 [build-dependencies]

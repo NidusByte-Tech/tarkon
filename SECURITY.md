@@ -21,7 +21,7 @@ Instead, please report them privately using **GitHub Security Advisories**:
 2. Provide:
    - A clear description of the vulnerability and affected component (e.g., IPC command, download verification, offline bundle import, credential handling, local API, or LAN Web Studio).
    - Step-by-step reproduction instructions or a minimal proof of concept.
-   - Affected OS, architecture, and NidusByte version.
+   - Affected OS, architecture, and Tarkon version.
    - Potential impact and any suggested remediation.
 
 ### Response Expectations
@@ -34,4 +34,4 @@ Instead, please report them privately using **GitHub Security Advisories**:
 
 ## Security Architecture
 
-For details on NidusByte's threat model, CSP boundaries, OS keychain storage, path-traversal guards, SHA-256 verification, and loopback isolation, see [`docs/security.md`](docs/security.md).
+For details on Tarkon's threat model, CSP boundaries, OS keychain storage, path-traversal guards, SHA-256 verification, and loopback isolation, see [`docs/security.md`](docs/security.md).

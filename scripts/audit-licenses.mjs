@@ -14,7 +14,7 @@ import path from "node:path";
 
 const rootDir = path.resolve(import.meta.dirname, "..");
 
-/** Approved single SPDX license identifiers for NidusByte (Apache-2.0) distribution. */
+/** Approved single SPDX license identifiers for Tarkon (by NidusByte, Apache-2.0) distribution. */
 const APPROVED_LICENSES = new Set([
   "0BSD",
   "Apache-2.0",
@@ -189,7 +189,7 @@ function scanCargoPackages() {
   );
   const meta = JSON.parse(raw);
   return meta.packages
-    .filter((pkg) => pkg.name !== "nidusbyte")
+    .filter((pkg) => pkg.name !== "tarkon")
     .map((pkg) => ({
       name: pkg.name,
       version: pkg.version,
@@ -252,7 +252,7 @@ const summary = {
   missingLicenseArtifacts: missingArtifacts.length,
 };
 
-console.log("NidusByte Transitive License Audit Summary:");
+console.log("Tarkon (by NidusByte) Transitive License Audit Summary:");
 console.log(JSON.stringify(summary, null, 2));
 
 if (npmViolations.length > 0) {

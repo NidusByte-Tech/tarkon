@@ -1,4 +1,4 @@
-NidusByte — Verbatim Third-Party Frontend Runtime Licenses (npm)
+Tarkon (by NidusByte) — Verbatim Third-Party Frontend Runtime Licenses (npm)
 =================================================================
 
 

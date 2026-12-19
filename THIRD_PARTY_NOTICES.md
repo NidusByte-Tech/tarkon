@@ -1,7 +1,7 @@
 # Third-Party Notices
 
-NidusByte is licensed under the **Apache License, Version 2.0** (see `LICENSE` and `NOTICE`).
-This document provides attribution, license notices, and version-pinned source-availability disclosures for all third-party software, fonts, and runtimes bundled with or invoked by NidusByte.
+Tarkon (by NidusByte) is licensed under the **Apache License, Version 2.0** (see `LICENSE` and `NOTICE`).
+This document provides attribution, license notices, and version-pinned source-availability disclosures for all third-party software, fonts, and runtimes bundled with or invoked by Tarkon.
 
 Verbatim copyright headers and full upstream `LICENSE` / `NOTICE` texts for all distributed components are preserved in:
 
@@ -128,7 +128,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ## 3. AI Model Weights (Separate Upstream Licenses)
 
-AI models discovered from **Hugging Face Hub** or imported locally are **not** covered by NidusByte's Apache-2.0 license. Each model remains governed exclusively by its upstream publisher license and gated access terms. See `MODEL_LICENSE_POLICY.md` for full details.
+AI models discovered from **Hugging Face Hub** or imported locally are **not** covered by Tarkon's Apache-2.0 license. Each model remains governed exclusively by its upstream publisher license and gated access terms. See `MODEL_LICENSE_POLICY.md` for full details.
 
 ---
 
@@ -155,7 +155,7 @@ Full verbatim license texts for all direct and transitive frontend runtime depen
 
 ## 5. Weak Copyleft (MPL-2.0) & Unicode-3.0 Transitive Rust Crates
 
-The following transitive Rust crates are licensed under the **Mozilla Public License 2.0 (MPL-2.0)**. NidusByte uses these crates unmodified as dependencies. In accordance with MPL-2.0 §3.2, the exact version-pinned source code of each crate is publicly available at the links below:
+The following transitive Rust crates are licensed under the **Mozilla Public License 2.0 (MPL-2.0)**. Tarkon uses these crates unmodified as dependencies. In accordance with MPL-2.0 §3.2, the exact version-pinned source code of each crate is publicly available at the links below:
 
 | Crate | Version | License | Version-Pinned Source (crates.io) | Upstream Repository |
 |---|---|---|---|---|

@@ -77,7 +77,7 @@ export function ApiServerPage({
 
   const templateSnippets: Record<IntegrationTemplate, string> = {
     curl: `curl ${baseUrl}/models \\\n  -H "Authorization: Bearer ${keyPlaceholder}"`,
-    vscode: `// VS Code Continue (~/.continue/config.json) or Cline\n{\n  "models": [\n    {\n      "title": "NidusByte Local",\n      "provider": "openai",\n      "model": "local-model",\n      "apiBase": "${baseUrl}",\n      "apiKey": "${keyPlaceholder}"\n    }\n  ]\n}`,
+    vscode: `// VS Code Continue (~/.continue/config.json) or Cline\n{\n  "models": [\n    {\n      "title": "Tarkon Local",\n      "provider": "openai",\n      "model": "local-model",\n      "apiBase": "${baseUrl}",\n      "apiKey": "${keyPlaceholder}"\n    }\n  ]\n}`,
     python: `from openai import OpenAI\n\nclient = OpenAI(\n    base_url="${baseUrl}",\n    api_key="${keyPlaceholder}",\n)\n\nresp = client.chat.completions.create(\n    model="local-model",\n    messages=[{"role": "user", "content": "Hello from Python!"}],\n)\nprint(resp.choices[0].message.content)`,
     node: `import OpenAI from "openai";\n\nconst client = new OpenAI({\n  baseURL: "${baseUrl}",\n  apiKey: "${keyPlaceholder}",\n});\n\nconst resp = await client.chat.completions.create({\n  model: "local-model",\n  messages: [{ role: "user", content: "Hello from Node.js!" }],\n});\nconsole.log(resp.choices[0].message.content);`,
   };
