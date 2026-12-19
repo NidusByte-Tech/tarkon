@@ -49,4 +49,4 @@ Even when an export is permitted, **you remain solely responsible** for complyin
 ## 4. Reporting License Metadata Issues
 
 Tarkon relies on metadata published by model authors on Hugging Face Hub. If you encounter inaccurate license metadata for a model, please report it to the upstream model publisher on Hugging Face Hub. If you discover a bug in Tarkon's license enforcement logic, please open an issue at:
-- https://github.com/berksemerci/tarkon/issues
+- https://github.com/NidusByte-Tech/tarkon/issues

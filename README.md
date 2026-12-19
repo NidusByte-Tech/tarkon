@@ -13,8 +13,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/berksemerci/tarkon/releases/latest"><img src="https://img.shields.io/github/v/release/berksemerci/tarkon?include_prereleases&style=flat-square&color=133930&label=Release" alt="Latest Release" /></a>
-  <a href="https://github.com/berksemerci/tarkon/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/berksemerci/tarkon/ci.yml?branch=main&style=flat-square&label=CI" alt="CI Status" /></a>
+  <a href="https://github.com/NidusByte-Tech/tarkon/releases/latest"><img src="https://img.shields.io/github/v/release/NidusByte-Tech/tarkon?include_prereleases&style=flat-square&color=133930&label=Release" alt="Latest Release" /></a>
+  <a href="https://github.com/NidusByte-Tech/tarkon/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/NidusByte-Tech/tarkon/ci.yml?branch=main&style=flat-square&label=CI" alt="CI Status" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-133930?style=flat-square" alt="License: Apache-2.0" /></a>
   <img src="https://img.shields.io/badge/Platforms-Windows%20x64%20%7C%20Linux%20x64%20%7C%20macOS%20Apple%20Silicon-1E2927?style=flat-square" alt="Target Platforms" />
   <a href="https://buymeacoffee.com/berksemerci"><img src="https://img.shields.io/badge/Support-Buy%20Me%20a%20Coffee-E2B969?style=flat-square&logo=buymeacoffee&logoColor=141311" alt="Buy Me a Coffee" /></a>
@@ -177,8 +177,14 @@
   </tr>
 </table>
 
+<p align="center">
+  <img src="docs/screenshots/lan-web-studio.png" alt="Private LAN Web Studio Browser UI" width="760" />
+  <br />
+  <em>Self-contained offline Private LAN Web Studio served directly from your local machine to browsers on your network.</em>
+</p>
+
 ### 6. Dual Corporate Themes, Native System Integration & Updates
-- **Dual Corporate Themes & Bilingual UI:** Instant switching between **Dark Forest** (`#1E2927` with Pale Jade `#EBFAF7` text and jade accents) and **Pale Jade Light** (`#EBFAF7` with Tarkon Green `#133930` accents), plus instant **English (`EN`) / Turkish (`TR`)** localization.
+- **Dual Corporate Themes & Bilingual UI:** Instant switching between **Dark Forest** (`#1F2423` with Pale Jade `#EEF9F7` text and jade accents) and **Pale Jade Light** (`#EEF9F7` with `#1F2423` text and Tarkon Green `#133930` accents), plus instant **English (`EN`) / Turkish (`TR`)** localization.
 - **Native System Integration & Backups:** Minimize-to-System-Tray, opt-in OS login autostart, `.gguf` file association, floating **`Ctrl+K` Command Palette**, OS Keychain Hugging Face token storage, and SHA-256 verified full workspace backup & restore (excluding keychain secrets).
 - **Dedicated About & Updates:** Built-in GitHub Releases update checker, platform & build metadata, Apache-2.0 license, and project links.
 
@@ -278,7 +284,7 @@ See [`docs/ROADMAP.md`](docs/ROADMAP.md) and [`CHANGELOG.md`](CHANGELOG.md) for 
 
 ## Download & Installation
 
-Prebuilt native installers for **Windows x64** (`.exe` / `.msi`), **Linux x64** (`.deb` / `.AppImage`), and **macOS Apple Silicon** (`.dmg`) — along with standalone `tarkon-cli` archives, `SHA256SUMS`, and `sbom.cdx.json` — are published on the [**GitHub Releases**](https://github.com/berksemerci/tarkon/releases) page.
+Prebuilt native installers for **Windows x64** (`.exe` / `.msi`), **Linux x64** (`.deb` / `.AppImage`), and **macOS Apple Silicon** (`.dmg`) — along with standalone `tarkon-cli` archives, `SHA256SUMS`, and `sbom.cdx.json` — are published on the [**GitHub Releases**](https://github.com/NidusByte-Tech/tarkon/releases) page.
 
 - **Packaging Manifests:** [`packaging/winget/NidusByte.Tarkon.yaml`](packaging/winget/NidusByte.Tarkon.yaml) (WinGet), [`packaging/homebrew/tarkon.rb`](packaging/homebrew/tarkon.rb) (Homebrew Cask), [`packaging/flathub/io.nidusbyte.tarkon.yml`](packaging/flathub/io.nidusbyte.tarkon.yml) (Flathub).
 - **Upgrading from NidusByte (`≤ v1.2.0`):** Tarkon (`v1.2.1+`) automatically preserves existing `nidusbyte` local data directories, downloaded models, settings, and OS keychain tokens.

@@ -3,13 +3,13 @@ PackageIdentifier: NidusByte.Tarkon
 PackageVersion: 1.2.2
 PackageLocale: en-US
 Publisher: Berk Semerci
-PublisherUrl: https://github.com/berksemerci/tarkon
-PublisherSupportUrl: https://github.com/berksemerci/tarkon/issues
+PublisherUrl: https://github.com/NidusByte-Tech/tarkon
+PublisherSupportUrl: https://github.com/NidusByte-Tech/tarkon/issues
 Author: Berk Semerci
 PackageName: Tarkon
-PackageUrl: https://github.com/berksemerci/tarkon
+PackageUrl: https://github.com/NidusByte-Tech/tarkon
 License: Apache-2.0
-LicenseUrl: https://github.com/berksemerci/tarkon/blob/main/LICENSE
+LicenseUrl: https://github.com/NidusByte-Tech/tarkon/blob/main/LICENSE
 Copyright: Copyright (c) 2026 Berk Semerci & NidusByte Contributors
 ShortDescription: Local-first AI workspace for hardware-aware model discovery, installation, and offline execution.
 Description: >-
@@ -27,11 +27,11 @@ Tags:
   - huggingface
   - openai-compatible
   - offline
-ReleaseNotesUrl: https://github.com/berksemerci/tarkon/releases/tag/v1.2.2
+ReleaseNotesUrl: https://github.com/NidusByte-Tech/tarkon/releases/tag/v1.2.2
 InstallerType: nullsoft
 Installers:
   - Architecture: x64
-    InstallerUrl: https://github.com/berksemerci/tarkon/releases/download/v1.2.2/Tarkon_1.2.2_x64-setup.exe
+    InstallerUrl: https://github.com/NidusByte-Tech/tarkon/releases/download/v1.2.2/Tarkon_1.2.2_x64-setup.exe
     # Fill InstallerSha256 from SHA256SUMS-Windows.txt after v1.2.2 GitHub Release publishes
     InstallerSha256: REPLACE_WITH_SHA256_FROM_RELEASE_SHA256SUMS
 ManifestType: singleton

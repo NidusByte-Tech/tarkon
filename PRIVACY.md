@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-19  
 **Data Controller / Maintainer:** Berk Semerci & NidusByte Contributors  
-**Repository:** https://github.com/berksemerci/tarkon
+**Repository:** https://github.com/NidusByte-Tech/tarkon
 
 Tarkon (by NidusByte) is designed from the ground up with **Privacy by Design** and **Zero Telemetry**. The project does not operate user accounts, analytics servers, crash-collection endpoints, or cloud inference backends.
 
@@ -67,4 +67,4 @@ If you interact with third-party services through Tarkon (such as Hugging Face H
 ## 6. Contact
 
 For privacy questions or compliance inquiries, please open an issue at:
-- https://github.com/berksemerci/tarkon/issues
+- https://github.com/NidusByte-Tech/tarkon/issues

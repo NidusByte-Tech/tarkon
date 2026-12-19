@@ -1,7 +1,7 @@
 # Tarkon (by NidusByte) Disclaimer & Limitation of Liability
 
 **Effective Date:** 2026-12-19  
-**Project:** Tarkon by NidusByte (`https://github.com/berksemerci/tarkon`)
+**Project:** Tarkon by NidusByte (`https://github.com/NidusByte-Tech/tarkon`)
 
 ---
 

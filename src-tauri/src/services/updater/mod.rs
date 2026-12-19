@@ -12,7 +12,7 @@ use tokio::io::AsyncWriteExt;
 use crate::domain::{AppError, ErrorCode};
 
 pub const DEFAULT_GITHUB_API_BASE: &str = "https://api.github.com";
-const REPO_SLUG: &str = "berksemerci/tarkon";
+const REPO_SLUG: &str = "NidusByte-Tech/tarkon";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -105,7 +105,7 @@ pub async fn download_and_open_update(
     }
 
     let trimmed = download_url.trim();
-    if !trimmed.starts_with("https://github.com/berksemerci/tarkon/releases/download/") {
+    if !trimmed.starts_with("https://github.com/NidusByte-Tech/tarkon/releases/download/") {
         return Err(AppError::invalid_input(
             "Update download URL must point to an official Tarkon GitHub Release asset.",
         ));
@@ -397,10 +397,10 @@ mod tests {
                 "tag_name": "v0.2.0",
                 "name": "Tarkon v0.2.0",
                 "body": "Improved UI and performance.",
-                "html_url": "https://github.com/berksemerci/tarkon/releases/tag/v0.2.0",
+                "html_url": "https://github.com/NidusByte-Tech/tarkon/releases/tag/v0.2.0",
                 "published_at": "2026-12-20T10:00:00Z",
                 "assets": [
-                    {"name": "Tarkon_0.2.0_x64-setup.exe", "browser_download_url": "https://github.com/berksemerci/tarkon/releases/download/v0.2.0/Tarkon_0.2.0_x64-setup.exe"}
+                    {"name": "Tarkon_0.2.0_x64-setup.exe", "browser_download_url": "https://github.com/NidusByte-Tech/tarkon/releases/download/v0.2.0/Tarkon_0.2.0_x64-setup.exe"}
                 ]
             }"#;
             let resp = format!(

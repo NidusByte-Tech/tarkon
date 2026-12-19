@@ -18,8 +18,8 @@
       <li>Opt-in PIN-protected private LAN Web Studio and standalone tarkon-cli</li>
     </ul>
   </description>
-  <url type="homepage">https://github.com/berksemerci/tarkon</url>
-  <url type="bugtracker">https://github.com/berksemerci/tarkon/issues</url>
+  <url type="homepage">https://github.com/NidusByte-Tech/tarkon</url>
+  <url type="bugtracker">https://github.com/NidusByte-Tech/tarkon/issues</url>
   <developer id="io.nidusbyte">
     <name>Berk Semerci</name>
   </developer>

@@ -697,7 +697,7 @@
       "restoreAction": "Restore Backup",
       "backupRestored": "Restore complete: {{files}} files ({{chats}} chats, {{assistants}} assistants).",
       "updatesTitle": "Application Updates (GitHub Releases)",
-      "updatesHint": "Check berksemerci/tarkon on GitHub Releases for newer versions. Blocked automatically when Offline Mode is enabled.",
+      "updatesHint": "Check NidusByte-Tech/tarkon on GitHub Releases for newer versions. Blocked automatically when Offline Mode is enabled.",
       "checkingUpdates": "Checking...",
       "checkUpdatesAction": "Check for Updates",
       "updateAvailableNotice": "New version available: v{{latest}} (Current: v{{current}})",

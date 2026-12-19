@@ -68,5 +68,5 @@ By submitting a Pull Request, you certify that:
 
 ## 4. Reporting Bugs & Security Issues
 
-- **General bugs & feature requests:** https://github.com/berksemerci/tarkon/issues
+- **General bugs & feature requests:** https://github.com/NidusByte-Tech/tarkon/issues
 - **Security vulnerabilities:** Follow [`SECURITY.md`](SECURITY.md) (use private GitHub Security Advisories, never public issues).

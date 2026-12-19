@@ -505,37 +505,37 @@ const EMBEDDED_WEB_UI: &str = r#"<!doctype html>
 <style>
   :root[data-theme="dark"] {
     color-scheme: dark;
-    --bg: #1F2426;
-    --surface: #252B2D;
-    --surface-2: #2C3336;
-    --border: rgba(230, 228, 222, 0.11);
-    --border-strong: rgba(230, 228, 222, 0.24);
-    --fg: #E6E4DE;
-    --fg-2: #B9BDB8;
-    --muted: #8A9092;
-    --accent: #30D5C8;
-    --accent-hover: #49E1D5;
-    --accent-fg: #1A1F21;
-    --accent-soft: rgba(48, 213, 200, 0.13);
-    --code-bg: #181C1E;
-    --shadow: 0 12px 36px rgba(0, 0, 0, 0.35);
+    --bg: #1F2423;
+    --surface: #262C2B;
+    --surface-2: #2E3534;
+    --border: rgba(238, 249, 247, 0.08);
+    --border-strong: rgba(238, 249, 247, 0.18);
+    --fg: #EEF9F7;
+    --fg-2: #B8C8C4;
+    --muted: #81938F;
+    --accent: #3DD6B5;
+    --accent-hover: #5AE2C5;
+    --accent-fg: #1F2423;
+    --accent-soft: rgba(61, 214, 181, 0.14);
+    --code-bg: #181D1C;
+    --shadow: 0 12px 36px rgba(0, 0, 0, 0.38);
   }
   :root[data-theme="light"] {
     color-scheme: light;
-    --bg: #DCD9D2;
-    --surface: #E5E2DB;
-    --surface-2: #D8D5CE;
-    --border: rgba(29, 31, 32, 0.13);
-    --border-strong: rgba(29, 31, 32, 0.25);
-    --fg: #1D1F20;
-    --fg-2: #434644;
-    --muted: #656660;
-    --accent: #59643C;
-    --accent-hover: #495230;
-    --accent-fg: #F3F5EF;
-    --accent-soft: rgba(89, 100, 60, 0.13);
-    --code-bg: #D2CFC7;
-    --shadow: 0 12px 32px rgba(29, 31, 32, 0.12);
+    --bg: #EEF9F7;
+    --surface: #FFFFFF;
+    --surface-2: #F5FBFA;
+    --border: rgba(31, 36, 35, 0.1);
+    --border-strong: rgba(31, 36, 35, 0.22);
+    --fg: #1F2423;
+    --fg-2: #3B4845;
+    --muted: #63716D;
+    --accent: #133930;
+    --accent-hover: #0D2922;
+    --accent-fg: #EEF9F7;
+    --accent-soft: rgba(19, 57, 48, 0.1);
+    --code-bg: #E0EEEB;
+    --shadow: 0 12px 32px rgba(31, 36, 35, 0.12);
   }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
@@ -736,9 +736,9 @@ const EMBEDDED_WEB_UI: &str = r#"<!doctype html>
 <body>
 <header>
   <div class="brand">
-    <div class="brand-badge">NB</div>
+    <div class="brand-badge">TK</div>
     <div>
-      <h1>Nidus<span>Byte</span> LAN</h1>
+      <h1>Tar<span>kon</span> LAN</h1>
       <div class="sub">Local-first private network studio</div>
     </div>
   </div>
@@ -758,9 +758,9 @@ const EMBEDDED_WEB_UI: &str = r#"<!doctype html>
 
 <div id="loginWrap">
   <div id="login">
-    <div class="brand-badge" style="margin:0 auto;width:44px;height:44px;font-size:16px;">NB</div>
+    <div class="brand-badge" style="margin:0 auto;width:44px;height:44px;font-size:16px;">TK</div>
     <h2>Connect to Tarkon LAN</h2>
-    <p>Enter the 6-digit pairing PIN shown in Tarkon → Local API Server.</p>
+    <p>Enter the 6-digit pairing PIN shown in Tarkon → LAN Web.</p>
     <input id="pinInput" maxlength="6" inputmode="numeric" placeholder="000000" autocomplete="off" />
     <div id="err"></div>
     <button id="loginBtn" class="btn-primary" type="button">Connect</button>
