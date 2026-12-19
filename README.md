@@ -131,6 +131,16 @@
       <p align="center"><em>Dedicated AI Engine view with live <code>llama.cpp</code> status, detected backends &amp; manual setup steps</em></p>
     </td>
   </tr>
+  <tr>
+    <td width="50%">
+      <img src="docs/screenshots/widget-dark.png" alt="Floating Spotlight Chat Widget (Dark Forest)" />
+      <p align="center"><em>Opt-in Floating Spotlight Chat Widget — Dark Forest theme</em></p>
+    </td>
+    <td width="50%">
+      <img src="docs/screenshots/widget-light.png" alt="Floating Spotlight Chat Widget (Pale Jade)" />
+      <p align="center"><em>Opt-in Floating Spotlight Chat Widget — Pale Jade light theme</em></p>
+    </td>
+  </tr>
 </table>
 
 ### 4. Real Hardware Intelligence & Reproducible Benchmarks
