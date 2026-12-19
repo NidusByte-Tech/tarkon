@@ -1,8 +1,8 @@
 cask "tarkon" do
   arch arm: "aarch64"
 
-  version "1.2.2"
-  # Fill sha256 from SHA256SUMS-macOS.txt after v1.2.2 GitHub Release publishes
+  version "1.2.3"
+  # Fill sha256 from SHA256SUMS-macOS.txt after v1.2.3 GitHub Release publishes
   sha256 :no_check
 
   url "https://github.com/NidusByte-Tech/tarkon/releases/download/v#{version}/Tarkon_#{version}_#{arch}.dmg",

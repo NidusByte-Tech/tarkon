@@ -2,6 +2,13 @@
 
 All notable changes to **Tarkon (by NidusByte)** are documented in this file.
 
+## [1.2.3] — Organization Updater Fix & Tarkon LAN Web Studio Refresh (2026-12-19)
+
+### Improvements & Fixes
+- **In-App Updater Organization Alignment (`NidusByte-Tech/tarkon`):** Updated the built-in GitHub Releases update checker and installer URL allowlist to `NidusByte-Tech/tarkon` with case-insensitive prefix validation. *(Note: users upgrading from `v1.2.1` or `v1.2.2` should download the `v1.2.3` installer once directly from GitHub Releases due to the repository transfer.)*
+- **Tarkon LAN Web Studio Refresh:** Rebranded the private LAN Web UI header and pairing dialog to **Tarkon LAN (`TK`)** and aligned its dark (`#1F2423`) and light (`#EEF9F7`) themes with the desktop app.
+- **Documentation & Screenshots:** Updated all project/package links to `NidusByte-Tech/tarkon` and refreshed all 19 README screenshots including the Tarkon LAN Web Studio preview.
+
 ## [1.2.2] — Theme Palette Refinement & Repository Alignment (2026-12-19)
 
 ### Improvements & Fixes

@@ -26,6 +26,11 @@
   <launchable type="desktop-id">io.nidusbyte.tarkon.desktop</launchable>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="1.2.3" date="2026-12-19">
+      <description>
+        <p>Tarkon (by NidusByte) v1.2.3 — In-app updater aligned to NidusByte-Tech/tarkon with case-insensitive release asset verification, Tarkon LAN Web Studio rebrand &amp; theme alignment, and refreshed README screenshots.</p>
+      </description>
+    </release>
     <release version="1.2.2" date="2026-12-19">
       <description>
         <p>Tarkon (by NidusByte) v1.2.2 — Dark (#1F2423) and Light (#EEF9F7) theme palette refinement, updated repository URLs, and refreshed Tarkon UI documentation.</p>

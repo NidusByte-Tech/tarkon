@@ -105,7 +105,10 @@ pub async fn download_and_open_update(
     }
 
     let trimmed = download_url.trim();
-    if !trimmed.starts_with("https://github.com/NidusByte-Tech/tarkon/releases/download/") {
+    if !trimmed
+        .to_ascii_lowercase()
+        .starts_with("https://github.com/nidusbyte-tech/tarkon/releases/download/")
+    {
         return Err(AppError::invalid_input(
             "Update download URL must point to an official Tarkon GitHub Release asset.",
         ));
