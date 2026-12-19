@@ -492,11 +492,12 @@ mod tests {
                 let n = socket.read(&mut buf).await.unwrap();
                 let req = String::from_utf8_lossy(&buf[..n]);
                 let resp = if req.starts_with("GET /v1/models") {
-                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 11\r\n\r\n{\"data\":[]}"
+                    "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: 11\r\n\r\n{\"data\":[]}"
                 } else {
-                    "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n"
+                    "HTTP/1.1 404 Not Found\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"
                 };
                 socket.write_all(resp.as_bytes()).await.unwrap();
+                let _ = socket.shutdown().await;
             }
         });
 
