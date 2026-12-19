@@ -2,14 +2,14 @@
   /* Approved TARKON (by NidusByte) Brand Palette */
   --tarkon-green: #133930;
   --tarkon-green-rgb: 19, 57, 48;
-  --tarkon-pale-jade: #ebfaf7;
-  --tarkon-pale-jade-rgb: 235, 250, 247;
-  --tarkon-dark-forest: #1e2927;
-  --tarkon-dark-forest-rgb: 30, 41, 39;
+  --tarkon-pale-jade: #eef9f7;
+  --tarkon-pale-jade-rgb: 238, 249, 247;
+  --tarkon-dark-forest: #1f2423;
+  --tarkon-dark-forest-rgb: 31, 36, 35;
 
   /* Theme Mappings */
   --tarkon-bg-light: var(--tarkon-pale-jade);
-  --tarkon-fg-light: var(--tarkon-green);
+  --tarkon-fg-light: var(--tarkon-dark-forest);
   --tarkon-bg-dark: var(--tarkon-dark-forest);
   --tarkon-fg-dark: var(--tarkon-pale-jade);
 
@@ -26,27 +26,27 @@
   --transition-spring: 260ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Dark Forest Theme (Tarkon Dark Forest #1E2927 & Pale Jade #EBFAF7) */
+/* Dark Forest Theme (Background #1F2423 & Text #EEF9F7) */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg-canvas: #151e1c;
-  --bg-sidebar: #192321;
-  --bg-shell-panel: #192321;
-  --bg-surface: #1e2927;
-  --bg-surface-elevated: #253330;
+  --bg-canvas: #1f2423;
+  --bg-sidebar: #1f2423;
+  --bg-shell-panel: #1f2423;
+  --bg-surface: #262c2b;
+  --bg-surface-elevated: #2e3534;
   --bg-pill-active: rgba(61, 214, 181, 0.14);
-  --bg-hover: rgba(235, 250, 247, 0.055);
-  --border-subtle: rgba(235, 250, 247, 0.07);
-  --border-strong: rgba(235, 250, 247, 0.15);
+  --bg-hover: rgba(238, 249, 247, 0.055);
+  --border-subtle: rgba(238, 249, 247, 0.07);
+  --border-strong: rgba(238, 249, 247, 0.15);
   --border-accent-soft: rgba(61, 214, 181, 0.28);
 
-  --text-primary: #ebfaf7;
-  --text-secondary: #b5ccc7;
-  --text-muted: #7f9993;
+  --text-primary: #eef9f7;
+  --text-secondary: #b8c8c4;
+  --text-muted: #81938f;
 
   --accent-primary: #3dd6b5;
   --accent-primary-hover: #5ae2c5;
-  --accent-primary-fg: #133930;
+  --accent-primary-fg: #1f2423;
   --accent-primary-soft: rgba(61, 214, 181, 0.13);
 
   --accent-secondary: #7ec8ba;
@@ -55,52 +55,52 @@
   --status-info-fg: #3dd6b5;
   --status-live-fg: #34d399;
   --status-live-bg: rgba(52, 211, 153, 0.13);
-  --status-muted-bg: rgba(235, 250, 247, 0.07);
+  --status-muted-bg: rgba(238, 249, 247, 0.07);
   --status-warn-fg: #e2b969;
   --status-warn-bg: rgba(226, 185, 105, 0.12);
   --status-error-fg: #f87171;
   --status-error-bg: rgba(248, 113, 113, 0.12);
-  --ring-track: rgba(235, 250, 247, 0.08);
+  --ring-track: rgba(238, 249, 247, 0.08);
 
-  --shadow-shell: 0 10px 30px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(235, 250, 247, 0.04);
-  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(235, 250, 247, 0.04);
-  --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(235, 250, 247, 0.07);
+  --shadow-shell: 0 10px 30px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(238, 249, 247, 0.04);
+  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(238, 249, 247, 0.04);
+  --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.64), inset 0 1px 0 rgba(238, 249, 247, 0.07);
   --focus-ring: #3dd6b5;
 
   /* Refined Liquid Glass — Tarkon Dark Forest */
-  --glass-sidebar-bg: rgba(25, 35, 33, 0.84);
-  --glass-surface-bg: rgba(30, 41, 39, 0.78);
-  --glass-modal-bg: rgba(24, 34, 32, 0.9);
-  --glass-pill-bg: rgba(235, 250, 247, 0.05);
+  --glass-sidebar-bg: rgba(31, 36, 35, 0.86);
+  --glass-surface-bg: rgba(38, 44, 43, 0.8);
+  --glass-modal-bg: rgba(31, 36, 35, 0.92);
+  --glass-pill-bg: rgba(238, 249, 247, 0.05);
   --glass-active-bg: rgba(61, 214, 181, 0.14);
-  --glass-border: rgba(235, 250, 247, 0.075);
-  --glass-highlight: rgba(235, 250, 247, 0.045);
+  --glass-border: rgba(238, 249, 247, 0.075);
+  --glass-highlight: rgba(238, 249, 247, 0.045);
   --ambient-mesh: radial-gradient(720px circle at 10% 6%, rgba(61, 214, 181, 0.06), transparent 60%),
     radial-gradient(620px circle at 90% 94%, rgba(19, 57, 48, 0.16), transparent 62%);
 }
 
-/* Pale Jade Theme (Tarkon Pale Jade #EBFAF7 & Tarkon Green #133930) */
+/* Pale Jade Theme (Background #EEF9F7 & Text #1F2423) */
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg-canvas: #dff2ee;
-  --bg-sidebar: #ebfaf7;
-  --bg-shell-panel: #ebfaf7;
+  --bg-canvas: #eef9f7;
+  --bg-sidebar: #eef9f7;
+  --bg-shell-panel: #eef9f7;
   --bg-surface: #ffffff;
-  --bg-surface-elevated: #f2fbf9;
-  --bg-pill-active: #d7ede8;
-  --bg-hover: rgba(19, 57, 48, 0.055);
-  --border-subtle: rgba(19, 57, 48, 0.1);
-  --border-strong: rgba(19, 57, 48, 0.22);
+  --bg-surface-elevated: #f5fbfa;
+  --bg-pill-active: #dbe9e6;
+  --bg-hover: rgba(31, 36, 35, 0.055);
+  --border-subtle: rgba(31, 36, 35, 0.1);
+  --border-strong: rgba(31, 36, 35, 0.22);
   --border-accent-soft: rgba(19, 57, 48, 0.26);
 
-  --text-primary: #133930;
-  --text-secondary: #2b5249;
-  --text-muted: #587870;
+  --text-primary: #1f2423;
+  --text-secondary: #3b4845;
+  --text-muted: #63716d;
 
   /* WCAG 2.2 AA accessible Tarkon Green accents */
   --accent-primary: #133930;
   --accent-primary-hover: #0d2922;
-  --accent-primary-fg: #ebfaf7;
+  --accent-primary-fg: #eef9f7;
   --accent-primary-soft: rgba(19, 57, 48, 0.1);
 
   --accent-secondary: #1e594b;
@@ -109,25 +109,25 @@
   --status-info-fg: #133930;
   --status-live-fg: #15803d;
   --status-live-bg: rgba(21, 128, 61, 0.1);
-  --status-muted-bg: rgba(19, 57, 48, 0.06);
+  --status-muted-bg: rgba(31, 36, 35, 0.06);
   --status-warn-fg: #8c4a12;
   --status-warn-bg: rgba(140, 74, 18, 0.1);
   --status-error-fg: #b91c1c;
   --status-error-bg: rgba(185, 28, 28, 0.09);
-  --ring-track: rgba(19, 57, 48, 0.1);
+  --ring-track: rgba(31, 36, 35, 0.1);
 
-  --shadow-shell: 0 8px 28px rgba(19, 57, 48, 0.07), 0 1px 2px rgba(19, 57, 48, 0.04);
-  --shadow-card: 0 2px 8px rgba(19, 57, 48, 0.05), 0 1px 2px rgba(19, 57, 48, 0.03);
-  --shadow-modal: 0 24px 64px rgba(19, 57, 48, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  --shadow-shell: 0 8px 28px rgba(31, 36, 35, 0.07), 0 1px 2px rgba(31, 36, 35, 0.04);
+  --shadow-card: 0 2px 8px rgba(31, 36, 35, 0.05), 0 1px 2px rgba(31, 36, 35, 0.03);
+  --shadow-modal: 0 24px 64px rgba(31, 36, 35, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.5);
   --focus-ring: #133930;
 
   /* Refined Liquid Glass — Tarkon Pale Jade */
-  --glass-sidebar-bg: rgba(235, 250, 247, 0.88);
-  --glass-surface-bg: rgba(242, 251, 249, 0.86);
-  --glass-modal-bg: rgba(235, 250, 247, 0.94);
-  --glass-pill-bg: rgba(19, 57, 48, 0.045);
+  --glass-sidebar-bg: rgba(238, 249, 247, 0.9);
+  --glass-surface-bg: rgba(245, 251, 250, 0.88);
+  --glass-modal-bg: rgba(238, 249, 247, 0.95);
+  --glass-pill-bg: rgba(31, 36, 35, 0.045);
   --glass-active-bg: rgba(19, 57, 48, 0.11);
-  --glass-border: rgba(19, 57, 48, 0.12);
+  --glass-border: rgba(31, 36, 35, 0.12);
   --glass-highlight: rgba(255, 255, 255, 0.48);
   --ambient-mesh: radial-gradient(720px circle at 12% 8%, rgba(19, 57, 48, 0.055), transparent 60%),
     radial-gradient(620px circle at 88% 92%, rgba(30, 89, 75, 0.045), transparent 62%);

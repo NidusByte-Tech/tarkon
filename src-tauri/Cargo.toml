@@ -1,6 +1,6 @@
 [package]
 name = "tarkon"
-version = "1.2.1"
+version = "1.2.2"
 default-run = "tarkon"
 description = "Tarkon (by NidusByte) — Local AI model discovery, installation, and management desktop app"
 authors = ["NidusByte Contributors"]

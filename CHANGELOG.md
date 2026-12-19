@@ -2,6 +2,12 @@
 
 All notable changes to **Tarkon (by NidusByte)** are documented in this file.
 
+## [1.2.2] — Theme Palette Refinement & Repository Alignment (2026-12-19)
+
+### Improvements & Fixes
+- **Dark & Light Theme Contrast Refinement:** Updated `src/styles/tokens.css` so the Dark theme uses `#1F2423` background with `#EEF9F7` primary text (and harmonized `#262C2B`/`#2E3534` surfaces), while the Light theme uses `#EEF9F7` background with `#1F2423` primary text.
+- **Repository & Documentation Updates:** Updated repository links to `berksemerci/tarkon`, refreshed Tarkon UI & Spotlight widget screenshots, and stabilized loopback health fallback mock server tests.
+
 ## [1.2.1] — Tarkon (by NidusByte) Brand Identity & Theme Refresh (2026-12-19)
 
 ### Highlights
