@@ -16,7 +16,11 @@ This document tracks how NidusByte is verified across stages (see [`docs/PROJECT
 
 ## Running Tests Locally
 
+The translation catalog check uses only the Python 3 standard library. It verifies
+that English and Turkish have matching leaf keys and interpolation variable names.
+
 ```bash
+python3 scripts/test_locale_catalogs.py
 corepack pnpm typecheck
 corepack pnpm lint
 corepack pnpm test
