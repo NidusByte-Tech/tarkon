@@ -15,6 +15,11 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import {
+  BUTTON_PRIMARY,
+  BUTTON_SECONDARY,
+  BUTTON_SECONDARY_SM,
+} from "@/components/controlStyles";
 import { formatBytes } from "@/lib/format/bytes";
 import type {
   HardwareSnapshot,
@@ -227,7 +232,7 @@ export function OnboardingModal({
                   type="button"
                   disabled={isScanningHardware}
                   onClick={() => void onScanHardware(true)}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)] disabled:opacity-60"
+                  className={`${BUTTON_SECONDARY_SM} shrink-0`}
                 >
                   <RefreshCw
                     className={`h-3.5 w-3.5 ${isScanningHardware ? "animate-spin" : ""}`}
@@ -372,7 +377,7 @@ export function OnboardingModal({
             <button
               type="button"
               onClick={() => setStep((prev) => (prev === 3 ? 2 : 1))}
-              className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)]"
+              className={BUTTON_SECONDARY}
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t("onboarding.back")}</span>
@@ -386,7 +391,7 @@ export function OnboardingModal({
               <button
                 type="button"
                 onClick={() => setStep((prev) => (prev === 1 ? 2 : 3))}
-                className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-[var(--accent-primary-fg)] hover:bg-[var(--accent-primary-hover)]"
+                className={BUTTON_PRIMARY}
               >
                 <span>{t("onboarding.next")}</span>
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -396,14 +401,14 @@ export function OnboardingModal({
                 <button
                   type="button"
                   onClick={() => onComplete(undefined)}
-                  className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  className={BUTTON_SECONDARY}
                 >
                   {t("onboarding.finishOverview")}
                 </button>
                 <button
                   type="button"
                   onClick={handleFinish}
-                  className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-[var(--accent-primary-fg)] hover:bg-[var(--accent-primary-hover)]"
+                  className={BUTTON_PRIMARY}
                 >
                   <span>{t("onboarding.finish")}</span>
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />

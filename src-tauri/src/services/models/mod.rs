@@ -276,3 +276,195 @@ pub fn delete_installed_model(
 
     Ok(true)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Minimal file that passes the GGUF magic check; it is not a loadable model.
+    fn write_fake_gguf(path: &Path, payload: &[u8]) {
+        let mut bytes = b"GGUF".to_vec();
+        bytes.extend_from_slice(payload);
+        std::fs::write(path, bytes).unwrap();
+    }
+
+    #[test]
+    fn hashes_in_streaming_chunks_and_checks_the_format_header() {
+        let dir = tempfile::tempdir().unwrap();
+        let gguf = dir.path().join("big.gguf");
+        // Larger than one 64 KiB read so the multi-chunk path is exercised.
+        write_fake_gguf(&gguf, &vec![7u8; HASH_BUFFER_SIZE * 2 + 123]);
+
+        let (sha256, size, valid) = compute_file_sha256_and_check_gguf(&gguf).unwrap();
+        let expected = format!("{:x}", Sha256::digest(std::fs::read(&gguf).unwrap()));
+        assert_eq!(sha256, expected);
+        assert_eq!(size, (HASH_BUFFER_SIZE * 2 + 123 + 4) as u64);
+        assert!(valid);
+
+        let not_gguf = dir.path().join("renamed.gguf");
+        std::fs::write(&not_gguf, b"PK\x03\x04 definitely a zip").unwrap();
+        let (_, _, valid) = compute_file_sha256_and_check_gguf(&not_gguf).unwrap();
+        assert!(!valid);
+
+        let empty = dir.path().join("empty.onnx");
+        std::fs::write(&empty, b"").unwrap();
+        let (_, size, valid) =
+            compute_file_sha256_and_validate_format(&empty, ArtifactFormat::Onnx).unwrap();
+        assert_eq!(size, 0);
+        assert!(!valid);
+
+        let err = compute_file_sha256_and_check_gguf(&dir.path().join("missing.gguf"))
+            .expect_err("missing file");
+        assert_eq!(err.code, ErrorCode::InvalidInput);
+    }
+
+    #[test]
+    fn imports_a_local_gguf_in_place_with_local_provenance() {
+        let external = tempfile::tempdir().unwrap();
+        let models_root = tempfile::tempdir().unwrap();
+        let source = external.path().join("tiny-model.Q4_K_M.gguf");
+        write_fake_gguf(&source, b"weights");
+
+        let manifest =
+            import_local_gguf(models_root.path(), &format!("  {}  ", source.display())).unwrap();
+
+        assert_eq!(manifest.provenance, ModelProvenance::Local);
+        assert_eq!(manifest.commit_sha, "local");
+        assert_eq!(manifest.repo_id, "local/tiny-model.Q4_K_M.gguf");
+        assert_eq!(manifest.format, ArtifactFormat::Gguf);
+        assert_eq!(manifest.quantization.as_deref(), Some("Q4_K_M"));
+        assert_eq!(manifest.total_size_bytes, 11);
+        assert_eq!(manifest.files.len(), 1);
+        // A local file was hashed locally; that is not a source-verified hash.
+        assert!(!manifest.files[0].source_hash_verified);
+        assert_eq!(
+            manifest.id,
+            format!("local-{}", &manifest.files[0].sha256[..12])
+        );
+
+        // The model is referenced where it lives, never copied into the managed store.
+        assert!(source.is_file());
+        let install_dir = PathBuf::from(&manifest.install_dir);
+        assert!(install_dir.starts_with(models_root.path()));
+        let stored: Vec<_> = std::fs::read_dir(&install_dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().to_string())
+            .collect();
+        assert_eq!(stored, vec!["manifest.json".to_string()]);
+
+        let listed = list_installed_models(models_root.path()).unwrap();
+        assert_eq!(listed, vec![manifest]);
+    }
+
+    #[test]
+    fn rejects_imports_that_are_missing_mislabelled_or_unsupported() {
+        let dir = tempfile::tempdir().unwrap();
+        let models_root = tempfile::tempdir().unwrap();
+
+        let fake = dir.path().join("fake.gguf");
+        std::fs::write(&fake, b"not a gguf header").unwrap();
+        let script = dir.path().join("run.py");
+        std::fs::write(&script, b"print('hi')").unwrap();
+
+        for source in [
+            String::new(),
+            "   ".to_string(),
+            dir.path().join("missing.gguf").display().to_string(),
+            dir.path().display().to_string(),
+            fake.display().to_string(),
+            script.display().to_string(),
+        ] {
+            let err = import_local_gguf(models_root.path(), &source).expect_err(&source);
+            assert_eq!(err.code, ErrorCode::InvalidInput, "{source}");
+        }
+        assert!(list_installed_models(models_root.path())
+            .unwrap()
+            .is_empty());
+    }
+
+    #[test]
+    fn listing_skips_corrupt_manifests_and_tolerates_a_missing_root() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(list_installed_models(&dir.path().join("never-created"))
+            .unwrap()
+            .is_empty());
+
+        let external = tempfile::tempdir().unwrap();
+        let source = external.path().join("ok.gguf");
+        write_fake_gguf(&source, b"ok");
+        let manifest = import_local_gguf(dir.path(), &source.display().to_string()).unwrap();
+
+        let broken = dir.path().join("hf").join("broken");
+        std::fs::create_dir_all(&broken).unwrap();
+        std::fs::write(broken.join("manifest.json"), b"{ truncated").unwrap();
+        // A leftover temp file from an interrupted write is not a manifest.
+        std::fs::write(broken.join("manifest.json.tmp"), b"{}").unwrap();
+
+        let listed = list_installed_models(dir.path()).unwrap();
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].id, manifest.id);
+    }
+
+    #[test]
+    fn deleting_a_local_import_requires_confirmation_and_keeps_the_users_file() {
+        let external = tempfile::tempdir().unwrap();
+        let models_root = tempfile::tempdir().unwrap();
+        let source = external.path().join("keep-me.gguf");
+        write_fake_gguf(&source, b"precious");
+        let manifest =
+            import_local_gguf(models_root.path(), &source.display().to_string()).unwrap();
+
+        let err = delete_installed_model(models_root.path(), &manifest.id, false)
+            .expect_err("unconfirmed delete");
+        assert_eq!(err.code, ErrorCode::InvalidInput);
+        assert_eq!(list_installed_models(models_root.path()).unwrap().len(), 1);
+
+        let err = delete_installed_model(models_root.path(), "no-such-model", true)
+            .expect_err("unknown model");
+        assert_eq!(err.code, ErrorCode::NotFound);
+
+        assert!(delete_installed_model(models_root.path(), &manifest.id, true).unwrap());
+        assert!(list_installed_models(models_root.path())
+            .unwrap()
+            .is_empty());
+        assert!(!PathBuf::from(&manifest.install_dir).exists());
+        assert!(
+            source.is_file(),
+            "external model file must never be deleted"
+        );
+    }
+
+    #[test]
+    fn refuses_to_delete_when_a_manifest_points_outside_the_models_root() {
+        // Everything this test could ever delete lives inside `sandbox`: the models root is
+        // nested two levels down so that even its parent directories are throwaway folders.
+        let sandbox = tempfile::tempdir().unwrap();
+        let models_root = sandbox.path().join("level1").join("level2").join("models");
+        std::fs::create_dir_all(&models_root).unwrap();
+        let outside = sandbox.path().join("outside");
+        std::fs::create_dir_all(&outside).unwrap();
+        let victim = outside.join("important.txt");
+        std::fs::write(&victim, b"do not delete").unwrap();
+
+        let source = sandbox.path().join("m.gguf");
+        write_fake_gguf(&source, b"m");
+        let mut manifest = import_local_gguf(&models_root, &source.display().to_string()).unwrap();
+        let real_install_dir = PathBuf::from(&manifest.install_dir);
+
+        for hostile in [
+            outside.clone(),
+            models_root.clone(),
+            models_root.join("local").join(".."),
+            models_root.join(".."),
+        ] {
+            manifest.install_dir = hostile.to_string_lossy().to_string();
+            write_manifest_atomic(&real_install_dir, &manifest).unwrap();
+
+            let err = delete_installed_model(&models_root, &manifest.id, true)
+                .expect_err("hostile install_dir");
+            assert_eq!(err.code, ErrorCode::InvalidInput, "{}", hostile.display());
+            assert!(victim.is_file());
+            assert!(real_install_dir.join("manifest.json").is_file());
+        }
+    }
+}

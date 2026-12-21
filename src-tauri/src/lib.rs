@@ -74,28 +74,13 @@ pub fn run() {
                 .tooltip("Tarkon — Local AI by NidusByte")
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id.as_ref() {
-                    "show" => {
-                        if let Some(widget) = app.get_webview_window("widget") {
-                            let _ = widget.hide();
-                        }
-                        if let Some(window) = app.get_webview_window("main") {
-                            let _ = window.show();
-                            let _ = window.unminimize();
-                            let _ = window.set_focus();
-                        }
-                    }
+                    "show" => commands::show_main_window(app),
                     "hide" => {
                         if let Some(window) = app.get_webview_window("main") {
                             let _ = window.hide();
                         }
                     }
-                    "quit" => {
-                        if let Some(state) = app.try_state::<AppState>() {
-                            state.downloads.cancel_paused_on_exit();
-                            let _ = state.runtime.stop_model();
-                        }
-                        app.exit(0);
-                    }
+                    "quit" => commands::request_quit(app),
                     _ => {}
                 })
                 .on_tray_icon_event(|tray, event| {
@@ -105,15 +90,7 @@ pub fn run() {
                         ..
                     } = event
                     {
-                        let app = tray.app_handle();
-                        if let Some(widget) = app.get_webview_window("widget") {
-                            let _ = widget.hide();
-                        }
-                        if let Some(window) = app.get_webview_window("main") {
-                            let _ = window.show();
-                            let _ = window.unminimize();
-                            let _ = window.set_focus();
-                        }
+                        commands::show_main_window(tray.app_handle());
                     }
                 });
 
@@ -122,6 +99,10 @@ pub fn run() {
             }
 
             let _ = tray_builder.build(app)?;
+
+            if let Some(window) = app.get_webview_window("main") {
+                adapters::window_chrome::apply_frameless_chrome(&window);
+            }
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -133,17 +114,20 @@ pub fn run() {
                     .try_state::<AppState>()
                     .and_then(|s| s.settings.lock().ok().map(|g| g.minimize_to_tray))
                     .unwrap_or(false);
+                // The app only exits through `request_quit`, which warns about running work;
+                // letting the window be destroyed would leave a hidden widget window (and the
+                // process) alive with no main window to restore.
+                api.prevent_close();
                 if minimize_to_tray {
-                    api.prevent_close();
                     let _ = window.hide();
-                } else if let Some(state) = window.try_state::<AppState>() {
-                    state.downloads.cancel_paused_on_exit();
-                    let _ = state.runtime.stop_model();
+                } else {
+                    commands::request_quit(window.app_handle());
                 }
             }
         })
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
+            commands::app_quit,
             commands::app_check_update,
             commands::app_download_update,
             commands::settings_get,

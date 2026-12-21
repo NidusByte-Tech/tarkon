@@ -20,6 +20,15 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import {
+  BUTTON_DANGER_SM,
+  BUTTON_DANGER_XS,
+  BUTTON_PRIMARY,
+  BUTTON_PRIMARY_SM,
+  BUTTON_PRIMARY_XS,
+  BUTTON_SECONDARY,
+  BUTTON_SECONDARY_SM,
+} from "@/components/controlStyles";
 import { EmptyState } from "@/components/EmptyState";
 import { formatBytes } from "@/lib/format/bytes";
 import { ipcClient } from "@/lib/ipc/client";
@@ -191,7 +200,7 @@ export function MyModelsPage({
             <button
               type="submit"
               disabled={isImporting || !localPath.trim()}
-              className="inline-flex h-9 items-center justify-center rounded-full border border-transparent bg-[var(--accent-primary)] px-4 text-xs font-semibold text-[var(--accent-primary-fg)] transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
+              className={BUTTON_PRIMARY}
             >
               {isImporting
                 ? t("pages.models.importing")
@@ -356,7 +365,7 @@ export function MyModelsPage({
                             if (rep) setGgufReport(rep);
                           })
                         }
-                        className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                        className={BUTTON_SECONDARY_SM}
                       >
                         <Cpu className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{t("pages.models.inspectGguf")}</span>
@@ -375,7 +384,7 @@ export function MyModelsPage({
                             })
                             .finally(() => setExportingModelId(null));
                         }}
-                        className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] disabled:opacity-50"
+                        className={BUTTON_SECONDARY_SM}
                       >
                         {exportingModelId === model.id ? (
                           <RefreshCw
@@ -403,7 +412,7 @@ export function MyModelsPage({
                             }
                           })
                         }
-                        className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] disabled:opacity-50"
+                        className={BUTTON_SECONDARY_SM}
                       >
                         <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{t("pages.models.checkUpdate")}</span>
@@ -413,7 +422,7 @@ export function MyModelsPage({
                     <button
                       type="button"
                       onClick={() => setConfirmDeleteId(model.id)}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--status-error-fg)] transition-colors hover:border-[var(--status-error-fg)] hover:bg-[var(--status-error-bg)]"
+                      className={BUTTON_DANGER_SM}
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{t("pages.models.delete")}</span>
@@ -439,7 +448,7 @@ export function MyModelsPage({
                       <button
                         type="button"
                         onClick={() => void onInstallUpdate(updateInfo)}
-                        className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-2.5 py-1 text-[11px] font-semibold text-[var(--accent-primary-fg)]"
+                        className={BUTTON_PRIMARY_XS}
                       >
                         <Download className="h-3 w-3" aria-hidden="true" />
                         <span>{t("pages.models.installNewRevision")}</span>
@@ -509,7 +518,7 @@ export function MyModelsPage({
                   <button
                     type="button"
                     onClick={() => setConfirmDeleteId(null)}
-                    className="inline-flex h-9 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                    className={BUTTON_SECONDARY}
                   >
                     {t("pages.models.cancelDelete")}
                   </button>
@@ -557,7 +566,7 @@ export function MyModelsPage({
               type="button"
               disabled={models.length === 0}
               onClick={() => setShowAssistantForm((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-primary-fg)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
+              className={BUTTON_PRIMARY_SM}
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t("pages.models.newAssistant")}</span>
@@ -631,13 +640,13 @@ export function MyModelsPage({
                   <button
                     type="button"
                     onClick={() => setShowAssistantForm(false)}
-                    className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] px-3 py-1.5 text-xs text-[var(--text-secondary)]"
+                    className={BUTTON_SECONDARY_SM}
                   >
                     {t("pages.models.cancelDelete")}
                   </button>
                   <button
                     type="submit"
-                    className="rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-primary-fg)]"
+                    className={BUTTON_PRIMARY_SM}
                   >
                     {t("pages.settings.hfTokenSave")}
                   </button>
@@ -678,7 +687,7 @@ export function MyModelsPage({
                       <button
                         type="button"
                         onClick={() => void onLaunchAssistant(asst)}
-                        className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-2.5 py-1 text-[11px] font-semibold text-[var(--accent-primary-fg)] hover:bg-[var(--accent-primary-hover)]"
+                        className={BUTTON_PRIMARY_XS}
                       >
                         <Play className="h-3 w-3" aria-hidden="true" />
                         <span>{t("pages.models.launchAssistant")}</span>
@@ -688,7 +697,7 @@ export function MyModelsPage({
                       <button
                         type="button"
                         onClick={() => void onDeleteAssistant(asst.id)}
-                        className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] px-2.5 py-1 text-[11px] text-[var(--status-error-fg)] hover:border-[var(--status-error-fg)]"
+                        className={BUTTON_DANGER_XS}
                       >
                         <Trash2 className="h-3 w-3" aria-hidden="true" />
                         <span>{t("pages.models.delete")}</span>

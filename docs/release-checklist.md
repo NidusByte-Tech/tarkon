@@ -1,4 +1,4 @@
-# NidusByte v1.0.0 Release Checklist & Open Blockers
+# Tarkon (by NidusByte) Release Checklist & Open Blockers
 
 Per [`docs/PROJECT_SPEC.md`](PROJECT_SPEC.md) §14 and §19, **`v1.0.0`** must not be published until the project owner completes and signs off on the following real-device and infrastructure checks:
 
@@ -12,9 +12,10 @@ Per [`docs/PROJECT_SPEC.md`](PROJECT_SPEC.md) §14 and §19, **`v1.0.0`** must n
 - [ ] Configure Apple Developer ID Application signing & notarization credentials for macOS DMG.
 - [ ] Run `corepack pnpm generate:sbom` and verify `sbom.cdx.json` + `SHA256SUMS-*.txt` accompany release artifacts.
 - [ ] Verify pinned `llama.cpp` runtime release checksums per target platform.
+- [ ] Confirm each platform's `SHA256SUMS-<OS>.txt` (`Windows`, `Linux`, `macOS`) is attached to the release and lists the installer: the in-app updater refuses to open an installer it cannot match against that file.
 
 ## 3. Legal, Brand & Accessibility Sign-Off
-- [ ] Confirm trademark/domain/motto clearance for `NidusByte` and `Native by Nature. Intelligent by Design.`.
+- [ ] Confirm trademark/domain/motto clearance for `TARKON`, the `NidusByte` parent brand, and `Awaken Intelligence.`.
 - [ ] Manual visual verification of small app icons (`16x16`–`64x64`) and WCAG 2.2 AA contrast audit in dark and light themes across TR/EN locales.
 
 ## 4. Mandatory Pre-Release License & Legal Review (Every Release)

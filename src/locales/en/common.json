@@ -666,7 +666,7 @@
       "themeHint": "Switch between the official Tarkon Dark Forest and Tarkon Pale Jade corporate themes.",
       "systemTitle": "System Integration",
       "minimizeToTrayLabel": "Minimize to System Tray on Close",
-      "minimizeToTrayHint": "Keep Tarkon running in the system tray when closing the window so active models and Local API stay alive.",
+      "minimizeToTrayHint": "When on, closing the window keeps Tarkon in the system tray so models and servers stay alive. When off, closing the window quits Tarkon completely; you are warned first if anything is still running.",
       "launchAtLoginLabel": "Launch at OS Login",
       "launchAtLoginHint": "Optionally start Tarkon automatically when you sign in to your computer (disabled by default).",
       "fileAssocLabel": ".gguf File Association & Shortcuts",
@@ -707,7 +707,7 @@
       "updateAvailableNotice": "New version available: v{{latest}} (Current: v{{current}})",
       "downloadRelease": "Download & Install Update",
       "downloadingRelease": "Downloading Installer...",
-      "updateDownloadedNotice": "Installer downloaded and opened: {{path}}",
+      "updateDownloadedNotice": "Installer verified (SHA-256), downloaded and opened: {{path}}",
       "openReleasePage": "Open Release Page",
       "updateCheckFailed": "Update check failed. Please check your internet connection and Offline Mode setting.",
       "appUpToDate": "Tarkon is up to date (v{{version}}). No newer release was found on GitHub Releases.",
@@ -727,6 +727,18 @@
       "title": "About",
       "subtitle": "Version details, GitHub Releases updates, license, and developer info."
     }
+  },
+  "quitDialog": {
+    "title": "Quit Tarkon?",
+    "body": "The following are still running. Quitting stops all of them and disconnects any connected clients.",
+    "modelRunning": "A loaded model is running",
+    "apiServerRunning": "Local API server is on",
+    "lanWebRunning": "LAN Web interface is being served",
+    "downloadsActive_one": "{{count}} download in progress (will be cancelled)",
+    "downloadsActive_other": "{{count}} downloads in progress (will be cancelled)",
+    "cancel": "Cancel",
+    "confirm": "Stop and Quit",
+    "stopping": "Stopping…"
   },
   "window": {
     "minimize": "Minimize",

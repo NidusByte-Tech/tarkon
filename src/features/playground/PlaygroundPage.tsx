@@ -28,6 +28,13 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import {
+  BUTTON_DANGER,
+  BUTTON_PRIMARY,
+  BUTTON_SECONDARY,
+  BUTTON_SECONDARY_SM,
+  BUTTON_SECONDARY_XS,
+} from "@/components/controlStyles";
 import { EmptyState } from "@/components/EmptyState";
 import { SafeMessageBody } from "@/components/SafeMessageBody";
 import { SegmentedControl } from "@/components/SegmentedControl";
@@ -259,7 +266,7 @@ export function PlaygroundPage({
           <button
             type="button"
             onClick={onGoToModels}
-            className="rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-[var(--accent-primary-fg)] hover:bg-[var(--accent-primary-hover)]"
+            className={BUTTON_PRIMARY}
           >
             {t("pages.playground.goToModels")}
           </button>
@@ -383,7 +390,7 @@ export function PlaygroundPage({
                   type="button"
                   disabled={isInstallingRuntime || offlineMode}
                   onClick={() => void onInstallRuntime()}
-                  className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-primary-fg)] transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
+                  className={BUTTON_PRIMARY}
                 >
                   {isInstallingRuntime ? (
                     <RefreshCw
@@ -406,7 +413,7 @@ export function PlaygroundPage({
                   type="button"
                   disabled={isInstallingRuntime}
                   onClick={() => void onRescanRuntime()}
-                  className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] disabled:opacity-50"
+                  className={BUTTON_SECONDARY}
                 >
                   <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{t("pages.playground.rescanRuntime")}</span>
@@ -637,7 +644,7 @@ export function PlaygroundPage({
                   onClearChat();
                   setSavedExampleIdx({});
                 }}
-                className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-1 text-[11px] font-medium text-[var(--accent-primary)] hover:border-[var(--accent-primary)]"
+                className={BUTTON_SECONDARY_XS}
               >
                 <Plus className="h-3 w-3" aria-hidden="true" />
                 <span>{t("pages.playground.newChat")}</span>
@@ -762,7 +769,7 @@ export function PlaygroundPage({
                   type="button"
                   aria-pressed={historyOpen}
                   onClick={() => setHistoryOpen((prev) => !prev)}
-                  className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                  className={`${BUTTON_SECONDARY_XS} whitespace-nowrap`}
                 >
                   <History className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{t("pages.playground.historyTitle")}</span>
@@ -790,7 +797,7 @@ export function PlaygroundPage({
                 type="button"
                 aria-pressed={inspectorOpen}
                 onClick={() => setInspectorOpen((prev) => !prev)}
-                className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                className={`${BUTTON_SECONDARY_XS} whitespace-nowrap`}
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{t("pages.playground.toggleInspector")}</span>
@@ -825,7 +832,7 @@ export function PlaygroundPage({
                               t(`pages.playground.starters.${starterKey}.text`),
                             )
                           }
-                          className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--text-primary)]"
+                          className={BUTTON_SECONDARY_SM}
                         >
                           {t(`pages.playground.starters.${starterKey}.label`)}
                         </button>
@@ -1071,7 +1078,7 @@ export function PlaygroundPage({
                 <button
                   type="button"
                   onClick={() => void onCancelGeneration()}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--status-error-fg)] px-3.5 py-2 text-xs font-semibold text-[var(--status-error-fg)] hover:bg-[var(--status-error-bg)]"
+                  className={`${BUTTON_DANGER} shrink-0`}
                 >
                   <Square className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{t("pages.playground.cancelGeneration")}</span>
@@ -1085,7 +1092,7 @@ export function PlaygroundPage({
                       attachments.length === 0 &&
                       attachedImages.length === 0)
                   }
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-primary-fg)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
+                  className={`${BUTTON_PRIMARY} shrink-0`}
                 >
                   <Send className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{t("pages.playground.send")}</span>
@@ -1122,7 +1129,7 @@ export function PlaygroundPage({
                       window.setTimeout(() => setPrefsSavedFlash(false), 1800);
                     });
                   }}
-                  className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-1 text-[10px] font-medium text-[var(--accent-primary)] hover:border-[var(--accent-primary)]"
+                  className={BUTTON_SECONDARY_XS}
                 >
                   {prefsSavedFlash ? (
                     <>

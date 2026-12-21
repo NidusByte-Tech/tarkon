@@ -2,6 +2,35 @@
 
 All notable changes to **Tarkon (by NidusByte)** are documented in this file.
 
+## [Unreleased]
+
+### Security
+- **Verified In-App Updates:** The updater now hashes the installer while downloading and compares it with the release's `SHA256SUMS-<OS>.txt`. If the manifest is missing, does not list the installer, or the digest differs, the file is deleted and never opened. Download URLs must match `.../releases/download/<tag>/<file>` exactly. This detects corrupted or swapped assets; it does not replace OS code signing.
+- **Poison-Tolerant Status Locks:** `LocalApiGateway::status` and `LanWebGateway::status` no longer panic if their state mutex was poisoned.
+
+### Fixes
+- **No Invented Version Labels:** The About page and sidebar footer show `—` until the backend reports the real version instead of stale hardcoded fallbacks (`1.2.1`, `1.1.0`, `1.1.1`).
+- **IPC Type Drift:** Added `headCount`, `headCountKv`, `keyLength`, and `valueLength` to the TypeScript `GgufMetadataReport`, which the Rust side already returned.
+
+### Tests & Tooling
+- **IPC Contract Check:** New `scripts/check-ipc-contract.mjs` (`pnpm check:ipc`, run in CI) compares command registration, UI call sites, argument names, `ErrorCode` members, and field names of same-named types between `src/lib/ipc/` and `src-tauri/src/`.
+- **New Rust Tests:** Hugging Face adapter (401/403/404/429 mapping, bounded retries, `Authorization` stripping on cross-origin redirects, cursor validation, sparse metadata), local model store (import, listing, confirmed deletion, hostile `install_dir`), credential input validation, live hardware scan invariants, updater checksum verification, and a cross-service `tests/install_flow.rs` (discover → install → Offline Mode → delete against a loopback mock Hub).
+- **New UI Tests:** Settings, About, Overview, and the floating chat widget.
+
+### Refactoring
+- Split `commands/mod.rs` into per-feature modules, `domain/compatibility.rs` into `mod.rs` / `installed.rs` / `tests.rs`, extracted `AppSidebar` from `App.tsx`, and moved Discover's pure helpers to `classification.ts` and `license.ts`. No behavior change.
+
+### Documentation
+- Replaced pre-rebrand names, motto, palette, and CLI name in `docs/`; brought `docs/support-matrix.md` up to `v1.2.5` (MLX LM and ONNX Runtime GenAI execution); added `ADR-0006` recording that `v1.x` persists to JSON files rather than SQLite.
+
+### Fixed
+- Windows: removed the white system frame shown on the left, right and bottom edges of the fixed-size main window; rounded corners are now requested from the compositor (`adapters/window_chrome.rs`).
+- Buttons on every page (48 call sites) plus Settings and About inputs and toggles now use the shared pill control styles in `src/components/controlStyles.ts`.
+- Window minimize/restore and tray clicks no longer stall: the 50 synchronous IPC commands ran on the window thread and now run off it (`#[tauri::command(async)]`).
+- Closing the main window with "Minimize to System Tray on Close" turned off now always exits the process; previously a hidden widget window could keep it alive with no window to restore.
+- Ask Local: the floating widget and the Playground now work on the same chat session in both directions instead of the widget saving a separate `widget-*` session; the widget also no longer picks up text streamed for the Playground.
+- Quitting (window close or tray menu) now also stops the Local API and LAN Web servers, and first asks for confirmation when a model, server or download is still active (`app:quit-requested`, `app_quit`).
+
 ## [1.2.5] — Ubuntu CI Lint Fix & Multimodal Screenshot Error Handling (2026-12-21)
 
 ### Improvements & Fixes

@@ -13,6 +13,10 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import {
+  BUTTON_SECONDARY_SM,
+  BUTTON_SECONDARY_XS,
+} from "@/components/controlStyles";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import type {
   ApiServerStartConfig,
@@ -295,7 +299,7 @@ export function ApiServerPage({
                               1600,
                             );
                           }}
-                          className="inline-flex shrink-0 items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] px-2 py-1 text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                          className={`${BUTTON_SECONDARY_XS} shrink-0`}
                         >
                           {copiedLanUrl ? (
                             <Check className="h-3 w-3 text-[var(--accent-primary)]" />
@@ -403,7 +407,7 @@ export function ApiServerPage({
             <button
               type="button"
               onClick={() => setShowKey((prev) => !prev)}
-              className="inline-flex h-8 items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              className={BUTTON_SECONDARY_SM}
             >
               {showKey ? (
                 <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
@@ -419,7 +423,7 @@ export function ApiServerPage({
             <button
               type="button"
               onClick={() => void onRotateKey()}
-              className="inline-flex h-8 items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              className={BUTTON_SECONDARY_SM}
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t("pages.apiServer.rotateKey")}</span>
@@ -452,7 +456,7 @@ export function ApiServerPage({
                   setCopiedTemplate(true);
                   window.setTimeout(() => setCopiedTemplate(false), 1600);
                 }}
-                className="inline-flex h-7 items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 text-[11px] font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                className={BUTTON_SECONDARY_XS}
               >
                 {copiedTemplate ? (
                   <>

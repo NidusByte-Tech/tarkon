@@ -1,24 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import {
-  Bell,
-  Globe,
-  Home,
-  Info,
-  Play,
-  Plus,
-  Search,
-  Server,
-  Settings as SettingsIcon,
-  Shield,
-  Sparkles,
-} from "lucide-react";
+import { Plus, Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { AppSidebar } from "@/app/AppSidebar";
 import { NAV_ITEMS, type NavRouteId } from "@/app/navigation";
 import { CommandPalette } from "@/components/CommandPalette";
+import { QuitConfirmDialog } from "@/components/QuitConfirmDialog";
 import { WindowControls } from "@/components/WindowControls";
+import {
+  CHAT_SESSION_UPDATED_EVENT,
+  findActiveSession,
+  writeActiveChatSessionId,
+} from "@/lib/chatSync";
 import { AboutPage } from "@/features/about/AboutPage";
 import { AiEnginePage } from "@/features/ai-engine/AiEnginePage";
 import { ApiServerPage } from "@/features/api-server/ApiServerPage";
@@ -34,6 +29,7 @@ import { SettingsPage } from "@/features/settings/SettingsPage";
 import { detectDefaultLanguage } from "@/lib/i18n";
 import { ipcClient, isTauriRuntime, normalizeIpcError } from "@/lib/ipc/client";
 import type {
+  QuitBlockers,
   ApiServerStartConfig,
   ApiServerStatus,
   AppError,
@@ -168,6 +164,8 @@ export function App() {
   const [hardwareError, setHardwareError] = useState<AppError | null>(null);
   const [hfTokenConfigured, setHfTokenConfigured] = useState<boolean>(false);
   const [ipcError, setIpcError] = useState<AppError | null>(null);
+  const [quitBlockers, setQuitBlockers] = useState<QuitBlockers | null>(null);
+  const [isQuitting, setIsQuitting] = useState(false);
   const [settings, setSettings] = useState<Settings>(() => ({
     schemaVersion: 1,
     language: detectDefaultLanguage(),
@@ -353,6 +351,10 @@ export function App() {
     activeSystemPrompt,
     runtimeStatus.activeModelId,
   ]);
+
+  useEffect(() => {
+    writeActiveChatSessionId(activeSessionId);
+  }, [activeSessionId]);
 
   const persistCurrentChat = useCallback(async () => {
     const { sessionId, messages, systemPrompt, modelId } =
@@ -588,24 +590,34 @@ export function App() {
       }
     });
 
-    register<boolean>("widget:restored", () => {
+    register<QuitBlockers>("app:quit-requested", (event) => {
+      setQuitBlockers(event.payload);
+    });
+
+    // The widget continues the Playground's conversation; when it saves or hands control
+    // back, reload that conversation so both views show the same messages.
+    const syncSharedChat = () => {
       void ipcClient
         .chatSessionsList()
         .then((sessions) => {
           setChatSessions(sessions);
-          const newest = sessions[0];
-          if (
-            newest &&
-            newest.id.startsWith("widget-") &&
-            newest.messages.length > 0 &&
-            newest.id !== latestChatRef.current.sessionId
-          ) {
-            setActiveSessionId(newest.id);
-            setChatMessages(newest.messages);
-            setActiveSystemPrompt(newest.systemPrompt ?? "");
+          if (activeRequestIdRef.current) return;
+          const shared = findActiveSession(
+            sessions,
+            latestChatRef.current.sessionId,
+          );
+          if (shared) {
+            setChatMessages(shared.messages);
+            setActiveSystemPrompt(shared.systemPrompt ?? "");
           }
         })
         .catch(() => {});
+    };
+
+    register<string>(CHAT_SESSION_UPDATED_EVENT, syncSharedChat);
+
+    register<boolean>("widget:restored", () => {
+      syncSharedChat();
       void ipcClient.runtimeStatus().then(setRuntimeStatus).catch(() => {});
     });
 
@@ -1160,13 +1172,6 @@ export function App() {
   const activeModelManifest = installedModels.find(
     (m) => m.id === runtimeStatus.activeModelId,
   );
-  const resourceRingRadius = 11;
-  const resourceRingCircumference = 2 * Math.PI * resourceRingRadius;
-  const resourceRingOffset =
-    sidebarResource.percent !== null
-      ? resourceRingCircumference -
-        (sidebarResource.percent / 100) * resourceRingCircumference
-      : resourceRingCircumference;
 
   const renderPage = () => {
     switch (activeRoute) {
@@ -1255,9 +1260,12 @@ export function App() {
             onSaveTrainingExample={handleSaveTrainingExample}
             chatWidgetEnabled={Boolean(settings.chatWidgetEnabled)}
             onOpenWidget={() => {
-              void ipcClient.widgetOpen().catch((err) => {
-                setIpcError(normalizeIpcError(err));
-              });
+              // Save first so the widget opens on exactly what is on screen here.
+              void persistCurrentChat()
+                .then(() => ipcClient.widgetOpen())
+                .catch((err) => {
+                  setIpcError(normalizeIpcError(err));
+                });
             }}
             onGoToModels={() => setActiveRoute("models")}
           />
@@ -1401,412 +1409,24 @@ export function App() {
         {t("actions.skipToContent")}
       </a>
 
-      {/* Floating Rounded Sidebar */}
-      <aside className="nb-glass-sidebar flex w-[264px] shrink-0 flex-col justify-between overflow-hidden rounded-[20px] select-none">
-        <div className="flex min-h-0 flex-1 flex-col px-3 pt-3">
-          {/* Brand Header Row */}
-          <div
-            data-tauri-drag-region
-            className="mb-6 flex shrink-0 items-center justify-between gap-2 px-1"
-          >
-            <button
-              type="button"
-              onClick={() => setActiveRoute("overview")}
-              title={t("brand.name")}
-              className="flex min-w-0 items-center gap-2.5 text-left"
-            >
-              <span
-                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] shadow-xs ${
-                  resolvedTheme === "dark"
-                    ? "bg-[#133930]"
-                    : "border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
-                }`}
-              >
-                <img
-                  src={
-                    resolvedTheme === "dark"
-                      ? "/brand/mark-dark.svg"
-                      : "/brand/mark-light.svg"
-                  }
-                  alt={t("brand.name")}
-                  className="h-5 w-5 object-contain"
-                />
-              </span>
-              <span className="flex min-w-0 flex-col leading-none">
-                <span className="font-display truncate text-[15px] font-bold tracking-[0.06em] text-[var(--text-primary)]">
-                  TARKON
-                </span>
-                <span className="mt-0.5 truncate text-[10px] font-medium tracking-wide text-[var(--text-muted)]">
-                  by NidusByte
-                </span>
-              </span>
-            </button>
-
-            <div className="flex items-center gap-0.5">
-              <button
-                type="button"
-                aria-label={t("nav.downloads")}
-                title={t("nav.downloads")}
-                onClick={() => setActiveRoute("downloads")}
-                className="relative flex h-7 w-7 items-center justify-center rounded-lg text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
-              >
-                <Bell className="h-4 w-4" aria-hidden="true" />
-                {activeDownloadsCount > 0 ? (
-                  <span
-                    className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-rose-500"
-                    aria-hidden="true"
-                  />
-                ) : null}
-              </button>
-
-              <button
-                type="button"
-                aria-label={t("commandPalette.triggerLabel")}
-                title={`${t("commandPalette.triggerLabel")} (Ctrl+K)`}
-                onClick={() => setCommandPaletteOpen(true)}
-                className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
-              >
-                <Search className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-          </div>
-
-          {/* Primary Top Actions: Full-Width Overview & Quick Chat */}
-          <div className="mb-3 shrink-0 space-y-0.5">
-            <button
-              type="button"
-              aria-label={t("nav.overview")}
-              aria-current={activeRoute === "overview" ? "page" : undefined}
-              onClick={() => setActiveRoute("overview")}
-              className={`flex h-9 w-full items-center gap-2.5 rounded-full px-3 text-left text-[13.5px] font-medium transition-colors ${
-                activeRoute === "overview"
-                  ? "bg-[var(--bg-pill-active)] font-semibold text-[var(--text-primary)]"
-                  : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
-              }`}
-            >
-              <Home className="h-4 w-4 shrink-0 opacity-80" aria-hidden="true" />
-              <span className="truncate">{t("nav.overview")}</span>
-            </button>
-
-            <button
-              type="button"
-              aria-label={t("nav.playground")}
-              aria-current={activeRoute === "playground" ? "page" : undefined}
-              onClick={() => setActiveRoute("playground")}
-              className={`flex h-9 w-full items-center gap-2.5 rounded-full px-3 text-left text-[13.5px] font-medium transition-colors ${
-                activeRoute === "playground"
-                  ? "bg-[var(--bg-pill-active)] font-semibold text-[var(--text-primary)]"
-                  : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
-              }`}
-            >
-              <Sparkles className="h-4 w-4 shrink-0 opacity-80" aria-hidden="true" />
-              <span className="truncate">{t("sidebar.quickAsk")}</span>
-            </button>
-          </div>
-
-          {/* Scrollable Navigation + Spaces */}
-          <nav
-            aria-label={t("nav.ariaLabel")}
-            className="flex-1 space-y-4 overflow-y-auto pr-0.5"
-          >
-            {/* Primary Nav List */}
-            <ul className="space-y-0.5">
-              {mainNavItems.map((item) => {
-                const Icon = item.icon;
-                const active = activeRoute === item.id;
-                const badgeCount =
-                  item.id === "models" && installedModels.length > 0
-                    ? installedModels.length
-                    : item.id === "downloads" && activeDownloadsCount > 0
-                      ? activeDownloadsCount
-                      : null;
-
-                return (
-                  <li key={item.id}>
-                    <button
-                      type="button"
-                      aria-label={t(item.labelKey)}
-                      aria-current={active ? "page" : undefined}
-                      onClick={() => setActiveRoute(item.id)}
-                      className={`flex h-9 w-full items-center justify-between rounded-full px-3 text-left text-[13.5px] font-medium whitespace-nowrap transition-colors ${
-                        active
-                          ? "bg-[var(--bg-pill-active)] font-semibold text-[var(--text-primary)]"
-                          : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
-                      }`}
-                    >
-                      <span className="flex min-w-0 items-center gap-2.5">
-                        <Icon
-                          className="h-4 w-4 shrink-0 opacity-80"
-                          aria-hidden="true"
-                        />
-                        <span className="truncate">{t(item.labelKey)}</span>
-                      </span>
-
-                      {badgeCount !== null ? (
-                        <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
-                          {badgeCount}
-                        </span>
-                      ) : item.id === "discover" ? (
-                        <span className="rounded-full bg-[var(--accent-primary-soft)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--accent-primary)]">
-                          HF
-                        </span>
-                      ) : null}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-
-            {/* Spaces & Live Services (Opens Dedicated Pages) */}
-            <div>
-              <p className="mb-1.5 px-3 text-xs font-medium text-[var(--text-muted)]">
-                {t("sidebar.sectionSpaces")}
-              </p>
-              <ul className="space-y-0.5" aria-label={t("sidebar.sectionSpaces")}>
-                <li>
-                  <button
-                    type="button"
-                    aria-label={t("nav.aiEngine")}
-                    aria-current={
-                      activeRoute === "aiEngine" ? "page" : undefined
-                    }
-                    onClick={() => setActiveRoute("aiEngine")}
-                    className={`flex h-9 w-full items-center justify-between rounded-full px-3 text-[13px] font-medium transition-colors ${
-                      activeRoute === "aiEngine"
-                        ? "bg-[var(--bg-pill-active)] font-semibold text-[var(--text-primary)]"
-                        : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
-                    }`}
-                  >
-                    <span className="flex min-w-0 items-center gap-2.5">
-                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-xs">
-                        <Play className="ml-0.5 h-2.5 w-2.5 fill-current" aria-hidden="true" />
-                      </span>
-                      <span className="truncate">
-                        {t("sidebar.runtimeEngine")}
-                      </span>
-                    </span>
-                    <span
-                      className={`text-[11px] font-medium ${
-                        runtimeStatus.state === "running"
-                          ? "font-semibold text-[var(--status-live-fg)]"
-                          : runtimeStatus.state === "not_installed"
-                            ? "text-[var(--status-warn-fg)]"
-                            : "text-[var(--accent-primary)]"
-                      }`}
-                    >
-                      {runtimeStatus.state === "running"
-                        ? t("sidebar.liveTag")
-                        : runtimeStatus.state === "not_installed"
-                          ? t("sidebar.setupTag")
-                          : t("sidebar.readyTag")}
-                    </span>
-                  </button>
-                </li>
-
-                <li>
-                  <button
-                    type="button"
-                    aria-label={t("nav.apiServer")}
-                    aria-current={
-                      activeRoute === "apiServer" ? "page" : undefined
-                    }
-                    onClick={() => setActiveRoute("apiServer")}
-                    className={`flex h-9 w-full items-center justify-between rounded-full px-3 text-[13px] font-medium transition-colors ${
-                      activeRoute === "apiServer"
-                        ? "bg-[var(--bg-pill-active)] font-semibold text-[var(--text-primary)]"
-                        : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
-                    }`}
-                  >
-                    <span className="flex min-w-0 items-center gap-2.5">
-                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-gradient-to-br from-blue-500 to-blue-600 text-white shadow-xs">
-                        <Server className="h-3 w-3" aria-hidden="true" />
-                      </span>
-                      <span className="truncate">
-                        {t("sidebar.localApi")} · {apiServerStatus.port}
-                      </span>
-                    </span>
-                    <span
-                      className={`text-[11px] font-medium ${
-                        apiServerStatus.running
-                          ? "font-semibold text-[var(--status-live-fg)]"
-                          : "text-[var(--text-muted)]"
-                      }`}
-                    >
-                      {apiServerStatus.running
-                        ? t("sidebar.liveTag")
-                        : t("sidebar.offTag")}
-                    </span>
-                  </button>
-                </li>
-
-                <li>
-                  <button
-                    type="button"
-                    aria-label={t("nav.lanWeb")}
-                    aria-current={activeRoute === "lanWeb" ? "page" : undefined}
-                    onClick={() => setActiveRoute("lanWeb")}
-                    className={`flex h-9 w-full items-center justify-between rounded-full px-3 text-[13px] font-medium transition-colors ${
-                      activeRoute === "lanWeb"
-                        ? "bg-[var(--bg-pill-active)] font-semibold text-[var(--text-primary)]"
-                        : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
-                    }`}
-                  >
-                    <span className="flex min-w-0 items-center gap-2.5">
-                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-gradient-to-br from-lime-600 to-emerald-700 text-white shadow-xs">
-                        <Globe className="h-3 w-3" aria-hidden="true" />
-                      </span>
-                      <span className="truncate">
-                        {t("sidebar.lanWeb")} · {lanWebStatus.port}
-                      </span>
-                    </span>
-                    <span
-                      className={`text-[11px] font-medium ${
-                        lanWebStatus.running
-                          ? "font-semibold text-[var(--status-live-fg)]"
-                          : "text-[var(--text-muted)]"
-                      }`}
-                    >
-                      {lanWebStatus.running
-                        ? t("sidebar.liveTag")
-                        : t("sidebar.offTag")}
-                    </span>
-                  </button>
-                </li>
-
-                <li>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={settings.offlineMode}
-                    onClick={() =>
-                      void handleUpdateSettings({
-                        offlineMode: !settings.offlineMode,
-                      })
-                    }
-                    className="flex h-9 w-full items-center justify-between rounded-full px-3 text-[13px] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
-                  >
-                    <span className="flex min-w-0 items-center gap-2.5">
-                      <span
-                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-white shadow-xs ${
-                          settings.offlineMode
-                            ? "bg-gradient-to-br from-amber-500 to-orange-600"
-                            : "bg-gradient-to-br from-purple-500 to-violet-600"
-                        }`}
-                      >
-                        <Shield className="h-3 w-3" aria-hidden="true" />
-                      </span>
-                      <span className="truncate">{t("status.offlineOn")}</span>
-                    </span>
-                    <span
-                      className={`text-[11px] font-medium ${
-                        settings.offlineMode
-                          ? "text-[var(--status-warn-fg)]"
-                          : "text-[var(--text-muted)]"
-                      }`}
-                    >
-                      {settings.offlineMode
-                        ? t("sidebar.onTag")
-                        : t("sidebar.offTag")}
-                    </span>
-                  </button>
-                </li>
-              </ul>
-            </div>
-          </nav>
-        </div>
-
-        {/* Bottom Block: Real Hardware Donut Card + Utility Links */}
-        <div className="shrink-0 space-y-2 px-3 pt-2 pb-2.5">
-          <button
-            type="button"
-            onClick={() => setActiveRoute("hardware")}
-            className="flex w-full items-center justify-between gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-left transition-colors hover:border-[var(--border-strong)]"
-            style={{ boxShadow: "var(--shadow-card)" }}
-          >
-            <span className="flex min-w-0 items-center gap-2">
-              <svg
-                className="h-6 w-6 shrink-0 -rotate-90"
-                viewBox="0 0 28 28"
-                aria-hidden="true"
-              >
-                <circle
-                  cx="14"
-                  cy="14"
-                  r={resourceRingRadius}
-                  fill="none"
-                  stroke="var(--ring-track)"
-                  strokeWidth="3.2"
-                />
-                {sidebarResource.percent !== null ? (
-                  <circle
-                    cx="14"
-                    cy="14"
-                    r={resourceRingRadius}
-                    fill="none"
-                    stroke="var(--accent-primary)"
-                    strokeWidth="3.2"
-                    strokeLinecap="round"
-                    strokeDasharray={resourceRingCircumference}
-                    strokeDashoffset={resourceRingOffset}
-                    className="transition-all duration-300"
-                  />
-                ) : null}
-              </svg>
-              <span className="truncate text-xs font-medium text-[var(--text-primary)]">
-                {sidebarResource.label}
-              </span>
-            </span>
-            <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-[var(--text-primary)]">
-              {sidebarResource.percent !== null
-                ? `${sidebarResource.percent}%`
-                : "—"}
-            </span>
-          </button>
-
-          {/* Compact Utility Links (Oval Pill Style) */}
-          <div className="space-y-0.5">
-            <button
-              type="button"
-              aria-label={t("nav.settings")}
-              aria-current={activeRoute === "settings" ? "page" : undefined}
-              onClick={() => setActiveRoute("settings")}
-              className={`flex h-9 w-full items-center gap-2.5 rounded-full px-3 text-[13px] font-medium transition-colors ${
-                activeRoute === "settings"
-                  ? "bg-[var(--bg-pill-active)] font-semibold text-[var(--text-primary)]"
-                  : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
-              }`}
-            >
-              <SettingsIcon className="h-4 w-4 shrink-0 opacity-80" aria-hidden="true" />
-              <span className="truncate">{t("nav.settings")}</span>
-            </button>
-
-            <button
-              type="button"
-              aria-label={t("nav.about")}
-              aria-current={activeRoute === "about" ? "page" : undefined}
-              onClick={() => setActiveRoute("about")}
-              className={`flex h-9 w-full items-center gap-2.5 rounded-full px-3 text-[13px] font-medium transition-colors ${
-                activeRoute === "about"
-                  ? "bg-[var(--bg-pill-active)] font-semibold text-[var(--text-primary)]"
-                  : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
-              }`}
-            >
-              <Info className="h-4 w-4 shrink-0 opacity-80" aria-hidden="true" />
-              <span className="truncate">{t("nav.about")}</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Flush Bottom Version Footer (Aligned pixel-for-pixel with workspace footer) */}
-        <div className="flex h-10 shrink-0 items-center justify-center border-t border-[var(--border-subtle)] px-3">
-          <span
-            title={t("brand.stageBadge")}
-            className="inline-flex items-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-2.5 py-0.5 font-mono text-[11px] font-medium text-[var(--text-muted)]"
-          >
-            v{appInfo?.version ?? "1.1.1"}
-          </span>
-        </div>
-      </aside>
+      <AppSidebar
+        activeRoute={activeRoute}
+        mainNavItems={mainNavItems}
+        resolvedTheme={resolvedTheme}
+        appVersion={appInfo?.version ?? null}
+        installedModelsCount={installedModels.length}
+        activeDownloadsCount={activeDownloadsCount}
+        runtimeState={runtimeStatus.state}
+        apiServerStatus={apiServerStatus}
+        lanWebStatus={lanWebStatus}
+        offlineMode={settings.offlineMode}
+        resource={sidebarResource}
+        onNavigate={setActiveRoute}
+        onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+        onToggleOfflineMode={() =>
+          void handleUpdateSettings({ offlineMode: !settings.offlineMode })
+        }
+      />
 
       {/* Floating Right Workspace Panel */}
       <div className="nb-shell-workspace flex min-w-0 flex-1 flex-col overflow-hidden rounded-[20px]">
@@ -1914,6 +1534,25 @@ export function App() {
           </span>
         </footer>
       </div>
+
+      {quitBlockers ? (
+        <QuitConfirmDialog
+          blockers={quitBlockers}
+          activeModelLabel={
+            activeModelManifest?.repoId ?? quitBlockers.activeModelId
+          }
+          busy={isQuitting}
+          onCancel={() => setQuitBlockers(null)}
+          onConfirm={() => {
+            setIsQuitting(true);
+            void ipcClient.appQuit().catch((error: unknown) => {
+              setIsQuitting(false);
+              setQuitBlockers(null);
+              setIpcError(normalizeIpcError(error));
+            });
+          }}
+        />
+      ) : null}
 
       <CommandPalette
         open={commandPaletteOpen}

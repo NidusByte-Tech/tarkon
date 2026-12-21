@@ -15,6 +15,7 @@
     "generate:sbom": "node scripts/generate-sbom.mjs",
     "generate:notices": "node scripts/generate-third-party-notices.mjs",
     "audit:licenses": "node scripts/audit-licenses.mjs",
+    "check:ipc": "node scripts/check-ipc-contract.mjs",
     "tauri": "tauri"
   },
   "dependencies": {

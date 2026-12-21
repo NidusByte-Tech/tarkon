@@ -666,7 +666,7 @@
       "themeHint": "Kurumsal Tarkon Koyu (Dark Forest) veya Tarkon Açık (Pale Jade) tema arasında geçiş yapın.",
       "systemTitle": "Sistem Entegrasyonu",
       "minimizeToTrayLabel": "Kapatırken Sistem Tepsisine Küçült",
-      "minimizeToTrayHint": "Pencere kapatıldığında Tarkon sistem tepsisinde çalışmaya devam eder; yerel model ve API sunucusu kesilmez.",
+      "minimizeToTrayHint": "Açıkken pencereyi kapatmak Tarkon'u sistem tepsisine küçültür; model ve sunucular çalışmaya devam eder. Kapalıyken pencereyi kapatmak uygulamadan tamamen çıkar; çalışan bir şey varsa önce uyarılırsınız.",
       "launchAtLoginLabel": "Sistem Açılışında Otomatik Başlat",
       "launchAtLoginHint": "İsteğe bağlı olarak işletim sistemi oturumu açıldığında Tarkon'ı başlatır (varsayılan: kapalı).",
       "fileAssocLabel": ".gguf Dosya İlişkilendirme & Kısayollar",
@@ -707,7 +707,7 @@
       "updateAvailableNotice": "Yeni sürüm mevcut: v{{latest}} (Mevcut: v{{current}})",
       "downloadRelease": "Güncellemeyi İndir ve Kur",
       "downloadingRelease": "Kurulum Dosyası İndiriliyor...",
-      "updateDownloadedNotice": "Kurulum dosyası indirildi ve açıldı: {{path}}",
+      "updateDownloadedNotice": "Kurulum dosyası doğrulandı (SHA-256), indirildi ve açıldı: {{path}}",
       "openReleasePage": "Sürüm Sayfasını Aç",
       "updateCheckFailed": "Güncelleme kontrolü başarısız oldu. İnternet bağlantınızı ve Çevrimdışı Mod ayarını kontrol edin.",
       "appUpToDate": "Tarkon güncel (v{{version}}). GitHub Releases üzerinde daha yeni bir sürüm bulunamadı.",
@@ -727,6 +727,18 @@
       "title": "Hakkında",
       "subtitle": "Sürüm bilgisi, GitHub Releases güncellemeleri, lisans ve geliştirici detayları."
     }
+  },
+  "quitDialog": {
+    "title": "Tarkon kapatılsın mı?",
+    "body": "Aşağıdakiler hâlâ çalışıyor. Çıkarsanız hepsi durdurulur ve bağlı istemcilerin bağlantısı kesilir.",
+    "modelRunning": "Yüklü model çalışıyor",
+    "apiServerRunning": "Yerel API sunucusu açık",
+    "lanWebRunning": "LAN Web arayüzü yayında",
+    "downloadsActive_one": "{{count}} indirme sürüyor (iptal edilir)",
+    "downloadsActive_other": "{{count}} indirme sürüyor (iptal edilir)",
+    "cancel": "Vazgeç",
+    "confirm": "Durdur ve Çık",
+    "stopping": "Durduruluyor…"
   },
   "window": {
     "minimize": "Küçült",

@@ -20,6 +20,10 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import {
+  BUTTON_PRIMARY,
+  BUTTON_SECONDARY,
+} from "@/components/controlStyles";
 import { ipcClient } from "@/lib/ipc/client";
 import type {
   HardwareSnapshot,
@@ -195,7 +199,7 @@ export function AiEnginePage({
                 type="button"
                 disabled={isInstalling || offlineMode}
                 onClick={() => void onInstallRuntime()}
-                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--accent-primary)] px-4 text-xs font-semibold text-[var(--accent-primary-fg)] transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
+                className={BUTTON_PRIMARY}
               >
                 {isInstalling ? (
                   <Loader2
@@ -217,7 +221,7 @@ export function AiEnginePage({
               type="button"
               disabled={isRescanning}
               onClick={() => void handleRescanClick()}
-              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-3.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] disabled:opacity-50"
+              className={BUTTON_SECONDARY}
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 ${isRescanning ? "animate-spin" : ""}`}

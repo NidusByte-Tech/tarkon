@@ -87,7 +87,10 @@ impl LocalApiGateway {
     }
 
     pub fn status(&self) -> ApiServerStatus {
-        let guard = self.state.lock().expect("api gateway state lock");
+        let guard = self
+            .state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         ApiServerStatus {
             running: guard.running,
             host: LOOPBACK_HOST.to_string(),

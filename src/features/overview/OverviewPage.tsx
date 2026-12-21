@@ -12,6 +12,10 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import {
+  BUTTON_PRIMARY_SM,
+  BUTTON_SECONDARY_SM,
+} from "@/components/controlStyles";
 import type { NavRouteId } from "@/app/navigation";
 import { formatBytes } from "@/lib/format/bytes";
 import type {
@@ -205,7 +209,7 @@ export function OverviewPage({
             <button
               type="button"
               onClick={() => onNavigate("discover")}
-              className="inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-transparent bg-[var(--accent-primary)] px-3.5 text-[11px] leading-none font-semibold text-[var(--accent-primary-fg)] transition-colors hover:bg-[var(--accent-primary-hover)]"
+              className={`${BUTTON_PRIMARY_SM} whitespace-nowrap`}
             >
               <Compass className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>{t("actions.openDiscover")}</span>
@@ -214,7 +218,7 @@ export function OverviewPage({
             <button
               type="button"
               onClick={() => onNavigate("playground")}
-              className="inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-3.5 text-[11px] leading-none font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)]"
+              className={`${BUTTON_SECONDARY_SM} whitespace-nowrap`}
             >
               <Terminal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>{t("actions.openPlayground")}</span>

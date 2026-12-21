@@ -106,7 +106,10 @@ impl LanWebGateway {
     }
 
     pub fn status(&self) -> LanWebStatus {
-        let guard = self.state.lock().expect("lan web state lock");
+        let guard = self
+            .state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let mut active_clients: Vec<LanClientSession> = guard.clients.values().cloned().collect();
         active_clients.sort_by(|a, b| b.last_seen.cmp(&a.last_seen));
         LanWebStatus {

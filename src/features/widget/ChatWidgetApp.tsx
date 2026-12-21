@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { listen } from "@tauri-apps/api/event";
+import {
+  CHAT_SESSION_UPDATED_EVENT,
+  chatTitleFromMessages,
+  findActiveSession,
+  newChatSessionId,
+  readActiveChatSessionId,
+  splitLastExchange,
+  writeActiveChatSessionId,
+} from "@/lib/chatSync";
+import { emit, listen } from "@tauri-apps/api/event";
 import {
   Check,
   Copy,
@@ -103,6 +112,83 @@ export function ChatWidgetApp() {
   const mediaInputRef = useRef<HTMLInputElement | null>(null);
   const lastSeqRef = useRef(0);
   const activeReqRef = useRef<string | null>(null);
+  const answerRef = useRef("");
+  const turnsRef = useRef<ChatMessage[]>([]);
+  const lastQuestionRef = useRef<string | null>(null);
+  const activeModelIdRef = useRef<string | null>(null);
+  const sessionRef = useRef<{
+    id: string;
+    title: string;
+    systemPrompt: string | null;
+    createdAt: string;
+  }>({ id: "", title: "", systemPrompt: null, createdAt: "" });
+
+  useEffect(() => {
+    turnsRef.current = widgetTurns;
+    lastQuestionRef.current = lastQuestion;
+    activeModelIdRef.current = runtimeStatus.activeModelId;
+  }, [widgetTurns, lastQuestion, runtimeStatus.activeModelId]);
+
+  /** Loads the conversation the Playground is on, so the widget continues it. */
+  const loadActiveSession = useCallback(async () => {
+    if (activeReqRef.current) return;
+    let sessionId = readActiveChatSessionId();
+    if (!sessionId) {
+      sessionId = newChatSessionId();
+      writeActiveChatSessionId(sessionId);
+    }
+    const sessions = await ipcClient.chatSessionsList().catch(() => []);
+    if (activeReqRef.current) return;
+    const saved = findActiveSession(sessions, sessionId);
+    sessionRef.current = {
+      id: sessionId,
+      title: saved?.title ?? "",
+      systemPrompt: saved?.systemPrompt ?? null,
+      createdAt: saved?.createdAt ?? "",
+    };
+    const { earlier, lastQuestion: question, lastAnswer } = splitLastExchange(
+      saved?.messages ?? [],
+    );
+    answerRef.current = lastAnswer;
+    setWidgetTurns(earlier);
+    setLastQuestion(question);
+    setAnswerText(lastAnswer);
+  }, []);
+
+  /** Saves the shared conversation and tells the Playground to pick it up. */
+  const saveSharedSession = useCallback(async () => {
+    const messages: ChatMessage[] = [...turnsRef.current];
+    if (lastQuestionRef.current && answerRef.current.trim()) {
+      messages.push(
+        { role: "user", content: lastQuestionRef.current },
+        { role: "assistant", content: answerRef.current },
+      );
+    }
+    if (messages.length === 0) return;
+    if (!sessionRef.current.id) {
+      sessionRef.current.id = readActiveChatSessionId() ?? newChatSessionId();
+      writeActiveChatSessionId(sessionRef.current.id);
+    }
+    const { id, title, systemPrompt, createdAt } = sessionRef.current;
+    try {
+      const saved = await ipcClient.chatSessionSave({
+        id,
+        title: title || chatTitleFromMessages(messages, "Widget Chat"),
+        modelId: activeModelIdRef.current,
+        systemPrompt,
+        messages,
+        createdAt,
+        updatedAt: "",
+      });
+      sessionRef.current.title = saved.title;
+      sessionRef.current.createdAt = saved.createdAt;
+      if (isTauriRuntime()) {
+        await emit(CHAT_SESSION_UPDATED_EVENT, id).catch(() => {});
+      }
+    } catch {
+      // ignore persistence failure; the turns stay in the widget
+    }
+  }, []);
 
   const syncWindowHeight = useCallback(
     (isDrawerOpen: boolean, hasAttachments: boolean) => {
@@ -142,11 +228,12 @@ export function ChatWidgetApp() {
       }
     }
     void load();
+    void loadActiveSession();
     setTimeout(() => inputRef.current?.focus(), 60);
     return () => {
       active = false;
     };
-  }, [i18n]);
+  }, [i18n, loadActiveSession, saveSharedSession]);
 
   useEffect(() => {
     if (!isTauriRuntime()) return;
@@ -180,19 +267,27 @@ export function ChatWidgetApp() {
         .catch(() => {});
       void ipcClient.runtimeStatus().then(setRuntimeStatus).catch(() => {});
       void ipcClient.modelsList().then(setModels).catch(() => {});
+      void loadActiveSession();
       setTimeout(() => inputRef.current?.focus(), 60);
     });
 
     reg<InferenceDeltaEvent>("inference:delta", (ev) => {
       const { requestId, seq, delta } = ev.payload;
-      if (activeReqRef.current && requestId !== activeReqRef.current) return;
+      // Ignore streams that belong to the Playground window or to an earlier request.
+      const current = activeReqRef.current;
+      if (!current || (current !== "pending" && current !== requestId)) return;
       if (seq <= lastSeqRef.current) return;
       lastSeqRef.current = seq;
-      setAnswerText((prev) => prev + delta);
+      answerRef.current += delta;
+      setAnswerText(answerRef.current);
     });
 
     reg<InferenceDoneEvent>("inference:done", (ev) => {
-      if (activeReqRef.current && ev.payload.requestId !== activeReqRef.current) {
+      const current = activeReqRef.current;
+      if (
+        !current ||
+        (current !== "pending" && current !== ev.payload.requestId)
+      ) {
         return;
       }
       activeReqRef.current = null;
@@ -200,6 +295,7 @@ export function ChatWidgetApp() {
       if (ev.payload.error) {
         setErrorMsg(ev.payload.error);
       }
+      void saveSharedSession();
     });
 
     reg<WidgetScreenshotCapturedEvent>("widget:screenshot-captured", (ev) => {
@@ -222,11 +318,13 @@ export function ChatWidgetApp() {
       disposed = true;
       for (const fn of unlisteners) fn();
     };
-  }, [i18n]);
+  }, [i18n, loadActiveSession, saveSharedSession]);
 
   const handleCloseDrawer = useCallback(() => {
     if (activeReqRef.current) {
-      void ipcClient.inferenceCancel(activeReqRef.current).catch(() => {});
+      if (activeReqRef.current !== "pending") {
+        void ipcClient.inferenceCancel(activeReqRef.current).catch(() => {});
+      }
       activeReqRef.current = null;
       setActiveRequestId(null);
     }
@@ -236,36 +334,10 @@ export function ChatWidgetApp() {
   }, []);
 
   const handleRestoreMain = useCallback(async () => {
-    const allMsgs: ChatMessage[] = [...widgetTurns];
-    if (lastQuestion && answerText.trim()) {
-      allMsgs.push(
-        { role: "user", content: lastQuestion },
-        { role: "assistant", content: answerText },
-      );
-    }
-    if (allMsgs.length > 0) {
-      const firstUser = allMsgs.find((m) => m.role === "user")?.content ?? "";
-      try {
-        await ipcClient.chatSessionSave({
-          id: `widget-${Date.now()}`,
-          title:
-            firstUser.replace(/\s+/g, " ").trim().slice(0, 48) || "Widget Chat",
-          modelId: runtimeStatus.activeModelId,
-          systemPrompt: null,
-          messages: allMsgs,
-          createdAt: "",
-          updatedAt: "",
-        });
-      } catch {
-        // ignore persistence failure
-      }
-      setWidgetTurns([]);
-      setLastQuestion(null);
-      setAnswerText("");
-      setDrawerOpen(false);
-    }
+    await saveSharedSession();
+    setDrawerOpen(false);
     await ipcClient.widgetClose(true);
-  }, [answerText, lastQuestion, runtimeStatus.activeModelId, widgetTurns]);
+  }, [saveSharedSession]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -368,7 +440,11 @@ export function ChatWidgetApp() {
       setWidgetTurns(updatedTurns);
     }
 
-    setLastQuestion(trimmed || attachments.map((a) => a.name).join(", "));
+    turnsRef.current = updatedTurns;
+    const question = trimmed || attachments.map((a) => a.name).join(", ");
+    lastQuestionRef.current = question;
+    answerRef.current = "";
+    setLastQuestion(question);
     setAnswerText("");
     setErrorMsg(null);
     setDrawerOpen(true);
@@ -382,6 +458,7 @@ export function ChatWidgetApp() {
 
     try {
       lastSeqRef.current = 0;
+      activeReqRef.current = "pending";
       const userMsg: ChatMessage = {
         role: "user",
         content: fullPrompt,
@@ -396,6 +473,7 @@ export function ChatWidgetApp() {
       activeReqRef.current = started.requestId;
       setActiveRequestId(started.requestId);
     } catch (err) {
+      activeReqRef.current = null;
       const norm = normalizeIpcError(err);
       setErrorMsg(norm.message);
     }

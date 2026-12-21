@@ -1,6 +1,9 @@
 import { Activity, Play } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import {
+  BUTTON_PRIMARY,
+} from "@/components/controlStyles";
 import { EmptyState } from "@/components/EmptyState";
 import type { BenchmarkResult, RuntimeStatusSnapshot } from "@/lib/ipc/types";
 
@@ -45,7 +48,7 @@ export function BenchmarkPage({
           type="button"
           disabled={!isModelRunning || isRunning}
           onClick={() => void onRunBenchmark()}
-          className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--accent-primary)] px-4 text-xs font-semibold text-[var(--accent-primary-fg)] transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
+          className={BUTTON_PRIMARY}
         >
           <Play className="h-3.5 w-3.5" aria-hidden="true" />
           <span>

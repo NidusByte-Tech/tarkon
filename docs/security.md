@@ -1,6 +1,6 @@
-# NidusByte Security Architecture
+# Tarkon Security Architecture
 
-This document summarizes the security boundaries enforced across NidusByte (see [`docs/PROJECT_SPEC.md`](PROJECT_SPEC.md) §14 for full requirements).
+This document summarizes the security boundaries enforced across Tarkon (see [`docs/PROJECT_SPEC.md`](PROJECT_SPEC.md) §14 for full requirements).
 
 ## Core Security Invariants
 
@@ -24,3 +24,7 @@ This document summarizes the security boundaries enforced across NidusByte (see 
    - `llama-server` binds strictly to `127.0.0.1` with dynamic ports and explicit OS argument vectors (no shell string interpolation).
    - Binding to `0.0.0.0` is prohibited in MVP and v1.
    - External Local API access is disabled by default (v1 opt-in with API key, rate limits, and explicit CORS).
+6. **Application Updates:**
+   - Update checks and installer downloads are user-triggered, blocked in Offline Mode, and restricted to `https://github.com/NidusByte-Tech/tarkon/releases/download/<tag>/<file>`.
+   - The installer is hashed while it downloads and compared with the release's `SHA256SUMS-<OS>.txt`; on a missing manifest, a missing entry, or a mismatch the file is deleted and never opened.
+   - The manifest is published in the same release as the installer, so this check catches corrupted or swapped assets but does not replace OS code signing (see `docs/release-checklist.md` §2).

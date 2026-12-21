@@ -24,9 +24,30 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import {
+  BUTTON_PRIMARY,
+  BUTTON_SECONDARY,
+} from "@/components/controlStyles";
 import { EmptyState } from "@/components/EmptyState";
 import { MemoryCompatibilityTooltip } from "@/components/MemoryCompatibilityTooltip";
 import { SegmentedControl } from "@/components/SegmentedControl";
+import {
+  CATEGORY_TABS,
+  FORMAT_FILTERS,
+  QUICK_TOPICS,
+  categoryBadgeClass,
+  classifyModelWithMemory,
+  compatibilityBadgeClass,
+  formatCompactNumber,
+  isVramFallbackUsed,
+  reportToCategory,
+} from "@/features/discover/classification";
+import type {
+  ClassifiedCategory,
+  FormatFilter,
+  ModelCategory,
+} from "@/features/discover/classification";
+import { classifyLicenseCompliance } from "@/features/discover/license";
 import { formatBytes } from "@/lib/format/bytes";
 import { ipcClient, normalizeIpcError } from "@/lib/ipc/client";
 import type {
@@ -39,201 +60,10 @@ import type {
   CatalogSearchResponse,
   CatalogSort,
   CompatibilityReport,
-  CompatibilityStatus,
   HardwareSnapshot,
   InstallationPlan,
   RuntimeProfile,
 } from "@/lib/ipc/types";
-
-type ModelCategory = "all" | "recommended" | "compatible" | "incompatible";
-type ClassifiedCategory = Exclude<ModelCategory, "all">;
-type FormatFilter = "gguf" | "safetensors" | "onnx" | "mlx" | "all";
-
-const FORMAT_FILTERS: readonly FormatFilter[] = [
-  "gguf",
-  "safetensors",
-  "onnx",
-  "mlx",
-  "all",
-];
-
-const CATEGORY_TABS: readonly ModelCategory[] = [
-  "all",
-  "recommended",
-  "compatible",
-  "incompatible",
-];
-
-function extractParamBillions(repoId: string, modelName: string): number | null {
-  const haystack = `${repoId} ${modelName}`;
-  // Handle MoE formats like 8x7B, 8x22B, 16x17B first
-  const moeMatch = haystack.match(
-    /(?:^|[-_\s/])(\d+)\s*[xX]\s*(\d+(?:\.\d+)?)\s*[bB](?:$|[-_\s/.])/,
-  );
-  if (moeMatch?.[1] && moeMatch?.[2]) {
-    const experts = Number.parseFloat(moeMatch[1]);
-    const perExpert = Number.parseFloat(moeMatch[2]);
-    const total = experts * perExpert;
-    if (Number.isFinite(total) && total > 0) return total;
-  }
-  const match = haystack.match(/(?:^|[-_\s/])(\d+(?:\.\d+)?)\s*[bB](?:$|[-_\s/.])/);
-  if (!match?.[1]) return null;
-  const parsed = Number.parseFloat(match[1]);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
-}
-
-interface ModelClassification {
-  category: ClassifiedCategory;
-  estimatedGb: number | null;
-  budgetGb: number | null;
-  systemRamBytes: number | null;
-  osAvailableRamBytes: number | null;
-  ramBudgetBytes: number | null;
-  vramBudgetBytes: number | null;
-  estimatedBytes: number | null;
-  unifiedMemory: boolean;
-}
-
-function classifyModelWithMemory(
-  model: CatalogModelSummary,
-  hardwareSnapshot?: HardwareSnapshot | null,
-): ModelClassification {
-  // Match Rust compatibility.rs safe memory budget (available RAM minus OS reserve, pressure scaling, or GPU VRAM)
-  const GIB_BYTES = 1024 ** 3;
-  const totalRamBytes = hardwareSnapshot?.memory.totalBytes ?? null;
-  const osAvailableRamBytes = hardwareSnapshot?.memory.availableBytes ?? null;
-  const availRamBytes = osAvailableRamBytes ?? totalRamBytes;
-  const totalRamGb =
-    totalRamBytes !== null && totalRamBytes > 0
-      ? totalRamBytes / GIB_BYTES
-      : 16;
-  const availRamGb =
-    availRamBytes !== null ? availRamBytes / GIB_BYTES : totalRamGb * 0.7;
-  const osReserveGb = Math.max(totalRamGb / 7, 2);
-  let ramBudgetGb = Math.max(0, availRamGb - osReserveGb);
-  if (hardwareSnapshot?.memory.pressureLevel === "critical") {
-    ramBudgetGb *= 0.65;
-  } else if (hardwareSnapshot?.memory.pressureLevel === "warn") {
-    ramBudgetGb *= 0.85;
-  }
-
-  const unifiedMemory = Boolean(hardwareSnapshot?.memory.isUnifiedMemory);
-  const maxVramBytes = unifiedMemory
-    ? 0
-    : (hardwareSnapshot?.gpus.reduce(
-        (max, gpu) =>
-          Math.max(max, gpu.availableVramBytes ?? gpu.totalVramBytes ?? 0),
-        0,
-      ) ?? 0);
-  const vramBudgetGb = maxVramBytes > 0 ? (maxVramBytes / GIB_BYTES) * 0.9 : 0;
-  const effectiveBudgetGb = Math.max(vramBudgetGb, ramBudgetGb);
-
-  const paramsB = extractParamBillions(model.repoId, model.modelName);
-  // Conservative working set (weights + KV cache + compute buffer + runtime overhead)
-  const estimatedGb = paramsB !== null ? paramsB * 0.85 + 1.5 : null;
-  const budgetGb = estimatedGb !== null ? effectiveBudgetGb : null;
-  const ramBudgetBytes = Math.round(ramBudgetGb * GIB_BYTES);
-  const vramBudgetBytes =
-    !unifiedMemory && vramBudgetGb > 0
-      ? Math.round(vramBudgetGb * GIB_BYTES)
-      : null;
-  const estimatedBytes =
-    estimatedGb !== null ? Math.round(estimatedGb * GIB_BYTES) : null;
-
-  const baseBreakdown = {
-    estimatedGb,
-    budgetGb,
-    systemRamBytes: totalRamBytes,
-    osAvailableRamBytes,
-    ramBudgetBytes,
-    vramBudgetBytes,
-    estimatedBytes,
-    unifiedMemory,
-  };
-
-  const tagsLower = model.tags.map((t) => t.toLowerCase());
-  const isSupportedFormat =
-    model.hasGguf ||
-    tagsLower.includes("safetensors") ||
-    tagsLower.includes("onnx") ||
-    tagsLower.includes("mlx");
-  if (!isSupportedFormat) {
-    return { category: "incompatible", ...baseBreakdown };
-  }
-  if (
-    tagsLower.includes("mlx") &&
-    !model.hasGguf &&
-    hardwareSnapshot &&
-    !hardwareSnapshot.memory.isUnifiedMemory
-  ) {
-    return { category: "incompatible", ...baseBreakdown };
-  }
-
-  if (estimatedGb !== null) {
-    if (estimatedGb > effectiveBudgetGb) {
-      return { category: "incompatible", ...baseBreakdown };
-    }
-    if (
-      estimatedGb <= effectiveBudgetGb * 0.65 &&
-      !model.gated &&
-      Boolean(model.license)
-    ) {
-      return { category: "recommended", ...baseBreakdown };
-    }
-    return { category: "compatible", ...baseBreakdown };
-  }
-
-  // Never blindly mark unknown-size models as "recommended"
-  return {
-    category: "compatible",
-    ...baseBreakdown,
-    estimatedGb: null,
-    budgetGb: null,
-    estimatedBytes: null,
-  };
-}
-
-function isVramFallbackUsed(snapshot: HardwareSnapshot): boolean {
-  if (snapshot.memory.isUnifiedMemory) return false;
-  const gpusWithVram = snapshot.gpus.filter(
-    (g) => g.availableVramBytes !== null || g.totalVramBytes !== null,
-  );
-  if (gpusWithVram.length === 0) return false;
-  const primaryGpu = gpusWithVram.reduce((best, gpu) => {
-    const bestCap = best.totalVramBytes ?? best.availableVramBytes ?? 0;
-    const gpuCap = gpu.totalVramBytes ?? gpu.availableVramBytes ?? 0;
-    if (gpuCap !== bestCap) {
-      return gpuCap > bestCap ? gpu : best;
-    }
-    return gpu.availableVramBytes !== null && best.availableVramBytes === null
-      ? gpu
-      : best;
-  });
-  return (
-    primaryGpu.availableVramBytes === null && primaryGpu.totalVramBytes !== null
-  );
-}
-
-function reportToCategory(report: CompatibilityReport): ClassifiedCategory {
-  const best = report.artifacts[0];
-  if (!best) return "incompatible";
-  if (best.status === "optimal") return "recommended";
-  if (best.status === "compatible" || best.status === "limited") {
-    return "compatible";
-  }
-  return "incompatible";
-}
-
-function categoryBadgeClass(category: ClassifiedCategory): string {
-  switch (category) {
-    case "recommended":
-      return "border-[var(--border-accent-soft)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]";
-    case "compatible":
-      return "border-[var(--border-subtle)] bg-[var(--accent-secondary-soft)] text-[var(--accent-secondary)]";
-    case "incompatible":
-      return "border-[var(--status-error-fg)] bg-[var(--status-error-bg)] text-[var(--status-error-fg)]";
-  }
-}
 
 interface DiscoverPageProps {
   offlineMode: boolean;
@@ -272,136 +102,6 @@ const PROFILE_OPTIONS: readonly RuntimeProfile[] = [
   "balanced",
   "performance",
 ];
-
-interface LicenseCompliance {
-  isUnspecified: boolean;
-  displayLabel: string;
-  commercial: "permitted" | "restricted" | "check";
-  personal: "permitted" | "check";
-  warningKey:
-    | "unspecified"
-    | "nonCommercial"
-    | "attribution"
-    | "researchOnly"
-    | "community"
-    | "custom"
-    | null;
-}
-
-function classifyLicenseCompliance(
-  license: string | null | undefined,
-): LicenseCompliance {
-  const raw = license?.trim() ?? "";
-  const lower = raw.toLowerCase();
-  if (!raw || lower === "unknown" || lower === "none") {
-    return {
-      isUnspecified: true,
-      displayLabel: "",
-      commercial: "restricted",
-      personal: "check",
-      warningKey: "unspecified",
-    };
-  }
-  if (
-    lower.includes("apache") ||
-    lower === "mit" ||
-    lower.startsWith("mit-") ||
-    lower.includes("bsd") ||
-    lower === "isc" ||
-    lower === "unlicense"
-  ) {
-    return {
-      isUnspecified: false,
-      displayLabel: raw,
-      commercial: "permitted",
-      personal: "permitted",
-      warningKey: null,
-    };
-  }
-  if (lower.includes("by-nc") || lower.includes("non-commercial") || lower.includes("noncommercial")) {
-    return {
-      isUnspecified: false,
-      displayLabel: raw,
-      commercial: "restricted",
-      personal: "permitted",
-      warningKey: "nonCommercial",
-    };
-  }
-  if (lower.includes("research")) {
-    return {
-      isUnspecified: false,
-      displayLabel: raw,
-      commercial: "restricted",
-      personal: "permitted",
-      warningKey: "researchOnly",
-    };
-  }
-  if (lower.startsWith("cc-by")) {
-    return {
-      isUnspecified: false,
-      displayLabel: raw,
-      commercial: "permitted",
-      personal: "permitted",
-      warningKey: "attribution",
-    };
-  }
-  if (lower.includes("llama") || lower.includes("gemma") || lower.includes("qwen")) {
-    return {
-      isUnspecified: false,
-      displayLabel: raw,
-      commercial: "check",
-      personal: "permitted",
-      warningKey: "community",
-    };
-  }
-  return {
-    isUnspecified: false,
-    displayLabel: raw,
-    commercial: "check",
-    personal: "permitted",
-    warningKey: "custom",
-  };
-}
-
-function compatibilityBadgeClass(status: CompatibilityStatus): string {
-  switch (status) {
-    case "optimal":
-      return "border-[var(--border-accent-soft)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]";
-    case "compatible":
-      return "border-[var(--border-subtle)] bg-[var(--accent-secondary-soft)] text-[var(--accent-secondary)]";
-    case "limited":
-      return "border-[var(--status-warn-fg)] bg-[var(--status-warn-bg)] text-[var(--status-warn-fg)]";
-    case "incompatible":
-      return "border-[var(--status-error-fg)] bg-[var(--status-error-bg)] text-[var(--status-error-fg)]";
-    case "unverified":
-      return "border-[var(--border-subtle)] bg-[var(--status-muted-bg)] text-[var(--text-muted)]";
-  }
-}
-
-function formatCompactNumber(
-  value: number | null,
-  unknownLabel: string,
-): string {
-  if (value === null || value === undefined) {
-    return unknownLabel;
-  }
-  if (value >= 1_000_000) {
-    return `${(value / 1_000_000).toFixed(1)}M`;
-  }
-  if (value >= 1_000) {
-    return `${(value / 1_000).toFixed(1)}k`;
-  }
-  return String(value);
-}
-
-const QUICK_TOPICS = [
-  "Qwen2.5",
-  "Llama",
-  "Mistral",
-  "Gemma",
-  "DeepSeek",
-  "Coder",
-] as const;
 
 export function DiscoverPage({
   offlineMode,
@@ -893,7 +593,7 @@ export function DiscoverPage({
               type="button"
               disabled={isLoading}
               onClick={() => void runSearch({ forceRefresh: false })}
-              className="inline-flex h-9 items-center gap-2 rounded-full bg-[var(--accent-primary)] px-4 text-xs font-semibold text-[var(--accent-primary-fg)] transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-60"
+              className={BUTTON_PRIMARY}
             >
               <Search className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t("pages.discover.loadPopular")}</span>
@@ -1152,7 +852,7 @@ export function DiscoverPage({
                     paginationAction: "append",
                   })
                 }
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-6 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] disabled:opacity-50"
+                className={BUTTON_SECONDARY}
                 style={{ boxShadow: "var(--shadow-card)" }}
               >
                 <RefreshCw
@@ -1688,7 +1388,7 @@ export function DiscoverPage({
               <button
                 type="button"
                 onClick={closeInstallPlanModal}
-                className="inline-flex h-9 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                className={BUTTON_SECONDARY}
               >
                 {t("actions.dismiss")}
               </button>
@@ -1701,7 +1401,7 @@ export function DiscoverPage({
                     setLicenseChecked(false);
                     setLicenseConfirmPlan(installPlan);
                   }}
-                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-transparent bg-[var(--accent-primary)] px-4 text-xs font-semibold text-[var(--accent-primary-fg)] transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
+                  className={BUTTON_PRIMARY}
                 >
                   <Download className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{t("pages.discover.startInstall")}</span>
@@ -1910,7 +1610,7 @@ export function DiscoverPage({
                   <button
                     type="button"
                     onClick={() => setLicenseConfirmPlan(null)}
-                    className="inline-flex h-9 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                    className={BUTTON_SECONDARY}
                   >
                     {t("pages.models.cancelDelete")}
                   </button>
@@ -1939,7 +1639,7 @@ export function DiscoverPage({
                         setIsRecordingLicense(false);
                       }
                     }}
-                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-transparent bg-[var(--accent-primary)] px-4 text-xs font-semibold text-[var(--accent-primary-fg)] transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-40"
+                    className={BUTTON_PRIMARY}
                   >
                     <Download className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>

@@ -50,6 +50,15 @@ export interface AppInfo {
   arch: string;
 }
 
+/** Running work that quitting would interrupt (payload of `app:quit-requested`). */
+export interface QuitBlockers {
+  modelRunning: boolean;
+  activeModelId: string | null;
+  apiServerRunning: boolean;
+  lanWebRunning: boolean;
+  activeDownloads: number;
+}
+
 export interface InstalledModelSummary {
   id: string;
   repoId: string;
@@ -557,6 +566,10 @@ export interface GgufMetadataReport {
   contextLength: number | null;
   embeddingLength: number | null;
   blockCount: number | null;
+  headCount: number | null;
+  headCountKv: number | null;
+  keyLength: number | null;
+  valueLength: number | null;
   quantizationVersion: number | null;
   fileType: number | null;
   chatTemplatePresent: boolean;

@@ -19,6 +19,12 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import {
+  BUTTON_DANGER_SM,
+  BUTTON_PRIMARY,
+  BUTTON_PRIMARY_SM,
+  BUTTON_SECONDARY_SM,
+} from "@/components/controlStyles";
 import type { NavRouteId } from "@/app/navigation";
 import { EmptyState } from "@/components/EmptyState";
 import { SegmentedControl } from "@/components/SegmentedControl";
@@ -211,7 +217,7 @@ export function DownloadsPage({
             <button
               type="button"
               onClick={() => onNavigate("discover")}
-              className="inline-flex h-9 items-center gap-2 rounded-full border border-transparent bg-[var(--accent-primary)] px-4 text-xs font-semibold text-[var(--accent-primary-fg)] transition-colors hover:bg-[var(--accent-primary-hover)]"
+              className={BUTTON_PRIMARY}
             >
               <Compass className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t("actions.openDiscover")}</span>
@@ -519,7 +525,7 @@ export function DownloadsPage({
                       <button
                         type="button"
                         onClick={() => void onPause(job.id)}
-                        className="inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)]"
+                        className={BUTTON_SECONDARY_SM}
                       >
                         <Pause className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{t("pages.downloads.pause")}</span>
@@ -529,7 +535,7 @@ export function DownloadsPage({
                       <button
                         type="button"
                         onClick={() => void onResume(job.id)}
-                        className="inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-sm)] border border-transparent bg-[var(--accent-primary)] px-3 text-xs font-semibold text-[var(--accent-primary-fg)] hover:bg-[var(--accent-primary-hover)]"
+                        className={BUTTON_PRIMARY_SM}
                       >
                         <Play className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{t("pages.downloads.resume")}</span>
@@ -539,7 +545,7 @@ export function DownloadsPage({
                       <button
                         type="button"
                         onClick={() => void onCancel(job.id)}
-                        className="inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--status-error-fg)] px-3 text-xs font-medium text-[var(--status-error-fg)] hover:bg-[var(--status-error-bg)]"
+                        className={BUTTON_DANGER_SM}
                       >
                         <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{t("pages.downloads.cancel")}</span>

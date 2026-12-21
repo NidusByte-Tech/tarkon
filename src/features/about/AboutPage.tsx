@@ -2,6 +2,11 @@ import { useState } from "react";
 import { Coffee, Download, ExternalLink, RefreshCw, Scale } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import {
+  BUTTON_PRIMARY,
+  BUTTON_SECONDARY,
+  BUTTON_WARM,
+} from "@/components/controlStyles";
 import { ipcClient, normalizeIpcError } from "@/lib/ipc/client";
 import type {
   AppInfo,
@@ -83,9 +88,11 @@ export function AboutPage({
                 <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
                   by NidusByte
                 </span>
-                <span className="rounded-full border border-[var(--border-accent-soft)] bg-[var(--accent-primary-soft)] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[var(--accent-primary)]">
-                  v{appInfo?.version ?? "1.2.1"}
-                </span>
+                {appInfo ? (
+                  <span className="rounded-full border border-[var(--border-accent-soft)] bg-[var(--accent-primary-soft)] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[var(--accent-primary)]">
+                    v{appInfo.version}
+                  </span>
+                ) : null}
               </div>
               <p className="mt-0.5 font-mono text-xs text-[var(--text-muted)]">
                 {t("brand.motto")}
@@ -114,7 +121,7 @@ export function AboutPage({
                   })
                   .finally(() => setIsCheckingUpdate(false));
               }}
-              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] disabled:opacity-50"
+              className={BUTTON_SECONDARY}
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 ${isCheckingUpdate ? "animate-spin" : ""}`}
@@ -162,7 +169,7 @@ export function AboutPage({
                     type="button"
                     disabled={isDownloadingUpdate || offlineMode}
                     onClick={() => void handleDownloadUpdate()}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-sm)] border border-transparent bg-[var(--accent-primary)] px-3.5 font-semibold text-[var(--accent-primary-fg)] transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-60"
+                    className={BUTTON_PRIMARY}
                   >
                     {isDownloadingUpdate ? (
                       <RefreshCw
@@ -182,7 +189,7 @@ export function AboutPage({
                   <button
                     type="button"
                     onClick={() => openExternal(updateInfo.releaseUrl)}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                    className={BUTTON_SECONDARY}
                   >
                     <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{t("pages.settings.openReleasePage")}</span>
@@ -223,7 +230,7 @@ export function AboutPage({
               {t("pages.settings.versionLabel")}
             </dt>
             <dd className="mt-1 font-mono font-medium text-[var(--text-primary)]">
-              v{appInfo?.version ?? "1.1.0"}
+              {appInfo ? `v${appInfo.version}` : "—"}
             </dd>
           </div>
           <div>
@@ -231,7 +238,7 @@ export function AboutPage({
               {t("pages.settings.stageLabel")}
             </dt>
             <dd className="mt-1 font-mono text-[var(--text-primary)]">
-              {appInfo?.stage ?? "stage-9-release-ready"}
+              {appInfo?.stage ?? "—"}
             </dd>
           </div>
           <div>
@@ -267,7 +274,7 @@ export function AboutPage({
               onClick={() =>
                 openExternal("https://github.com/NidusByte-Tech/tarkon")
               }
-              className="inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)]"
+              className={BUTTON_SECONDARY}
             >
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t("pages.settings.githubRepoLink")}</span>
@@ -280,7 +287,7 @@ export function AboutPage({
                   "https://github.com/NidusByte-Tech/tarkon/blob/main/LICENSE",
                 )
               }
-              className="inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+              className={BUTTON_SECONDARY}
             >
               <Scale className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t("pages.settings.licenseDetailsLink")}</span>
@@ -290,7 +297,7 @@ export function AboutPage({
           <button
             type="button"
             onClick={() => openExternal("https://buymeacoffee.com/berksemerci")}
-            className="inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--status-warn-fg)] bg-[var(--status-warn-bg)] px-3.5 font-semibold text-[var(--status-warn-fg)] transition-opacity hover:opacity-90"
+            className={BUTTON_WARM}
           >
             <Coffee className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{t("pages.settings.buyMeACoffee")}</span>

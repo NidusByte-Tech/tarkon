@@ -113,6 +113,14 @@ export const ipcClient = {
     return invokeTyped<AppInfo>("app_info");
   },
 
+  /** Stops every running model, server and download, then exits the application. */
+  async appQuit(): Promise<boolean> {
+    if (!isTauriRuntime()) {
+      return false;
+    }
+    return invokeTyped<boolean>("app_quit");
+  },
+
   async appCheckUpdate(): Promise<AppUpdateInfo> {
     if (!isTauriRuntime()) {
       return {

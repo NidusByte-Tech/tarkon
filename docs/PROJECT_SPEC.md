@@ -8,7 +8,7 @@ Bu belge ürün gereksinimlerini, önerilen teknik mimariyi, uygulama tariflerin
 
 ## 1. Ürün tanımı
 
-NidusByte, kullanıcıların kendi bilgisayarlarında yerel yapay zekâ modellerini teknik bilgiye ihtiyaç duymadan keşfetmesini, kurmasını, optimize etmesini, çalıştırmasını ve yönetmesini sağlayan ücretsiz, açık kaynaklı, platformlar arası masaüstü uygulamasıdır. Model ekosistemi tamamen Hugging Face'e dayanır. Donanım analizi ve model uygunluk değerlendirmesi cihaz üzerinde yapılır.
+Tarkon, kullanıcıların kendi bilgisayarlarında yerel yapay zekâ modellerini teknik bilgiye ihtiyaç duymadan keşfetmesini, kurmasını, optimize etmesini, çalıştırmasını ve yönetmesini sağlayan ücretsiz, açık kaynaklı, platformlar arası masaüstü uygulamasıdır. Model ekosistemi tamamen Hugging Face'e dayanır. Donanım analizi ve model uygunluk değerlendirmesi cihaz üzerinde yapılır.
 
 - Hardware First: Önce donanımı analiz et, sonra uygun model öner.
 - Local First & Flexible Connectivity: İndirilen modeller internet olmadan yerel olarak çalışabilir; kurulum (Hugging Face çevrimiçi indirme veya yerel GGUF/offline paket içe aktarma) ve kullanım sırasında ağ erişiminin açık veya kapalı olması kullanıcının tercihine bırakılır.
@@ -103,7 +103,7 @@ UI yalnızca tipli IPC üzerinden işlemleri başlatır; doğrudan shell, arbitr
 ### 4.1 Önerilen depo düzeni
 
 ```text
-nidusbyte/
+tarkon/
   AGENTS.md                 # Bu dokümanın kısa ajan kuralları / referansı
   README.md
   LICENSE                   # Onay sonrası
@@ -132,7 +132,7 @@ nidusbyte/
     migrations/
     capabilities/
     tauri.conf.json
-  assets/brand/              # NidusByte Brand Kit'ten onaylı dosyalar
+  assets/brand/              # TARKON Brand Kit'ten onaylı dosyalar
   tests/{fixtures,integration,e2e}/
   scripts/
   .github/workflows/
@@ -289,6 +289,8 @@ app-data/
 | Settings | schemaVersion, language, theme, paths, offline, resource limits |
 | ChatSession (opsiyonel) | id, modelId, messages, createdAt, updatedAt |
 
+> **Güncel durum (ADR-0006):** `v1.2.x` SQLite kullanmaz; kalıcı durum app-data kökünde sürümlü JSON dosyalarında tutulur (`settings.json`, `downloads_history.json`, `benchmarks.json`, `model_prefs.json`, `chats/*.json`). Yukarıdaki `db/nidusbyte.sqlite` yolu hedef tasarımdır ve SQLite, `v1.4.0` Local Knowledge ile birlikte değerlendirilecektir. Ayrıntı: [`docs/adr/0006-json-file-persistence.md`](adr/0006-json-file-persistence.md).
+
 DB migration sürümlü ve transaction'lı. JSON manifest schemaVersion taşır. Kullanıcı secret'ları keychain'de, veritabanında yalnız referans ID. Yerel import provenance `local` olarak kaydedilir, Hugging Face doğrulanmış yayıncı gibi gösterilmez. Public/private model cache erişimini ayır; logout sonrası private metadata'yı temizleme seçeneği sun.
 
 ### 11.1 Offline paket
@@ -334,18 +336,14 @@ Her ekran loading/empty/error/offline/success durumlarına sahip olmalı. Klavye
 
 ### 13.1 Görsel standart
 
-| Token | HEX |
-|---|---|
-| Nidus Turquoise | #30D5C8 |
-| Nidus Olive | #A4AD80 |
-| Deep Turquoise | #0D9488 |
-| Deep Olive | #626D43 |
-| Carbon Black | #0D1117 |
-| Graphite | #1C242E |
-| Soft Ivory | #F3F5EF |
-| Titanium Gray | #94A3B8 |
+| Token | HEX | Rol |
+|---|---|---|
+| Tarkon Green | #133930 | Birincil marka rengi; açık temada birincil aksiyon |
+| Pale Jade | #EEF9F7 | Açık tema zemini / koyu tema metni |
+| Dark Forest | #1F2423 | Koyu tema zemini / açık tema metni |
+| Jade Accent | #3DD6B5 | Koyu temada birincil aksiyon ve odak halkası |
 
-Turkuaz birincil aksiyon/marka; pastel olive ikincil vurgu. Açık temada kontrastı yetersiz turkuaz/olive metin yerine koyu varyasyon veya erişilebilir neutral kullan. Başlık Space Grotesk, UI Inter, teknik veri JetBrains Mono (lisans ve font dosyaları doğrulanarak yerel bundle; CDN yok). Marka figürü geometrik Anadolu Yaban Koyunu, işlemci ve network detayları. Motto tam olarak `Native by Nature. Intelligent by Design.`. Sağlanan logo ve ikonları koru, yeni marka/renk üretme. `NidusByte_Brand_Kit.zip` içindeki SVG/PNG, favicon, app icon, CSS/JSON token dosyalarını kullan; vektörler kontur türevidir ve küçük ikon görünümü manuel test gerektirir. Arayüzde gereksiz neon, glow ve gradient kullanma. Kurumsal tanıtım ve marka kılavuzu referans materyallerdir; teknik kabul kriteri bu spesifikasyondur.
+Tek doğruluk kaynağı [`src/styles/tokens.css`](../src/styles/tokens.css) dosyasıdır; bu tablo oradaki değerlerin özetidir. Uygulamadaki Pale Jade ve Dark Forest tonları, kontrast için `v1.2.2`'de Brand Kit'teki `#EBFAF7` / `#1E2927` değerlerinden hafifçe ayarlanmıştır. Açık temada kontrastı yetersiz açık yeşil metin yerine Tarkon Green veya erişilebilir neutral kullan. Başlık Space Grotesk, UI IBM Plex Sans, teknik veri IBM Plex Mono (lisans ve font dosyaları doğrulanarak yerel bundle; CDN yok). Marka figürü Anatolian Core — sekizgen Tarkon Mührü (Tarkon Seal). Motto tam olarak `Awaken Intelligence.`. Sağlanan logo ve ikonları koru, yeni marka/renk üretme. Onaylı SVG/PNG, favicon, app icon ve CSS/JSON token dosyaları `assets/brand/` altındadır (kaynak: `TARKON_Brand_Kit`); küçük ikon görünümü manuel test gerektirir. Arayüzde gereksiz neon, glow ve gradient kullanma. Kurumsal tanıtım ve marka kılavuzu referans materyallerdir; teknik kabul kriteri bu spesifikasyondur.
 
 ## 14. Güvenlik, gizlilik ve dağıtım
 
@@ -407,7 +405,7 @@ Aşama 0–6. Kullanıcı temiz kurulumu açıp donanımını görebilmeli, Hugg
 
 ### 17.1 İlk uygulama talimatı (ajana doğrudan verilebilir)
 
-> NidusByte deposunu incele ve bu spesifikasyonu ürünün tek teknik referansı olarak kullan. Henüz tüm modülleri kodlama. Aşama 0 için mevcut yapıyı değerlendir, teknik varsayımları ADR olarak yaz, uygun bir Tauri 2 + React + TypeScript + Rust scaffold (veya mevcut onaylı mimari) kur, tipli IPC ve domain iskeletini oluştur, marka tokenları ve TR/EN i18n ekle, temel navigasyonu gerçek boş durumlarla hazırla, lint/test/build komutlarını CI'a ekle. Uygulama verisi ve secret'ları depoya yazma. Sonuçta değişiklikleri, test çıktısını, bloke olan maddeleri ve Aşama 1 planını raporla. Onaylanmamış teknoloji kararlarını kesinleşmiş gibi gösterme.
+> Tarkon deposunu incele ve bu spesifikasyonu ürünün tek teknik referansı olarak kullan. Henüz tüm modülleri kodlama. Aşama 0 için mevcut yapıyı değerlendir, teknik varsayımları ADR olarak yaz, uygun bir Tauri 2 + React + TypeScript + Rust scaffold (veya mevcut onaylı mimari) kur, tipli IPC ve domain iskeletini oluştur, marka tokenları ve TR/EN i18n ekle, temel navigasyonu gerçek boş durumlarla hazırla, lint/test/build komutlarını CI'a ekle. Uygulama verisi ve secret'ları depoya yazma. Sonuçta değişiklikleri, test çıktısını, bloke olan maddeleri ve Aşama 1 planını raporla. Onaylanmamış teknoloji kararlarını kesinleşmiş gibi gösterme.
 
 ## 18. Resmî teknik referanslar
 

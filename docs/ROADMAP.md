@@ -1,6 +1,6 @@
-# NidusByte Release Roadmap (`v0.1.0` → `v2.0.0`)
+# Tarkon (by NidusByte) Release Roadmap (`v0.1.0` → `v2.0.0`)
 
-> **Motto:** *Native by Nature. Intelligent by Design.*  
+> **Motto:** *Awaken Intelligence.*  
 > **Primary Specification:** [`docs/PROJECT_SPEC.md`](PROJECT_SPEC.md)  
 > **Architecture Principles:** 100% local-first by default, zero telemetry, no mandatory account, user-controlled Online/Offline mode, Hugging Face Hub as the default online model catalog (with strictly opt-in OpenRouter API integration planned in `v1.3.0`, see [`ADR-0005`](adr/0005-opt-in-openrouter-integration.md)).
 
@@ -39,10 +39,10 @@
 ---
 
 ## `v0.4.0` — Native System App Integration
-- **System Tray & Background Operation:** Minimize NidusByte to the OS tray while keeping a local model or API server running cleanly in the background.
-- **Opt-In Autostart:** Launch NidusByte at OS login (disabled by default, user-configurable in Settings).
+- **System Tray & Background Operation:** Minimize Tarkon to the OS tray while keeping a local model or API server running cleanly in the background.
+- **Opt-In Autostart:** Launch Tarkon at OS login (disabled by default, user-configurable in Settings).
 - **Global Quick-Chat Hotkey:** Configurable system-wide shortcut to summon a compact quick-prompt window from anywhere.
-- **`.gguf` File Association:** Double-clicking any `.gguf` file on Windows, macOS, or Linux opens and imports it directly in NidusByte.
+- **`.gguf` File Association:** Double-clicking any `.gguf` file on Windows, macOS, or Linux opens and imports it directly in Tarkon.
 
 ---
 
@@ -68,18 +68,18 @@
 
 ## `v0.8.0` — Full Backup, Export & Migration Suite
 - **Complete Workspace Backup:** Export and restore settings, chat history, system prompt presets, custom model profiles, benchmark history, and verified model bundles as SHA-256-checked archives.
-- **Air-Gapped Machine Migration:** Move an entire NidusByte setup between offline workstations reliably without internet access.
+- **Air-Gapped Machine Migration:** Move an entire Tarkon setup between offline workstations reliably without internet access.
 
 ---
 
-## `v0.9.0` — Standalone `nidusbyte` CLI
-- **Headless Terminal Tooling:** Ship a native `nidusbyte` CLI powered by the shared Rust core (`domain/` + `services/`):
-  - `nidusbyte scan` — hardware capability report (JSON/table)
-  - `nidusbyte models` — list, inspect, verify, or remove local models
-  - `nidusbyte pull <repo>` — resumable SHA-256-verified Hugging Face download
-  - `nidusbyte run <model>` — interactive terminal chat
-  - `nidusbyte serve` — headless loopback (or opt-in LAN) OpenAI-compatible server
-  - `nidusbyte backup` — export/import workspace archives
+## `v0.9.0` — Standalone `tarkon-cli`
+- **Headless Terminal Tooling:** Ship a native `tarkon-cli` binary powered by the shared Rust core (`domain/` + `services/`):
+  - `tarkon-cli scan` — hardware capability report (JSON/table)
+  - `tarkon-cli models` — list, inspect, verify, or remove local models
+  - `tarkon-cli pull <repo>` — resumable SHA-256-verified Hugging Face download
+  - `tarkon-cli run <model>` — interactive terminal chat
+  - `tarkon-cli serve` — headless loopback (or opt-in LAN) OpenAI-compatible server
+  - `tarkon-cli backup` — export/import workspace archives
 
 ---
 

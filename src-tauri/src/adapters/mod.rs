@@ -11,3 +11,4 @@ pub mod credentials;
 pub mod huggingface;
 pub mod llama_cpp;
 pub mod platform;
+pub mod window_chrome;

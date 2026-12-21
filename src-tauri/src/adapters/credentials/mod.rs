@@ -76,3 +76,26 @@ pub fn remove_hf_token() -> Result<(), AppError> {
 pub fn has_hf_token() -> Result<bool, AppError> {
     Ok(get_hf_token()?.is_some())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // These tests deliberately stop before the OS credential store: writing or deleting a real
+    // keychain entry from a test run would touch the developer's own Hugging Face token.
+    #[test]
+    fn rejects_blank_tokens_before_touching_the_credential_store() {
+        for blank in ["", "   ", "\t\n"] {
+            let err = set_hf_token(blank).expect_err("blank token must be rejected");
+            assert_eq!(err.code, ErrorCode::InvalidInput);
+            assert!(!err.retryable);
+        }
+    }
+
+    #[test]
+    fn keeps_legacy_service_name_for_pre_rebrand_tokens() {
+        assert_eq!(SERVICE_NAME, "io.nidusbyte.tarkon");
+        assert_eq!(LEGACY_SERVICE_NAME, "io.nidusbyte.desktop");
+        assert_ne!(SERVICE_NAME, LEGACY_SERVICE_NAME);
+    }
+}

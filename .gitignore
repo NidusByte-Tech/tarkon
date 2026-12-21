@@ -45,3 +45,7 @@ Thumbs.db
 .idea/
 *.swp
 *.swo
+
+# Brand kit source package (approved assets are copied into assets/brand/)
+TARKON_Brand_Kit/
+TARKON_Brand_Kit.zip

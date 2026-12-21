@@ -2,6 +2,14 @@ import { useState } from "react";
 import { Archive, KeyRound, Upload } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import {
+  BUTTON_ACCENT_SOFT,
+  BUTTON_DANGER,
+  BUTTON_PRIMARY,
+  BUTTON_SECONDARY,
+  INPUT_PILL,
+  togglePillClass,
+} from "@/components/controlStyles";
 import { SegmentedControl } from "@/components/SegmentedControl";
 
 import type {
@@ -145,11 +153,7 @@ export function SettingsPage({
                   minimizeToTray: !settings.minimizeToTray,
                 })
               }
-              className={`inline-flex shrink-0 items-center gap-2 rounded-[var(--radius-sm)] border px-3.5 py-1.5 text-xs font-medium transition-colors ${
-                settings.minimizeToTray
-                  ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
-                  : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]"
-              }`}
+              className={togglePillClass(Boolean(settings.minimizeToTray))}
             >
               <span>
                 {settings.minimizeToTray
@@ -177,11 +181,7 @@ export function SettingsPage({
                   launchAtLogin: !settings.launchAtLogin,
                 })
               }
-              className={`inline-flex shrink-0 items-center gap-2 rounded-[var(--radius-sm)] border px-3.5 py-1.5 text-xs font-medium transition-colors ${
-                settings.launchAtLogin
-                  ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
-                  : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]"
-              }`}
+              className={togglePillClass(Boolean(settings.launchAtLogin))}
             >
               <span>
                 {settings.launchAtLogin
@@ -209,11 +209,7 @@ export function SettingsPage({
                   chatWidgetEnabled: !settings.chatWidgetEnabled,
                 })
               }
-              className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
-                settings.chatWidgetEnabled
-                  ? "border-[var(--border-accent-soft)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
-                  : "border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] text-[var(--text-secondary)]"
-              }`}
+              className={togglePillClass(Boolean(settings.chatWidgetEnabled))}
             >
               <span>
                 {settings.chatWidgetEnabled
@@ -274,12 +270,12 @@ export function SettingsPage({
             placeholder={t("pages.settings.hfTokenPlaceholder")}
             aria-label={t("pages.settings.hfTokenTitle")}
             autoComplete="off"
-            className="h-9 flex-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
+            className={INPUT_PILL}
           />
           <button
             type="submit"
             disabled={isSavingToken || !tokenInput.trim()}
-            className="inline-flex h-9 items-center justify-center rounded-[var(--radius-sm)] border border-transparent bg-[var(--accent-primary)] px-3.5 text-xs font-semibold text-[var(--accent-primary-fg)] transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
+            className={BUTTON_PRIMARY}
           >
             {t("pages.settings.hfTokenSave")}
           </button>
@@ -287,7 +283,7 @@ export function SettingsPage({
             <button
               type="button"
               onClick={() => void onRemoveHfToken()}
-              className="inline-flex h-9 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--status-error-fg)] px-3.5 text-xs font-medium text-[var(--status-error-fg)] transition-colors hover:bg-[var(--status-error-bg)]"
+              className={BUTTON_DANGER}
             >
               {t("pages.settings.hfTokenRemove")}
             </button>
@@ -316,11 +312,11 @@ export function SettingsPage({
             onChange={(e) => setModelsDirInput(e.target.value)}
             placeholder={t("pages.settings.modelsDirPlaceholder")}
             aria-label={t("pages.settings.storageTitle")}
-            className="h-9 flex-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
+            className={INPUT_PILL}
           />
           <button
             type="submit"
-            className="inline-flex h-9 items-center justify-center rounded-[var(--radius-sm)] border border-transparent bg-[var(--accent-primary)] px-3.5 text-xs font-semibold text-[var(--accent-primary-fg)] hover:bg-[var(--accent-primary-hover)]"
+            className={BUTTON_PRIMARY}
           >
             {t("pages.settings.hfTokenSave")}
           </button>
@@ -331,7 +327,7 @@ export function SettingsPage({
                 setModelsDirInput("");
                 void onUpdateSettings({ modelsDir: "" });
               }}
-              className="inline-flex h-9 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--border-subtle)] px-3 text-xs text-[var(--text-secondary)] hover:border-[var(--border-strong)]"
+              className={BUTTON_SECONDARY}
             >
               {t("pages.settings.resetDefault")}
             </button>
@@ -352,7 +348,7 @@ export function SettingsPage({
             onClick={() => {
               void onClearCatalogCache().then(() => setCacheCleared(true));
             }}
-            className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)]"
+            className={BUTTON_SECONDARY}
           >
             {cacheCleared
               ? t("pages.settings.cacheCleared")
@@ -383,7 +379,7 @@ export function SettingsPage({
                   })
                   .finally(() => setIsBackingUp(false));
               }}
-              className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-primary-fg)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
+              className={BUTTON_PRIMARY}
             >
               <Archive className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t("pages.settings.exportBackupAction")}</span>
@@ -425,12 +421,12 @@ export function SettingsPage({
               onChange={(e) => setRestoreDir(e.target.value)}
               placeholder={t("pages.settings.restorePlaceholder")}
               aria-label={t("pages.settings.restoreAction")}
-              className="h-9 flex-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
+              className={INPUT_PILL}
             />
             <button
               type="submit"
               disabled={isRestoring || !restoreDir.trim()}
-              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] px-3.5 text-xs font-semibold text-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-[var(--accent-primary-fg)] disabled:opacity-50"
+              className={BUTTON_ACCENT_SOFT}
             >
               <Upload className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t("pages.settings.restoreAction")}</span>

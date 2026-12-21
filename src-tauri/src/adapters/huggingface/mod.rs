@@ -545,3 +545,398 @@ pub fn parse_next_link_header(headers: &HeaderMap) -> Option<String> {
     }
     None
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{Arc, Mutex};
+
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpListener;
+
+    use super::*;
+    use crate::domain::CatalogSearchFilters;
+
+    const TOKEN: &str = "hf_unit_test_token";
+
+    /// Loopback mock Hub: records every raw request and answers with `handler(request)`.
+    async fn spawn_mock_hub<F>(handler: F) -> (String, Arc<Mutex<Vec<String>>>)
+    where
+        F: Fn(&str) -> String + Send + Sync + 'static,
+    {
+        let listener = TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind loopback mock hub");
+        let port = listener.local_addr().expect("local addr").port();
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let seen_in_server = Arc::clone(&seen);
+        let handler = Arc::new(handler);
+
+        tokio::spawn(async move {
+            loop {
+                let Ok((mut socket, _)) = listener.accept().await else {
+                    break;
+                };
+                let handler = Arc::clone(&handler);
+                let seen = Arc::clone(&seen_in_server);
+                tokio::spawn(async move {
+                    let mut buf = vec![0u8; 8192];
+                    let n = socket.read(&mut buf).await.unwrap_or(0);
+                    let request = String::from_utf8_lossy(&buf[..n]).to_string();
+                    let response = handler(&request);
+                    seen.lock().expect("request log").push(request);
+                    let _ = socket.write_all(response.as_bytes()).await;
+                    let _ = socket.shutdown().await;
+                });
+            }
+        });
+
+        (format!("http://127.0.0.1:{port}"), seen)
+    }
+
+    fn respond(status: &str, headers: &str, body: &str) -> String {
+        format!(
+            "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n{headers}Connection: close\r\n\r\n{body}",
+            body.len()
+        )
+    }
+
+    fn request_path(request: &str) -> &str {
+        request.split_whitespace().nth(1).unwrap_or("")
+    }
+
+    fn sent_authorization(request: &str) -> bool {
+        request.to_ascii_lowercase().contains("\r\nauthorization:")
+    }
+
+    fn client(base: &str) -> HuggingFaceClient {
+        HuggingFaceClient::new(base)
+            .expect("mock hub url")
+            .with_retry_delay_ms(1)
+    }
+
+    fn search_request(query: &str) -> CatalogSearchRequest {
+        CatalogSearchRequest {
+            query: Some(query.to_string()),
+            ..Default::default()
+        }
+    }
+
+    #[tokio::test]
+    async fn maps_auth_gated_and_missing_responses_to_distinct_codes() {
+        for (status, expected, retryable) in [
+            ("401 Unauthorized", ErrorCode::AuthRequired, false),
+            ("403 Forbidden", ErrorCode::GatedAccessRequired, false),
+            ("404 Not Found", ErrorCode::NotFound, false),
+            ("503 Service Unavailable", ErrorCode::NetworkError, true),
+            ("400 Bad Request", ErrorCode::NetworkError, false),
+        ] {
+            let (base, _) = spawn_mock_hub(move |_| respond(status, "", "{}")).await;
+            let err = client(&base)
+                .search_models(&search_request("qwen"), Some(TOKEN))
+                .await
+                .expect_err(status);
+            assert_eq!(err.code, expected, "{status}");
+            assert_eq!(err.retryable, retryable, "{status}");
+            assert!(!err.message.contains(TOKEN));
+            assert!(!err.details.unwrap_or_default().contains(TOKEN));
+        }
+    }
+
+    #[tokio::test]
+    async fn gives_up_on_persistent_rate_limit_after_bounded_retries() {
+        let (base, seen) =
+            spawn_mock_hub(|_| respond("429 Too Many Requests", "Retry-After: 0\r\n", "{}")).await;
+
+        let err = client(&base)
+            .search_models(&search_request("qwen"), None)
+            .await
+            .expect_err("persistent 429 must surface");
+
+        assert_eq!(err.code, ErrorCode::RateLimited);
+        assert!(err.retryable);
+        assert_eq!(seen.lock().unwrap().len(), 1 + MAX_RATE_LIMIT_RETRIES);
+    }
+
+    #[tokio::test]
+    async fn recovers_when_rate_limit_clears_on_retry() {
+        let calls = Arc::new(Mutex::new(0usize));
+        let calls_in_handler = Arc::clone(&calls);
+        let (base, _) = spawn_mock_hub(move |_| {
+            let mut n = calls_in_handler.lock().unwrap();
+            *n += 1;
+            if *n == 1 {
+                respond("429 Too Many Requests", "", "{}")
+            } else {
+                respond("200 OK", "", r#"[{"id":"org/model-GGUF","tags":["gguf"]}]"#)
+            }
+        })
+        .await;
+
+        let page = client(&base)
+            .search_models(&search_request("model"), None)
+            .await
+            .expect("second attempt succeeds");
+        assert_eq!(page.items.len(), 1);
+        assert_eq!(*calls.lock().unwrap(), 2);
+    }
+
+    #[tokio::test]
+    async fn strips_authorization_when_redirected_to_another_origin() {
+        let (other_origin, other_seen) = spawn_mock_hub(|_| respond("200 OK", "", "[]")).await;
+        let location = format!("Location: {other_origin}/api/models?moved=1\r\n");
+        let (base, base_seen) = spawn_mock_hub(move |_| respond("302 Found", &location, "")).await;
+
+        client(&base)
+            .search_models(&search_request("qwen"), Some(TOKEN))
+            .await
+            .expect("redirected search succeeds");
+
+        let base_requests = base_seen.lock().unwrap();
+        let other_requests = other_seen.lock().unwrap();
+        assert_eq!(base_requests.len(), 1);
+        assert_eq!(other_requests.len(), 1);
+        assert!(sent_authorization(&base_requests[0]));
+        assert!(!sent_authorization(&other_requests[0]));
+        assert!(!other_requests[0].contains(TOKEN));
+    }
+
+    #[tokio::test]
+    async fn keeps_authorization_on_same_origin_redirect_and_caps_redirect_chains() {
+        let (base, seen) = spawn_mock_hub(|request| {
+            if request_path(request).starts_with("/api/models?") {
+                respond("307 Temporary Redirect", "Location: /moved\r\n", "")
+            } else {
+                respond("200 OK", "", "[]")
+            }
+        })
+        .await;
+        client(&base)
+            .search_models(&search_request("qwen"), Some(TOKEN))
+            .await
+            .expect("same-origin redirect succeeds");
+        {
+            let requests = seen.lock().unwrap();
+            assert_eq!(requests.len(), 2);
+            assert!(requests.iter().all(|r| sent_authorization(r)));
+        }
+
+        let (looping, loop_seen) =
+            spawn_mock_hub(|_| respond("302 Found", "Location: /again\r\n", "")).await;
+        let err = client(&looping)
+            .search_models(&search_request("qwen"), None)
+            .await
+            .expect_err("redirect loop must stop");
+        assert_eq!(err.code, ErrorCode::NetworkError);
+        assert!(!err.retryable);
+        assert_eq!(loop_seen.lock().unwrap().len(), MAX_REDIRECTS + 1);
+    }
+
+    #[tokio::test]
+    async fn rejects_pagination_cursors_that_leave_the_hub() {
+        let (base, seen) = spawn_mock_hub(|_| respond("200 OK", "", "[]")).await;
+        let hub = client(&base);
+
+        for cursor in ["https://evil.example/api/models?cursor=abc", "not a url"] {
+            let err = hub
+                .search_models(
+                    &CatalogSearchRequest {
+                        cursor: Some(cursor.to_string()),
+                        ..Default::default()
+                    },
+                    Some(TOKEN),
+                )
+                .await
+                .expect_err(cursor);
+            assert_eq!(err.code, ErrorCode::InvalidInput, "{cursor}");
+        }
+        assert!(seen.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn search_builds_official_query_and_parses_sparse_metadata() {
+        let body = r#"[
+            {"id":"org/alpha-GGUF","tags":["gguf","license:apache-2.0"],"gated":"manual","downloads":12},
+            {"modelId":"solo","cardData":{"license":"mit"},"gated":false,
+             "siblings":[{"rfilename":"solo.Q4_K_M.gguf"}]},
+            {"tags":["gguf"]}
+        ]"#;
+        let (base, seen) = spawn_mock_hub(move |_| {
+            respond(
+                "200 OK",
+                "Link: <https://huggingface.co/api/models?cursor=next>; rel=\"next\"\r\n",
+                body,
+            )
+        })
+        .await;
+
+        let page = client(&base)
+            .search_models(
+                &CatalogSearchRequest {
+                    query: Some("  qwen coder ".to_string()),
+                    filters: Some(CatalogSearchFilters {
+                        limit: Some(500),
+                        sort: Some(CatalogSort::Likes),
+                        ..Default::default()
+                    }),
+                    ..Default::default()
+                },
+                None,
+            )
+            .await
+            .expect("search succeeds");
+
+        let requests = seen.lock().unwrap();
+        let path = request_path(&requests[0]);
+        assert!(path.starts_with("/api/models?"), "{path}");
+        assert!(path.contains("search=qwen+coder"), "{path}");
+        assert!(path.contains("filter=gguf"), "{path}");
+        assert!(path.contains("sort=likes"), "{path}");
+        assert!(path.contains("limit=50"), "{path}");
+        assert!(!sent_authorization(&requests[0]));
+
+        assert_eq!(
+            page.next_cursor.as_deref(),
+            Some("https://huggingface.co/api/models?cursor=next")
+        );
+        assert!(!page.from_cache);
+        // The entry without any repository id is dropped instead of being invented.
+        assert_eq!(page.items.len(), 2);
+
+        let alpha = &page.items[0];
+        assert_eq!(alpha.repo_id, "org/alpha-GGUF");
+        assert_eq!(alpha.author.as_deref(), Some("org"));
+        assert_eq!(alpha.model_name, "alpha-GGUF");
+        assert_eq!(alpha.license.as_deref(), Some("apache-2.0"));
+        assert!(alpha.gated);
+        assert_eq!(alpha.downloads, Some(12));
+        assert_eq!(alpha.likes, None);
+
+        let solo = &page.items[1];
+        assert_eq!(solo.repo_id, "solo");
+        assert_eq!(solo.author, None);
+        assert_eq!(solo.license.as_deref(), Some("mit"));
+        assert!(!solo.gated);
+        assert!(solo.has_gguf);
+        assert_eq!(solo.downloads, None);
+    }
+
+    #[tokio::test]
+    async fn details_validate_input_before_any_request() {
+        let (base, seen) = spawn_mock_hub(|_| respond("200 OK", "", "{}")).await;
+        let hub = client(&base);
+
+        for (repo, revision) in [
+            ("../etc/passwd", None),
+            ("org/model", Some("../main")),
+            ("org/model", Some("refs/pr/1")),
+            ("org/model", Some("a\\b")),
+        ] {
+            let err = hub
+                .get_model_details(repo, revision, Some(TOKEN))
+                .await
+                .expect_err("invalid input");
+            assert_eq!(err.code, ErrorCode::InvalidInput, "{repo} {revision:?}");
+        }
+        assert!(seen.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn details_fall_back_to_siblings_and_sanitize_the_model_card() {
+        let info = r#"{
+            "id":"org/vision-GGUF","sha":"abc123","tags":["gguf"],
+            "siblings":[
+                {"rfilename":"vision.Q4_K_M.gguf","size":1000,"lfs":{"oid":"deadbeef","size":4096}},
+                {"rfilename":"mmproj-vision-f16.gguf","size":512},
+                {"rfilename":"README.md"}
+            ]
+        }"#;
+        let (base, seen) = spawn_mock_hub(move |request| {
+            let path = request_path(request);
+            if path == "/api/models/org/vision-GGUF" {
+                respond("200 OK", "", info)
+            } else if path.contains("/tree/") {
+                respond("500 Internal Server Error", "", "{}")
+            } else if path.ends_with("/README.md") {
+                respond(
+                    "200 OK",
+                    "",
+                    "# Vision\n<script>alert(1)</script>\n<iframe src=\"https://evil.example\"></iframe>\nA small model.",
+                )
+            } else {
+                respond("404 Not Found", "", "{}")
+            }
+        })
+        .await;
+
+        let details = client(&base)
+            .get_model_details("org/vision-GGUF", None, None)
+            .await
+            .expect("details succeed without a file tree");
+
+        assert_eq!(details.commit_sha.as_deref(), Some("abc123"));
+        assert_eq!(details.hub_url, "https://huggingface.co/org/vision-GGUF");
+        assert_eq!(details.files.len(), 3);
+
+        let weights = &details.files[0];
+        assert_eq!(weights.format, ArtifactFormat::Gguf);
+        // LFS metadata wins over the pointer-file size.
+        assert_eq!(weights.size_bytes, Some(4096));
+        assert_eq!(weights.sha256.as_deref(), Some("deadbeef"));
+        assert_eq!(weights.quantization.as_deref(), Some("Q4_K_M"));
+        assert!(weights.installable_in_mvp);
+
+        let projector = &details.files[1];
+        assert_eq!(projector.format, ArtifactFormat::Gguf);
+        assert!(!projector.installable_in_mvp);
+        assert_eq!(projector.sha256, None);
+
+        assert_eq!(details.files[2].size_bytes, None);
+        assert!(!details.files[2].installable_in_mvp);
+
+        let card = details.sanitized_card_excerpt.expect("card excerpt");
+        let lower = card.to_ascii_lowercase();
+        assert!(card.contains("A small model."));
+        assert!(!lower.contains("<script"));
+        assert!(!lower.contains("<iframe"));
+
+        // Tree and README are requested at the pinned commit, not a moving branch.
+        let requests = seen.lock().unwrap();
+        assert!(requests
+            .iter()
+            .any(|r| request_path(r) == "/api/models/org/vision-GGUF/tree/abc123"));
+        assert!(requests
+            .iter()
+            .any(|r| request_path(r) == "/org/vision-GGUF/raw/abc123/README.md"));
+    }
+
+    #[test]
+    fn parses_retry_after_and_next_link_headers() {
+        let mut headers = HeaderMap::new();
+        assert_eq!(parse_retry_after_ms(&headers), None);
+        assert_eq!(parse_next_link_header(&headers), None);
+
+        headers.insert(RETRY_AFTER, " 3 ".parse().unwrap());
+        assert_eq!(parse_retry_after_ms(&headers), Some(3_000));
+        headers.insert(
+            RETRY_AFTER,
+            "Wed, 21 Oct 2026 07:28:00 GMT".parse().unwrap(),
+        );
+        assert_eq!(parse_retry_after_ms(&headers), None);
+
+        headers.insert(
+            LINK,
+            "<https://huggingface.co/api/models?p=0>; rel=\"prev\", <https://huggingface.co/api/models?p=2>; rel=\"next\""
+                .parse()
+                .unwrap(),
+        );
+        assert_eq!(
+            parse_next_link_header(&headers).as_deref(),
+            Some("https://huggingface.co/api/models?p=2")
+        );
+        headers.insert(
+            LINK,
+            "<https://huggingface.co/x>; rel=\"prev\"".parse().unwrap(),
+        );
+        assert_eq!(parse_next_link_header(&headers), None);
+    }
+}
