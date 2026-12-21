@@ -2,6 +2,15 @@
 
 All notable changes to **Tarkon (by NidusByte)** are documented in this file.
 
+## [1.2.5] — Ubuntu CI Lint Fix & Multimodal Screenshot Error Handling (2026-12-21)
+
+### Improvements & Fixes
+- **Ubuntu Rust CI Clippy Fix (`ptr_arg`):** Updated `capture_to_path` in `src-tauri/src/services/screenshot.rs` to accept `&Path` instead of `&PathBuf` across all platforms, resolving the `clippy::ptr_arg` failure on `ubuntu-latest`.
+- **Widget Screenshot & `llama-server` Multimodal Fixes:**
+  - Always include a `text` content part alongside `image_url` in `serialize_chat_messages` so image-only screenshot prompts do not trigger template errors.
+  - Cap captured region screenshots to 1280px on the longest edge (preserving aspect ratio) to prevent oversized PNG payloads from overflowing `llama-server` context budgets.
+  - Parse and surface `llama-server` HTTP error details (including a clear explanation when the active model lacks a vision `mmproj` projector instead of a raw `HTTP 500`).
+
 ## [1.2.4] — Fixed Window Size, Unified Widget Attachments & Region Screenshot Tool (2026-12-21)
 
 ### Highlights

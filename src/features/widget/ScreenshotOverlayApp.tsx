@@ -133,15 +133,23 @@ export function ScreenshotOverlayApp() {
         Math.min(img.naturalHeight - sy, Math.round(rect.h * scaleY)),
       );
 
+      const MAX_EDGE_PX = 1280;
+      const longest = Math.max(sw, sh);
+      const downscale = longest > MAX_EDGE_PX ? MAX_EDGE_PX / longest : 1;
+      const outW = Math.max(1, Math.round(sw * downscale));
+      const outH = Math.max(1, Math.round(sh * downscale));
+
       const canvas = document.createElement("canvas");
-      canvas.width = sw;
-      canvas.height = sh;
+      canvas.width = outW;
+      canvas.height = outH;
       const ctx = canvas.getContext("2d");
       if (!ctx) {
         handleCancel();
         return;
       }
-      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH);
       const croppedDataUrl = canvas.toDataURL("image/png");
       await ipcClient.widgetScreenshotComplete(croppedDataUrl);
     } catch {

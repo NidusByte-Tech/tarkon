@@ -26,6 +26,11 @@
   <launchable type="desktop-id">io.nidusbyte.tarkon.desktop</launchable>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="1.2.5" date="2026-12-21">
+      <description>
+        <p>Tarkon (by NidusByte) v1.2.5 — Fixes Ubuntu Rust CI clippy lint in screen capture, caps screenshot dimensions for vision models, ensures image-only multimodal prompts serialize cleanly, and surfaces actionable llama-server error details.</p>
+      </description>
+    </release>
     <release version="1.2.4" date="2026-12-21">
       <description>
         <p>Tarkon (by NidusByte) v1.2.4 — Unified file &amp; image attachment button in the floating widget, cross-platform region-selection screenshot capture tool with automatic chat attachment, and fixed-size main window.</p>

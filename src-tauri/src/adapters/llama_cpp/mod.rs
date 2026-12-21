@@ -112,13 +112,11 @@ pub fn serialize_chat_messages(messages: &[ChatMessage]) -> serde_json::Value {
                     "content": msg.content,
                 })
             } else {
-                let mut parts = Vec::new();
-                if !msg.content.trim().is_empty() {
-                    parts.push(json!({
-                        "type": "text",
-                        "text": msg.content,
-                    }));
-                }
+                let mut parts = Vec::with_capacity(msg.images.len() + 1);
+                parts.push(json!({
+                    "type": "text",
+                    "text": if msg.content.trim().is_empty() { "" } else { msg.content.as_str() },
+                }));
                 for img in &msg.images {
                     parts.push(json!({
                         "type": "image_url",
@@ -378,13 +376,13 @@ where
         })?;
 
     if !response.status().is_success() {
+        let status_code = response.status();
+        let body_text = response.text().await.unwrap_or_default();
+        let message = format_llama_http_error(status_code.as_u16(), &body_text);
         return Err(AppError {
             code: ErrorCode::InternalError,
-            message: format!(
-                "Local llama-server returned HTTP {}.",
-                response.status().as_u16()
-            ),
-            retryable: response.status().is_server_error(),
+            message,
+            retryable: status_code.is_server_error(),
             details: None,
         });
     }
@@ -440,6 +438,36 @@ where
     Ok(cancel_flag.load(Ordering::SeqCst))
 }
 
+/// Extracts a safe, actionable error message from a non-2xx `llama-server` HTTP response.
+pub fn format_llama_http_error(status_code: u16, body: &str) -> String {
+    let parsed_msg = serde_json::from_str::<serde_json::Value>(body)
+        .ok()
+        .and_then(|v| {
+            v.get("error")
+                .and_then(|e| e.get("message").or(Some(e)))
+                .and_then(|m| m.as_str())
+                .map(|s| s.trim().to_string())
+        })
+        .filter(|s| !s.is_empty());
+
+    let detail = parsed_msg.unwrap_or_else(|| body.trim().chars().take(240).collect());
+    let lower = detail.to_ascii_lowercase();
+
+    if lower.contains("mmproj")
+        || lower.contains("image input is not supported")
+        || (lower.contains("image") && lower.contains("not supported"))
+    {
+        return "Active model does not support image input (missing mmproj vision projector). Load a Vision/Multimodal GGUF model with its companion mmproj file to analyze screenshots.".to_string();
+    }
+
+    if detail.is_empty() {
+        format!("Local llama-server returned HTTP {status_code}.")
+    } else {
+        let short: String = detail.chars().take(240).collect();
+        format!("Local llama-server returned HTTP {status_code}: {short}")
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -482,6 +510,33 @@ mod tests {
         assert_eq!(content[0]["type"], "text");
         assert_eq!(content[1]["type"], "image_url");
         assert_eq!(content[1]["image_url"]["url"], "data:image/png;base64,AAAA");
+
+        let image_only = vec![ChatMessage {
+            role: "user".to_string(),
+            content: "   ".to_string(),
+            images: vec!["data:image/png;base64,BBBB".to_string()],
+        }];
+        let val2 = serialize_chat_messages(&image_only);
+        let content2 = val2[0]["content"].as_array().expect("multimodal array");
+        assert_eq!(content2.len(), 2);
+        assert_eq!(content2[0]["type"], "text");
+        assert_eq!(content2[0]["text"], "");
+        assert_eq!(content2[1]["type"], "image_url");
+    }
+
+    #[test]
+    fn formats_llama_server_mmproj_and_generic_http_errors() {
+        let mmproj_body = r#"{"error":{"code":500,"message":"image input is not supported - hint: if this is unexpected, you may need to provide the mmproj","type":"server_error"}}"#;
+        let msg = format_llama_http_error(500, mmproj_body);
+        assert!(msg.contains("mmproj"));
+        assert!(msg.contains("Vision/Multimodal"));
+
+        let ctx_body = r#"{"error":{"code":400,"message":"exceed_context_size_error"}}"#;
+        let msg2 = format_llama_http_error(400, ctx_body);
+        assert_eq!(
+            msg2,
+            "Local llama-server returned HTTP 400: exceed_context_size_error"
+        );
     }
 
     #[test]

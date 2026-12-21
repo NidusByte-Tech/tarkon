@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.singleton.1.6.0.schema.json
 PackageIdentifier: NidusByte.Tarkon
-PackageVersion: 1.2.4
+PackageVersion: 1.2.5
 PackageLocale: en-US
 Publisher: Berk Semerci
 PublisherUrl: https://github.com/NidusByte-Tech/tarkon
@@ -27,12 +27,12 @@ Tags:
   - huggingface
   - openai-compatible
   - offline
-ReleaseNotesUrl: https://github.com/NidusByte-Tech/tarkon/releases/tag/v1.2.4
+ReleaseNotesUrl: https://github.com/NidusByte-Tech/tarkon/releases/tag/v1.2.5
 InstallerType: nullsoft
 Installers:
   - Architecture: x64
-    InstallerUrl: https://github.com/NidusByte-Tech/tarkon/releases/download/v1.2.4/Tarkon_1.2.4_x64-setup.exe
-    # Fill InstallerSha256 from SHA256SUMS-Windows.txt after v1.2.4 GitHub Release publishes
+    InstallerUrl: https://github.com/NidusByte-Tech/tarkon/releases/download/v1.2.5/Tarkon_1.2.5_x64-setup.exe
+    # Fill InstallerSha256 from SHA256SUMS-Windows.txt after v1.2.5 GitHub Release publishes
     InstallerSha256: REPLACE_WITH_SHA256_FROM_RELEASE_SHA256SUMS
 ManifestType: singleton
 ManifestVersion: 1.6.0
