@@ -1,0 +1,116 @@
+name: Build (Manual Platform Builds)
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Target platform to build
+        type: choice
+        required: true
+        default: all
+        options:
+          - all
+          - windows
+          - linux
+          - macos
+      build_cli:
+        description: Also build standalone tarkon-cli binary
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    name: Select Target Platforms
+    runs-on: ubuntu-latest
+    outputs:
+      include: ${{ steps.matrix.outputs.include }}
+    steps:
+      - id: matrix
+        shell: bash
+        run: |
+          PLATFORM="${{ inputs.platform }}"
+          WINDOWS='{"key":"windows","label":"Windows x64","os":"windows-latest","args":"--bundles nsis --bundles msi","cli_target":""}'
+          LINUX='{"key":"linux","label":"Linux x64","os":"ubuntu-latest","args":"--bundles deb --bundles appimage","cli_target":""}'
+          MACOS='{"key":"macos","label":"macOS Apple Silicon","os":"macos-latest","args":"--target aarch64-apple-darwin --bundles dmg","cli_target":"--target aarch64-apple-darwin"}'
+          case "$PLATFORM" in
+            windows) MATRIX="[$WINDOWS]" ;;
+            linux)   MATRIX="[$LINUX]" ;;
+            macos)   MATRIX="[$MACOS]" ;;
+            *)       MATRIX="[$WINDOWS,$LINUX,$MACOS]" ;;
+          esac
+          echo "include=$MATRIX" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build (${{ matrix.label }})
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.prepare.outputs.include) }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Install Linux Tauri dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin' || '' }}
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build Tauri application bundle (unsigned)
+        shell: bash
+        run: pnpm tauri build ${{ matrix.args }}
+
+      - name: Build standalone tarkon-cli binary
+        if: ${{ inputs.build_cli }}
+        shell: bash
+        run: cargo build --manifest-path src-tauri/Cargo.toml --release --bin tarkon-cli ${{ matrix.cli_target }}
+
+      - name: Collect build artifacts
+        shell: bash
+        run: |
+          mkdir -p build-artifacts
+          find src-tauri/target -type f \( \
+            -path "*/release/bundle/nsis/*.exe" -o \
+            -path "*/release/bundle/msi/*.msi" -o \
+            -path "*/release/bundle/dmg/*.dmg" -o \
+            -path "*/release/bundle/deb/*.deb" -o \
+            -path "*/release/bundle/appimage/*.AppImage" \
+          \) ! -name "linuxdeploy*" -exec cp {} build-artifacts/ \;
+          if [ "${{ inputs.build_cli }}" = "true" ]; then
+            CLI_BIN=$(find src-tauri/target -type f \( -name "tarkon-cli" -o -name "tarkon-cli.exe" \) -path "*/release/*" | head -n 1)
+            if [ -n "$CLI_BIN" ]; then
+              if [ "${{ runner.os }}" = "Windows" ]; then
+                cp "$CLI_BIN" build-artifacts/tarkon-cli-windows-x64.exe
+              elif [ "${{ runner.os }}" = "macOS" ]; then
+                cp "$CLI_BIN" build-artifacts/tarkon-cli-macos-arm64
+              else
+                cp "$CLI_BIN" build-artifacts/tarkon-cli-linux-x64
+              fi
+            fi
+          fi
+          ls -la build-artifacts
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-${{ matrix.key }}-${{ github.run_number }}
+          path: build-artifacts/*
+          retention-days: 14
