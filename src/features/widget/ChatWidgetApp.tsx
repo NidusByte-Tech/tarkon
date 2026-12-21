@@ -3,7 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import {
   Check,
   Copy,
-  ImagePlus,
+  Crop,
   Maximize2,
   Paperclip,
   Send,
@@ -29,6 +29,18 @@ interface AttachedFile {
   kind: "file" | "image";
   textContent?: string;
   dataUrl?: string;
+}
+
+interface WidgetScreenshotCapturedEvent {
+  name: string;
+  dataUrl: string;
+}
+
+const IMAGE_FILE_EXT_RE = /\.(png|jpe?g|webp|gif|bmp|avif)$/i;
+
+function isImageFile(file: File): boolean {
+  if (file.type.startsWith("image/")) return true;
+  return IMAGE_FILE_EXT_RE.test(file.name);
 }
 
 function resolveTheme(mode: ThemeMode): "dark" | "light" {
@@ -85,10 +97,10 @@ export function ChatWidgetApp() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [activeRequestId, setActiveRequestId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [capturingScreenshot, setCapturingScreenshot] = useState(false);
 
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const imageInputRef = useRef<HTMLInputElement | null>(null);
+  const mediaInputRef = useRef<HTMLInputElement | null>(null);
   const lastSeqRef = useRef(0);
   const activeReqRef = useRef<string | null>(null);
 
@@ -190,6 +202,22 @@ export function ChatWidgetApp() {
       }
     });
 
+    reg<WidgetScreenshotCapturedEvent>("widget:screenshot-captured", (ev) => {
+      const { name, dataUrl } = ev.payload;
+      if (!dataUrl) return;
+      setAttachments((prev) => [
+        ...prev,
+        {
+          id: `snip-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          name: name || `screenshot-${Date.now()}.png`,
+          kind: "image",
+          dataUrl,
+        },
+      ]);
+      setCapturingScreenshot(false);
+      setTimeout(() => inputRef.current?.focus(), 60);
+    });
+
     return () => {
       disposed = true;
       for (const fn of unlisteners) fn();
@@ -254,41 +282,55 @@ export function ChatWidgetApp() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [drawerOpen, handleCloseDrawer, handleRestoreMain]);
 
-  async function handleFileSelected(
-    e: React.ChangeEvent<HTMLInputElement>,
-    kind: "file" | "image",
-  ) {
-    const selected = e.target.files?.[0];
+  async function handleMediaSelected(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files ?? []);
     e.target.value = "";
-    if (!selected) return;
+    if (files.length === 0) return;
 
-    if (kind === "image") {
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === "string") {
-          setAttachments((prev) => [
-            ...prev,
-            {
-              id: `img-${Date.now()}`,
-              name: selected.name,
-              kind: "image",
-              dataUrl: reader.result as string,
-            },
-          ]);
-        }
-      };
-      reader.readAsDataURL(selected);
-    } else {
-      const text = await selected.text().catch(() => "");
-      setAttachments((prev) => [
-        ...prev,
-        {
-          id: `file-${Date.now()}`,
-          name: selected.name,
-          kind: "file",
-          textContent: text.slice(0, 12000),
-        },
-      ]);
+    for (const selected of files) {
+      if (isImageFile(selected)) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (typeof reader.result === "string") {
+            setAttachments((prev) => [
+              ...prev,
+              {
+                id: `img-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                name: selected.name,
+                kind: "image",
+                dataUrl: reader.result as string,
+              },
+            ]);
+          }
+        };
+        reader.readAsDataURL(selected);
+      } else {
+        const text = await selected.text().catch(() => "");
+        setAttachments((prev) => [
+          ...prev,
+          {
+            id: `file-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            name: selected.name,
+            kind: "file",
+            textContent: text.slice(0, 12000),
+          },
+        ]);
+      }
+    }
+  }
+
+  async function handleCaptureScreenshot() {
+    if (capturingScreenshot) return;
+    setCapturingScreenshot(true);
+    setErrorMsg(null);
+    try {
+      await ipcClient.widgetScreenshotStart();
+    } catch (err) {
+      const norm = normalizeIpcError(err);
+      setErrorMsg(norm.message);
+      setDrawerOpen(true);
+    } finally {
+      setCapturingScreenshot(false);
     }
   }
 
@@ -412,40 +454,35 @@ export function ChatWidgetApp() {
           />
         </div>
 
-        {/* File & Image Attachment Buttons (Right after logo) */}
+        {/* Unified File/Image Attachment & Region Screenshot Buttons (Right after logo) */}
         <div className="flex shrink-0 items-center gap-1">
           <input
-            ref={fileInputRef}
+            ref={mediaInputRef}
             type="file"
-            accept=".txt,.md,.json,.csv,.ts,.tsx,.js,.py,.rs,.html,.css,.log"
+            multiple
+            accept="image/*,.txt,.md,.json,.csv,.ts,.tsx,.js,.py,.rs,.html,.css,.log"
             className="hidden"
-            onChange={(e) => void handleFileSelected(e, "file")}
+            onChange={(e) => void handleMediaSelected(e)}
           />
           <button
             type="button"
-            onClick={() => fileInputRef.current?.click()}
-            title={t("widget.attachFile")}
-            aria-label={t("widget.attachFile")}
+            onClick={() => mediaInputRef.current?.click()}
+            title={t("widget.attachMedia")}
+            aria-label={t("widget.attachMedia")}
             className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
           >
             <Paperclip className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
 
-          <input
-            ref={imageInputRef}
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={(e) => void handleFileSelected(e, "image")}
-          />
           <button
             type="button"
-            onClick={() => imageInputRef.current?.click()}
-            title={t("widget.attachImage")}
-            aria-label={t("widget.attachImage")}
-            className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+            disabled={capturingScreenshot}
+            onClick={() => void handleCaptureScreenshot()}
+            title={t("widget.captureScreenshot")}
+            aria-label={t("widget.captureScreenshot")}
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] disabled:opacity-50"
           >
-            <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
+            <Crop className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </div>
 
@@ -505,6 +542,13 @@ export function ChatWidgetApp() {
               key={att.id}
               className="nb-widget-bar inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-2.5 py-0.5 font-mono text-[11px] text-[var(--text-primary)]"
             >
+              {att.kind === "image" && att.dataUrl ? (
+                <img
+                  src={att.dataUrl}
+                  alt={att.name}
+                  className="h-4 w-4 rounded-sm object-cover"
+                />
+              ) : null}
               <span className="max-w-[160px] truncate">{att.name}</span>
               <button
                 type="button"

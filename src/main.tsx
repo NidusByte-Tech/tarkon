@@ -16,20 +16,32 @@ import "@/styles/index.css";
 
 import App from "@/app/App";
 import { ChatWidgetApp } from "@/features/widget/ChatWidgetApp";
+import { ScreenshotOverlayApp } from "@/features/widget/ScreenshotOverlayApp";
 
 const rootElement = document.getElementById("root");
 if (!rootElement) {
   throw new Error("Root element #root was not found in index.html");
 }
 
-const isWidgetMode =
-  typeof window !== "undefined" &&
-  new URLSearchParams(window.location.search).get("mode") === "widget";
+const appMode =
+  typeof window !== "undefined"
+    ? new URLSearchParams(window.location.search).get("mode")
+    : null;
+const isWidgetMode = appMode === "widget";
+const isSnipMode = appMode === "snip";
 
-if (isWidgetMode) {
+if (isWidgetMode || isSnipMode) {
   document.documentElement.classList.add("nb-widget-mode");
 }
 
 createRoot(rootElement).render(
-  <StrictMode>{isWidgetMode ? <ChatWidgetApp /> : <App />}</StrictMode>,
+  <StrictMode>
+    {isSnipMode ? (
+      <ScreenshotOverlayApp />
+    ) : isWidgetMode ? (
+      <ChatWidgetApp />
+    ) : (
+      <App />
+    )}
+  </StrictMode>,
 );

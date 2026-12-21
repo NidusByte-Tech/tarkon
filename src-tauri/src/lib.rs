@@ -34,6 +34,7 @@ pub struct AppState {
     pub api_gateway: LocalApiGateway,
     pub lan_web: LanWebGateway,
     pub pending_gguf_open: Mutex<Option<PathBuf>>,
+    pub pending_screenshot: Mutex<Option<String>>,
 }
 
 impl Default for AppState {
@@ -54,6 +55,7 @@ impl Default for AppState {
             api_gateway: LocalApiGateway::new(),
             lan_web: LanWebGateway::new(),
             pending_gguf_open: Mutex::new(pending_gguf),
+            pending_screenshot: Mutex::new(None),
         }
     }
 }
@@ -124,6 +126,9 @@ pub fn run() {
         })
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
+                if window.label() != "main" {
+                    return;
+                }
                 let minimize_to_tray = window
                     .try_state::<AppState>()
                     .and_then(|s| s.settings.lock().ok().map(|g| g.minimize_to_tray))
@@ -193,6 +198,10 @@ pub fn run() {
             commands::widget_open,
             commands::widget_close,
             commands::widget_set_height,
+            commands::widget_screenshot_start,
+            commands::widget_screenshot_get_pending,
+            commands::widget_screenshot_complete,
+            commands::widget_screenshot_cancel,
             commands::license_acceptances_list,
             commands::license_accept,
             commands::system_open_url,

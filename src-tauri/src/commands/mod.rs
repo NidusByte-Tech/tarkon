@@ -1338,6 +1338,184 @@ pub async fn widget_set_height(app: tauri::AppHandle, height: u32) -> Result<boo
     Ok(true)
 }
 
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct WidgetScreenshotCapturedPayload {
+    name: String,
+    data_url: String,
+}
+
+fn compute_primary_monitor_logical_rect(app: &tauri::AppHandle) -> (f64, f64, f64, f64) {
+    if let Ok(Some(monitor)) = app.primary_monitor() {
+        let scale = monitor.scale_factor().max(1.0);
+        let mon_pos = monitor.position();
+        let mon_size = monitor.size();
+        return (
+            (mon_pos.x as f64) / scale,
+            (mon_pos.y as f64) / scale,
+            (mon_size.width as f64) / scale,
+            (mon_size.height as f64) / scale,
+        );
+    }
+    (0.0, 0.0, 1920.0, 1080.0)
+}
+
+fn restore_widget_window(app: &tauri::AppHandle) {
+    if let Some(widget_win) = app.get_webview_window("widget") {
+        let _ = widget_win.show();
+        let _ = widget_win.set_focus();
+    }
+}
+
+/// Captures the primary display after briefly hiding the floating widget, then opens a
+/// fullscreen region-selection overlay window (`snip`).
+#[tauri::command]
+pub async fn widget_screenshot_start(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<bool, AppError> {
+    if let Some(existing_snip) = app.get_webview_window("snip") {
+        let _ = existing_snip.close();
+    }
+
+    if let Some(widget_win) = app.get_webview_window("widget") {
+        let _ = widget_win.hide();
+    }
+
+    // Give the OS compositor a brief moment to remove the widget from the screen before capture.
+    tokio::time::sleep(std::time::Duration::from_millis(160)).await;
+
+    let capture_result =
+        tokio::task::spawn_blocking(crate::services::screenshot::capture_primary_screen_data_url)
+            .await
+            .map_err(|e| AppError {
+                code: ErrorCode::InternalError,
+                message: format!("Screenshot capture task failed: {e}"),
+                retryable: true,
+                details: None,
+            })?;
+
+    let data_url = match capture_result {
+        Ok(url) => url,
+        Err(err) => {
+            restore_widget_window(&app);
+            return Err(err);
+        }
+    };
+
+    {
+        let mut guard = state
+            .pending_screenshot
+            .lock()
+            .map_err(|_| AppError::state_lock_failed())?;
+        *guard = Some(data_url);
+    }
+
+    let (x, y, width, height) = compute_primary_monitor_logical_rect(&app);
+
+    let builder = tauri::WebviewWindowBuilder::new(
+        &app,
+        "snip",
+        tauri::WebviewUrl::App("index.html?mode=snip".into()),
+    )
+    .title("Tarkon Screenshot")
+    .decorations(false)
+    .transparent(false)
+    .always_on_top(true)
+    .skip_taskbar(true)
+    .resizable(false)
+    .shadow(false)
+    .inner_size(width, height)
+    .position(x, y);
+
+    let snip_win = match builder.build() {
+        Ok(w) => w,
+        Err(e) => {
+            if let Ok(mut guard) = state.pending_screenshot.lock() {
+                *guard = None;
+            }
+            restore_widget_window(&app);
+            return Err(AppError {
+                code: ErrorCode::InternalError,
+                message: format!("Failed to open screenshot selection overlay: {e}"),
+                retryable: true,
+                details: None,
+            });
+        }
+    };
+    let _ = snip_win.set_focus();
+    Ok(true)
+}
+
+/// Returns the pending full-screen PNG data URL for the active `snip` overlay window.
+#[tauri::command]
+pub fn widget_screenshot_get_pending(
+    state: State<'_, AppState>,
+) -> Result<Option<String>, AppError> {
+    let guard = state
+        .pending_screenshot
+        .lock()
+        .map_err(|_| AppError::state_lock_failed())?;
+    Ok(guard.clone())
+}
+
+/// Completes a region screenshot selection: closes the overlay, restores the widget,
+/// and emits the cropped PNG to the widget so it is automatically attached to the chat.
+#[tauri::command]
+pub async fn widget_screenshot_complete(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    data_url: String,
+) -> Result<bool, AppError> {
+    if !data_url.starts_with("data:image/png;base64,") || data_url.len() > 25 * 1024 * 1024 {
+        return Err(AppError {
+            code: ErrorCode::InvalidInput,
+            message: "Invalid screenshot PNG payload.".to_string(),
+            retryable: false,
+            details: None,
+        });
+    }
+
+    if let Ok(mut guard) = state.pending_screenshot.lock() {
+        *guard = None;
+    }
+
+    if let Some(snip_win) = app.get_webview_window("snip") {
+        let _ = snip_win.close();
+    }
+
+    restore_widget_window(&app);
+
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let payload = WidgetScreenshotCapturedPayload {
+        name: format!("screenshot-{secs}.png"),
+        data_url,
+    };
+    let _ = app.emit_to("widget", "widget:screenshot-captured", payload);
+    Ok(true)
+}
+
+/// Cancels an in-progress region screenshot selection and restores the widget window.
+#[tauri::command]
+pub async fn widget_screenshot_cancel(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<bool, AppError> {
+    if let Ok(mut guard) = state.pending_screenshot.lock() {
+        *guard = None;
+    }
+
+    if let Some(snip_win) = app.get_webview_window("snip") {
+        let _ = snip_win.close();
+    }
+
+    restore_widget_window(&app);
+    Ok(true)
+}
+
 /// Lists all locally recorded model license acceptances.
 #[tauri::command]
 pub fn license_acceptances_list(

@@ -763,4 +763,32 @@ export const ipcClient = {
       height: Math.round(height),
     });
   },
+
+  async widgetScreenshotStart(): Promise<boolean> {
+    if (!isTauriRuntime()) {
+      throw desktopRuntimeRequiredError("Screen capture");
+    }
+    return invokeTyped<boolean>("widget_screenshot_start");
+  },
+
+  async widgetScreenshotGetPending(): Promise<string | null> {
+    if (!isTauriRuntime()) {
+      return null;
+    }
+    return invokeTyped<string | null>("widget_screenshot_get_pending");
+  },
+
+  async widgetScreenshotComplete(dataUrl: string): Promise<boolean> {
+    if (!isTauriRuntime()) {
+      return true;
+    }
+    return invokeTyped<boolean>("widget_screenshot_complete", { dataUrl });
+  },
+
+  async widgetScreenshotCancel(): Promise<boolean> {
+    if (!isTauriRuntime()) {
+      return true;
+    }
+    return invokeTyped<boolean>("widget_screenshot_cancel");
+  },
 };

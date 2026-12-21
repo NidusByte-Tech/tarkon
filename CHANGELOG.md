@@ -2,6 +2,13 @@
 
 All notable changes to **Tarkon (by NidusByte)** are documented in this file.
 
+## [1.2.4] — Fixed Window Size, Unified Widget Attachments & Region Screenshot Tool (2026-12-21)
+
+### Highlights
+- **Region-Selection Screenshot Capture in Floating Widget:** Added a native cross-platform screen capture service (`src-tauri/src/services/screenshot.rs`) and fullscreen selection overlay (`ScreenshotOverlayApp`, `?mode=snip`) supporting Windows (Per-Monitor DPI Aware v2), macOS (`screencapture`), and Linux (`grim`, `spectacle`, `gnome-screenshot`, `xfce4-screenshooter`, `scrot`, `import`). Dragging an area crops it to PNG and automatically attaches it to the widget chat with an inline thumbnail preview.
+- **Unified Widget Attachment Button:** Combined the floating widget's separate file and image attachment buttons into a single multi-file attachment button that automatically detects images vs. text/code files, freeing the second slot for the region screenshot button.
+- **Disabled Main Window Resizing:** Set `"resizable": false` on the main desktop window in `src-tauri/tauri.conf.json` for a fixed-size layout.
+
 ## [1.2.3] — Organization Updater Fix & Tarkon LAN Web Studio Refresh (2026-12-19)
 
 ### Improvements & Fixes
