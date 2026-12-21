@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -52,7 +52,7 @@ pub fn capture_primary_screen_png() -> Result<Vec<u8>, AppError> {
 }
 
 #[cfg(target_os = "windows")]
-fn capture_to_path(out_path: &PathBuf) -> Result<(), AppError> {
+fn capture_to_path(out_path: &Path) -> Result<(), AppError> {
     use std::os::windows::process::CommandExt;
 
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -131,7 +131,7 @@ try {
 }
 
 #[cfg(target_os = "macos")]
-fn capture_to_path(out_path: &PathBuf) -> Result<(), AppError> {
+fn capture_to_path(out_path: &Path) -> Result<(), AppError> {
     let output = Command::new("screencapture")
         .args(["-x", "-m", "-t", "png"])
         .arg(out_path)
@@ -161,7 +161,7 @@ fn capture_to_path(out_path: &PathBuf) -> Result<(), AppError> {
 }
 
 #[cfg(target_os = "linux")]
-fn capture_to_path(out_path: &PathBuf) -> Result<(), AppError> {
+fn capture_to_path(out_path: &Path) -> Result<(), AppError> {
     let out_str = out_path.to_string_lossy().to_string();
     let candidates: &[(&str, Vec<&str>)] = &[
         ("grim", vec![out_str.as_str()]),
