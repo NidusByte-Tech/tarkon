@@ -117,3 +117,9 @@ pub fn download_cancel(
 ) -> Result<DownloadJob, AppError> {
     state.downloads.cancel_job(&job_id)
 }
+
+/// Moves a download that is waiting for a free slot to the front of the queue.
+#[tauri::command(async)]
+pub fn download_prioritize(state: State<'_, AppState>, job_id: String) -> Result<bool, AppError> {
+    Ok(state.downloads.prioritize_job(&job_id))
+}

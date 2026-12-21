@@ -1,6 +1,12 @@
 import { invoke } from "@tauri-apps/api/core";
 
 import type {
+  KnowledgeAddResult,
+  KnowledgeHit,
+  KnowledgeSource,
+  ToolSpec,
+  ChatExportLabels,
+  ExportedChat,
   ApiServerStartConfig,
   ApiServerStatus,
   AppError,
@@ -318,6 +324,14 @@ export const ipcClient = {
     return invokeTyped<DownloadJob>("download_cancel", { jobId });
   },
 
+  /** Moves a queued download to the front; false if it is not waiting for a slot. */
+  async downloadPrioritize(jobId: string): Promise<boolean> {
+    if (!isTauriRuntime()) {
+      throw desktopRuntimeRequiredError("Download control");
+    }
+    return invokeTyped<boolean>("download_prioritize", { jobId });
+  },
+
   async modelsList(): Promise<InstalledModelManifest[]> {
     if (!isTauriRuntime()) {
       return [];
@@ -597,6 +611,73 @@ export const ipcClient = {
       return true;
     }
     return invokeTyped<boolean>("chat_session_delete", { sessionId });
+  },
+
+  /** Lists the local tools the assistant may ask to use. */
+  async toolsList(): Promise<ToolSpec[]> {
+    if (!isTauriRuntime()) {
+      return [];
+    }
+    return invokeTyped<ToolSpec[]>("tools_list");
+  },
+
+  /** Runs one tool call. Call only after the user has approved it. */
+  async toolExecute(
+    name: string,
+    args: Record<string, unknown>,
+  ): Promise<string> {
+    if (!isTauriRuntime()) {
+      throw desktopRuntimeRequiredError("Local assistant tools");
+    }
+    return invokeTyped<string>("tool_execute", { name, arguments: args });
+  },
+
+  async knowledgeSourcesList(): Promise<KnowledgeSource[]> {
+    if (!isTauriRuntime()) {
+      return [];
+    }
+    return invokeTyped<KnowledgeSource[]>("knowledge_sources_list");
+  },
+
+  /** Indexes a text file, or every supported text file in a folder. */
+  async knowledgeSourceAdd(sourcePath: string): Promise<KnowledgeAddResult> {
+    if (!isTauriRuntime()) {
+      throw desktopRuntimeRequiredError("Local knowledge sources");
+    }
+    return invokeTyped<KnowledgeAddResult>("knowledge_source_add", {
+      sourcePath,
+    });
+  },
+
+  async knowledgeSourceRemove(sourceId: string): Promise<KnowledgeSource[]> {
+    if (!isTauriRuntime()) {
+      throw desktopRuntimeRequiredError("Local knowledge sources");
+    }
+    return invokeTyped<KnowledgeSource[]>("knowledge_source_remove", {
+      sourceId,
+    });
+  },
+
+  /** Finds the indexed passages that best match a question. */
+  async knowledgeSearch(query: string, topK = 4): Promise<KnowledgeHit[]> {
+    if (!isTauriRuntime()) {
+      return [];
+    }
+    return invokeTyped<KnowledgeHit[]>("knowledge_search", { query, topK });
+  },
+
+  /** Writes the session as a Markdown file into the Downloads folder. */
+  async chatSessionExportMarkdown(
+    sessionId: string,
+    labels: ChatExportLabels,
+  ): Promise<ExportedChat> {
+    if (!isTauriRuntime()) {
+      throw new Error("Chat export requires the desktop app.");
+    }
+    return invokeTyped<ExportedChat>("chat_session_export_markdown", {
+      sessionId,
+      labels,
+    });
   },
 
   async modelPrefsGetAll(): Promise<Record<string, ModelPreferences>> {

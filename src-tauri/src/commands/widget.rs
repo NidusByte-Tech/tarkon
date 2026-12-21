@@ -64,6 +64,30 @@ pub async fn widget_open(app: tauri::AppHandle) -> Result<bool, AppError> {
     Ok(true)
 }
 
+/// Whether the main window was on screen when the global shortcut last opened the widget, so
+/// the same shortcut puts things back the way they were.
+static MAIN_VISIBLE_BEFORE_SHORTCUT: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// Opens the floating widget, or hides it again, from the system-wide shortcut.
+pub fn toggle_widget(app: AppHandle) {
+    tauri::async_runtime::spawn(async move {
+        let widget_visible = app
+            .get_webview_window("widget")
+            .is_some_and(|w| w.is_visible().unwrap_or(false));
+        if widget_visible {
+            let restore_main = MAIN_VISIBLE_BEFORE_SHORTCUT.load(Ordering::Relaxed);
+            let _ = widget_close(app, restore_main).await;
+        } else {
+            let main_visible = app.get_webview_window("main").is_some_and(|w| {
+                w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false)
+            });
+            MAIN_VISIBLE_BEFORE_SHORTCUT.store(main_visible, Ordering::Relaxed);
+            let _ = widget_open(app).await;
+        }
+    });
+}
+
 /// Closes/hides the floating chat widget and optionally restores the main window from the tray.
 #[tauri::command]
 pub async fn widget_close(app: tauri::AppHandle, restore_main: bool) -> Result<bool, AppError> {

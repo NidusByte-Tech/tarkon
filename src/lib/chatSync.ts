@@ -30,12 +30,20 @@ export function writeActiveChatSessionId(sessionId: string): void {
 }
 
 /** Title shown in the history list: the first user message, shortened. */
+/** Removes the knowledge-source block a Playground question may start with. */
+function withoutSourcesBlock(content: string): string {
+  return content.replace(/^\[sources\]\n[\s\S]*?\n\[\/sources\]\n/, "");
+}
+
 export function chatTitleFromMessages(
   messages: ChatMessage[],
   fallback: string,
 ): string {
   const firstUser = messages.find((m) => m.role === "user")?.content ?? "";
-  return firstUser.replace(/\s+/g, " ").trim().slice(0, 48) || fallback;
+  return (
+    withoutSourcesBlock(firstUser).replace(/\s+/g, " ").trim().slice(0, 48) ||
+    fallback
+  );
 }
 
 /**

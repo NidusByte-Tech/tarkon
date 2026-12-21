@@ -101,7 +101,7 @@
 ### 2. Local Model Store, LoRA Studio & Resumable Downloads
 - **My Models & Offline Import:** Manage installed models with direct Hugging Face links, pure-Rust **GGUF v2/v3 metadata inspector**, non-destructive revision update checks, drag-and-drop local `.gguf` / `.safetensors` / `.onnx` import, and SHA-256 verified air-gapped offline bundles.
 - **Custom Assistants & LoRA Studio:** Package a base model with an optional local `--lora` adapter (`.gguf`), custom system prompt, and tuned parameters; curate local JSONL training datasets directly from chats with a copyable local training command.
-- **Downloads Manager:** 4-column KPI strip (**Active Queue**, **Live Speed**, **Completed**, **Total Volume**), **All / Active / History** tabs, HTTP Range pause/resume/cancel, live ETA, and SHA-256 verified install history.
+- **Downloads Manager:** 4-column KPI strip (**Active Queue**, **Live Speed**, **Completed**, **Total Volume**), **All / Active / History** tabs, HTTP Range pause/resume/cancel, live ETA, and SHA-256 verified install history. A **download queue** runs 1–4 downloads at once (default 2), shares an optional total **speed limit** between them, and lets a waiting download be **moved to the front**.
 
 <table>
   <tr>
@@ -116,19 +116,33 @@
   </tr>
 </table>
 
-### 3. Offline Playground & Dedicated AI Engine
+### 3. Offline Playground, Documents, Local Tools & Dedicated AI Engine
 - **Offline Chat Playground (`127.0.0.1`) & Floating Spotlight Widget:** Multi-session persistent chat history, shared safe Markdown & clean LaTeX math formatting (`SafeMessageBody`), quick-start prompts, per-model parameter persistence, **Eco / Balanced / Performance** profiles, local **document context** (`.pdf`, `.docx`, `.txt`, `.md`, `.csv`, code), **multimodal vision (`mmproj`)** image attachments, direct **`--lora` adapter** execution, and an opt-in **Floating Spotlight Chat Widget** that minimizes the main window to the tray and seamlessly hands multi-turn conversations back to Playground.
+- **Chat History & Message Actions:** Search chats by title or message text, rename, pin, and export a chat as Markdown; regenerate the last answer, edit and resend an earlier message, or branch a new chat from any message.
+- **Chat With Your Documents (Knowledge Sources):** Index text files or a whole folder (plain text, Markdown, CSV, JSON, source code; up to 5 MB per file — PDF and Office files are not indexed). Matching passages are found locally with BM25 keyword scoring and handed to the model as numbered sources to cite. No embedding model, no network.
+- **Local Tools With Per-Call Approval:** The model can ask for the current time, an exact calculation, a knowledge source search, reading a text file, or listing a folder. Each call is shown with its arguments and runs only after you allow it.
+- **Global Widget Shortcut:** A system-wide shortcut (default `Ctrl+Shift+Space`) shows and hides the Ask Local widget; the widget and the Playground share one conversation in both directions.
 - **Dedicated AI Engine Page (Multi-Backend Inference):** Unified `RuntimeSupervisor` adapters for **`llama.cpp`** (`GGUF`), **Apple Silicon `MLX LM`** (`MLX` / `Safetensors`), and **`ONNX Runtime GenAI`** (`ONNX`) with strictly `127.0.0.1` loopback binding, backend-specific health probing (`/health` & `/v1/models`), live acceleration telemetry, one-click `llama.cpp` installer, and per-backend **`(i)`** manual installation guide modals.
 
 <table>
   <tr>
     <td width="50%">
       <img src="docs/screenshots/playground.jpg" alt="Offline Local Chat Playground" />
-      <p align="center"><em>Offline streaming Playground running locally on <code>127.0.0.1</code> with CUDA, quick-start prompts, document &amp; image context</em></p>
+      <p align="center"><em>Offline Playground on <code>127.0.0.1</code> answering from a local knowledge source with a numbered citation, plus edit, regenerate &amp; branch actions</em></p>
     </td>
     <td width="50%">
       <img src="docs/screenshots/ai-engine.jpg" alt="Dedicated AI Engine & Runtime Dependencies" />
       <p align="center"><em>Dedicated AI Engine view with live <code>llama.cpp</code> status, detected backends &amp; manual setup steps</em></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="docs/screenshots/knowledge.jpg" alt="Knowledge Sources — Chat With Your Documents" />
+      <p align="center"><em>Knowledge Sources: local text files indexed on-device and matched to each question by keyword</em></p>
+    </td>
+    <td width="50%">
+      <img src="docs/screenshots/local-tools.jpg" alt="Local Tools With Per-Call Approval" />
+      <p align="center"><em>Local Tools: every tool call is shown with its arguments and waits for Allow or Deny</em></p>
     </td>
   </tr>
   <tr>
@@ -143,9 +157,10 @@
   </tr>
 </table>
 
-### 4. Real Hardware Intelligence & Reproducible Benchmarks
+### 4. Real Hardware Intelligence, Benchmarks & Model Comparison
 - **Hardware Telemetry & Intelligence:** Measures real CPU cores/threads and instruction sets (`SSE4.2`, `AVX`, `AVX2`, `FMA`, `NEON`), **RAM capacity, DDR generation, speed (MHz), DIMM model & swap**, discrete **GPU VRAM & driver version** (or Apple Silicon unified memory), **Target Storage media type (`NVMe SSD`, `SATA SSD`, `HDD`) & drive model**, plus multi-GPU tensor-split and `--n-gpu-layers` offload intelligence.
 - **Standardized Local Benchmarks:** Repeatable `1 warmup + 3 measured runs` capturing median **TTFT (ms)** and generation throughput (**tok/s**) under explicit hardware, context, and offload conditions, saved locally for comparison.
+- **Side-by-Side Model Comparison:** Ask two installed models the same question, one after the other (one model is loaded at a time), and read the answers next to each other with time to first text, total time, and characters per second.
 
 <table>
   <tr>
@@ -155,7 +170,7 @@
     </td>
     <td width="50%">
       <img src="docs/screenshots/benchmark.jpg" alt="Standard Local Benchmark Runner" />
-      <p align="center"><em>Reproducible 1 warmup + 3 measured runs local benchmark with Median TTFT, tok/s &amp; run history</em></p>
+      <p align="center"><em>Reproducible 1 warmup + 3 measured runs local benchmark with Median TTFT, tok/s, run history &amp; the side-by-side Model Comparison panel</em></p>
     </td>
   </tr>
 </table>
@@ -185,8 +200,8 @@
 
 ### 6. Dual Corporate Themes, Native System Integration & Updates
 - **Dual Corporate Themes & Bilingual UI:** Instant switching between **Dark Forest** (`#1F2423` with Pale Jade `#EEF9F7` text and jade accents) and **Pale Jade Light** (`#EEF9F7` with `#1F2423` text and Tarkon Green `#133930` accents), plus instant **English (`EN`) / Turkish (`TR`)** localization.
-- **Native System Integration & Backups:** Minimize-to-System-Tray, opt-in OS login autostart, `.gguf` file association, floating **`Ctrl+K` Command Palette**, OS Keychain Hugging Face token storage, and SHA-256 verified full workspace backup & restore (excluding keychain secrets).
-- **Dedicated About & Updates:** Built-in GitHub Releases update checker, platform & build metadata, Apache-2.0 license, and project links.
+- **Native System Integration & Backups:** Optional minimize-to-System-Tray with a translated tray menu, a quit confirmation that lists the running model, servers and downloads and stops them before exit, opt-in OS login autostart, `.gguf` file association, floating **`Ctrl+K` Command Palette**, OS Keychain Hugging Face token storage, and SHA-256 verified full workspace backup & restore (excluding keychain secrets).
+- **Dedicated About & Updates:** Built-in GitHub Releases update checker that verifies the installer against the release `SHA256SUMS` file before opening it, platform & build metadata, Apache-2.0 license, and project links.
 
 <table>
   <tr>
@@ -277,8 +292,10 @@ See [`docs/ROADMAP.md`](docs/ROADMAP.md) and [`CHANGELOG.md`](CHANGELOG.md) for 
 | **`v1.1.2`** | Released | Redesigned floating workspace shell & refined Dark Ink / Soft Paper Light themes, dedicated **AI Engine** and **LAN Web Interface** pages, live sidebar VRAM/RAM donut, persistent download history & legal updates |
 | **`v1.1.3`** | Released | Hardware snapshot freshness TTL (30s), zero-RAM telemetry handling, separate RAM/VRAM budgets for GPU offload & hybrid modes, and portal-based Memory Compatibility breakdown tooltips |
 | **`v1.2.0`** | Released | **Multi-Backend Inference & Floating Chat Widget:** unified `RuntimeSupervisor` adapters for `llama.cpp`, Apple Silicon `MLX LM`, and `ONNX Runtime GenAI`, per-engine installation guide modals, backend badges across My Models & Playground, and opt-in floating Spotlight chat widget |
-| **`v1.2.1`** | **Current** | **Tarkon (by NidusByte) Rebrand:** Anatolian Core brand identity (*"Awaken Intelligence."*), Tarkon Green / Pale Jade / Dark Forest corporate themes, `io.nidusbyte.tarkon` & `tarkon-cli`, and seamless legacy NidusByte workspace & keychain compatibility |
-| **`v1.3.0` – `v2.0.0`** | Planned | Opt-In OpenRouter Integration & Enriched Discover Token/Context/Price Metadata (`v1.3`), Local Knowledge / RAG (`v1.4`), Auto Optimization (`v1.5`), Local Training (`v1.6`), MCP Integration (`v1.7`), and `v2.0.0` Local AI Platform |
+| **`v1.2.1`** | Released | **Tarkon (by NidusByte) Rebrand:** Anatolian Core brand identity (*"Awaken Intelligence."*), Tarkon Green / Pale Jade / Dark Forest corporate themes, `io.nidusbyte.tarkon` & `tarkon-cli`, and seamless legacy NidusByte workspace & keychain compatibility |
+| **`v1.2.2` – `v1.2.5`** | Released | Fixed window size, unified widget attachments, region screenshot tool, split CI / build / release workflows, and multimodal screenshot handling fixes |
+| **`v1.3.0`** | **Current** | **Documents, Local Tools & Model Comparison:** keyword-based chat with local documents, local tools with per-call approval, side-by-side model comparison, chat history management and message actions, global widget shortcut, download queue with speed limit, verified in-app updates, and quit confirmation |
+| **`v1.4.0` – `v2.0.0`** | Planned | Opt-In OpenRouter Integration & Enriched Discover Token/Context/Price Metadata, embedding-based Local Knowledge / RAG, Auto Optimization, Local Training, MCP Integration, and `v2.0.0` Local AI Platform |
 
 ---
 

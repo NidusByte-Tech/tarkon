@@ -4,8 +4,10 @@ pub mod compatibility;
 pub mod downloads;
 pub mod error;
 pub mod hardware;
+pub mod knowledge;
 pub mod models;
 pub mod runtime;
+pub mod tools;
 
 pub use benchmark::{BenchmarkProgressEvent, BenchmarkResult, BenchmarkRunSample};
 

@@ -9,11 +9,7 @@ import { NAV_ITEMS, type NavRouteId } from "@/app/navigation";
 import { CommandPalette } from "@/components/CommandPalette";
 import { QuitConfirmDialog } from "@/components/QuitConfirmDialog";
 import { WindowControls } from "@/components/WindowControls";
-import {
-  CHAT_SESSION_UPDATED_EVENT,
-  findActiveSession,
-  writeActiveChatSessionId,
-} from "@/lib/chatSync";
+import { useChat } from "@/app/useChat";
 import { AboutPage } from "@/features/about/AboutPage";
 import { AiEnginePage } from "@/features/ai-engine/AiEnginePage";
 import { ApiServerPage } from "@/features/api-server/ApiServerPage";
@@ -36,15 +32,10 @@ import type {
   AppInfo,
   AppUpdateInfo,
   BenchmarkResult,
-  ChatMessage,
-  ChatSession,
   CustomAssistantProfile,
   DownloadJob,
   GgufMetadataReport,
   HardwareSnapshot,
-  InferenceDeltaEvent,
-  InferenceDoneEvent,
-  InferenceOptions,
   InstallationPlan,
   InstalledModelManifest,
   LanWebStatus,
@@ -109,12 +100,6 @@ export function App() {
   });
   const [isStartingRuntime, setIsStartingRuntime] = useState(false);
   const [isInstallingRuntime, setIsInstallingRuntime] = useState(false);
-  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
-  const [chatSessions, setChatSessions] = useState<ChatSession[]>([]);
-  const [activeSessionId, setActiveSessionId] = useState<string>(
-    () => `chat-${Date.now()}`,
-  );
-  const [activeSystemPrompt, setActiveSystemPrompt] = useState<string>("");
   const [modelPrefs, setModelPrefs] = useState<Record<string, ModelPreferences>>(
     {},
   );
@@ -123,20 +108,6 @@ export function App() {
     path: "",
   });
   const [assistants, setAssistants] = useState<CustomAssistantProfile[]>([]);
-  const [activeRequestId, setActiveRequestId] = useState<string | null>(null);
-  const activeRequestIdRef = useRef<string | null>(null);
-  const lastInferenceSeqRef = useRef<number>(0);
-  const latestChatRef = useRef<{
-    sessionId: string;
-    messages: ChatMessage[];
-    systemPrompt: string;
-    modelId: string | null;
-  }>({
-    sessionId: "",
-    messages: [],
-    systemPrompt: "",
-    modelId: null,
-  });
   const [benchmarks, setBenchmarks] = useState<BenchmarkResult[]>([]);
   const [isRunningBenchmark, setIsRunningBenchmark] = useState(false);
   const [apiServerStatus, setApiServerStatus] = useState<ApiServerStatus>({
@@ -164,7 +135,52 @@ export function App() {
   const [hardwareError, setHardwareError] = useState<AppError | null>(null);
   const [hfTokenConfigured, setHfTokenConfigured] = useState<boolean>(false);
   const [ipcError, setIpcError] = useState<AppError | null>(null);
+  const {
+    chatMessages,
+    chatSessions,
+    setChatSessions,
+    activeSessionId,
+    setActiveSystemPrompt,
+    activeRequestId,
+    resetActiveRequest,
+    persistCurrentChat,
+    handleSendMessage,
+    handleNewChatSession,
+    handleSelectChatSession,
+    handleDeleteChatSession,
+    handleCancelGeneration,
+    handleRenameSession,
+    handleTogglePinSession,
+    handleExportSession,
+    handleRegenerate,
+    handleEditMessage,
+    handleBranchFrom,
+    toolsEnabled,
+    handleToolsEnabledChange,
+    pendingToolCall,
+    handleResolveToolCall,
+  } = useChat({
+    activeModelId: runtimeStatus.activeModelId,
+    onError: setIpcError,
+  });
   const [quitBlockers, setQuitBlockers] = useState<QuitBlockers | null>(null);
+
+  // The backend asks before quitting while a model, server or download is still active.
+  useEffect(() => {
+    if (!isTauriRuntime()) return;
+    let disposed = false;
+    let unlisten: (() => void) | null = null;
+    void listen<QuitBlockers>("app:quit-requested", (event) => {
+      setQuitBlockers(event.payload);
+    }).then((fn) => {
+      if (disposed) fn();
+      else unlisten = fn;
+    });
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, []);
   const [isQuitting, setIsQuitting] = useState(false);
   const [settings, setSettings] = useState<Settings>(() => ({
     schemaVersion: 1,
@@ -284,7 +300,7 @@ export function App() {
     return () => {
       active = false;
     };
-  }, [i18n]);
+  }, [i18n, setChatSessions]);
 
   useEffect(() => {
     const resolved = resolveTheme(settings.theme);
@@ -337,53 +353,6 @@ export function App() {
       cancelled = true;
     };
   }, [settings.theme]);
-
-  useEffect(() => {
-    latestChatRef.current = {
-      sessionId: activeSessionId,
-      messages: chatMessages,
-      systemPrompt: activeSystemPrompt,
-      modelId: runtimeStatus.activeModelId,
-    };
-  }, [
-    activeSessionId,
-    chatMessages,
-    activeSystemPrompt,
-    runtimeStatus.activeModelId,
-  ]);
-
-  useEffect(() => {
-    writeActiveChatSessionId(activeSessionId);
-  }, [activeSessionId]);
-
-  const persistCurrentChat = useCallback(async () => {
-    const { sessionId, messages, systemPrompt, modelId } =
-      latestChatRef.current;
-    if (!sessionId || messages.length === 0) return;
-    const firstUser = messages.find((m) => m.role === "user")?.content ?? "";
-    const title =
-      firstUser
-        .replace(/\s+/g, " ")
-        .trim()
-        .slice(0, 48) || "New Chat";
-    try {
-      const saved = await ipcClient.chatSessionSave({
-        id: sessionId,
-        title,
-        modelId,
-        systemPrompt: systemPrompt.trim() || null,
-        messages,
-        createdAt: "",
-        updatedAt: "",
-      });
-      setChatSessions((prev) => [
-        saved,
-        ...prev.filter((s) => s.id !== saved.id),
-      ]);
-    } catch {
-      // ignore persistence errors during streaming teardown
-    }
-  }, []);
 
   useEffect(() => {
     document.documentElement.lang = settings.language;
@@ -545,79 +514,7 @@ export function App() {
       setRuntimeStatus(event.payload);
     });
 
-    register<InferenceDeltaEvent>("inference:delta", (event) => {
-      const { requestId, seq, delta } = event.payload;
-      // Ignore deltas from requests initiated by the floating widget window
-      const currentReq = activeRequestIdRef.current;
-      if (!currentReq || (currentReq !== "pending" && currentReq !== requestId)) {
-        return;
-      }
-      if (seq <= lastInferenceSeqRef.current) return;
-      lastInferenceSeqRef.current = seq;
-      setChatMessages((prev) => {
-        if (prev.length === 0) return prev;
-        const last = prev[prev.length - 1];
-        if (last && last.role === "assistant") {
-          return [
-            ...prev.slice(0, -1),
-            { ...last, content: last.content + delta },
-          ];
-        }
-        return [...prev, { role: "assistant", content: delta }];
-      });
-    });
-
-    register<InferenceDoneEvent>("inference:done", (event) => {
-      const currentReq = activeRequestIdRef.current;
-      if (
-        !currentReq ||
-        (currentReq !== "pending" && currentReq !== event.payload.requestId)
-      ) {
-        return;
-      }
-      activeRequestIdRef.current = null;
-      setActiveRequestId(null);
-      if (event.payload.error) {
-        setIpcError({
-          code: "INTERNAL_ERROR",
-          message: event.payload.error,
-          retryable: false,
-        });
-      } else {
-        window.setTimeout(() => {
-          void persistCurrentChat();
-        }, 50);
-      }
-    });
-
-    register<QuitBlockers>("app:quit-requested", (event) => {
-      setQuitBlockers(event.payload);
-    });
-
-    // The widget continues the Playground's conversation; when it saves or hands control
-    // back, reload that conversation so both views show the same messages.
-    const syncSharedChat = () => {
-      void ipcClient
-        .chatSessionsList()
-        .then((sessions) => {
-          setChatSessions(sessions);
-          if (activeRequestIdRef.current) return;
-          const shared = findActiveSession(
-            sessions,
-            latestChatRef.current.sessionId,
-          );
-          if (shared) {
-            setChatMessages(shared.messages);
-            setActiveSystemPrompt(shared.systemPrompt ?? "");
-          }
-        })
-        .catch(() => {});
-    };
-
-    register<string>(CHAT_SESSION_UPDATED_EVENT, syncSharedChat);
-
     register<boolean>("widget:restored", () => {
-      syncSharedChat();
       void ipcClient.runtimeStatus().then(setRuntimeStatus).catch(() => {});
     });
 
@@ -627,7 +524,7 @@ export function App() {
         fn();
       }
     };
-  }, [persistCurrentChat]);
+  }, []);
 
   const hasActiveDownloads = downloadJobs.some(
     (j) =>
@@ -709,6 +606,14 @@ export function App() {
       setDownloadJobs((prev) =>
         prev.map((j) => (j.id === updated.id ? updated : j)),
       );
+    } catch (err) {
+      setIpcError(normalizeIpcError(err));
+    }
+  }, []);
+
+  const handlePrioritizeDownload = useCallback(async (jobId: string) => {
+    try {
+      await ipcClient.downloadPrioritize(jobId);
     } catch (err) {
       setIpcError(normalizeIpcError(err));
     }
@@ -873,7 +778,7 @@ export function App() {
         profile.loraPath,
       );
     },
-    [handleStartModel],
+    [handleStartModel, setActiveSystemPrompt],
   );
 
   const handleStopModel = useCallback(async () => {
@@ -881,11 +786,11 @@ export function App() {
     try {
       const status = await ipcClient.runtimeStop();
       setRuntimeStatus(status);
-      setActiveRequestId(null);
+      resetActiveRequest();
     } catch (err) {
       setIpcError(normalizeIpcError(err));
     }
-  }, []);
+  }, [resetActiveRequest]);
 
   const handleInstallRuntime = useCallback(async () => {
     setIpcError(null);
@@ -909,91 +814,6 @@ export function App() {
       setIpcError(normalizeIpcError(err));
     }
   }, []);
-
-  const handleSendMessage = useCallback(
-    async (
-      content: string,
-      options: InferenceOptions,
-      systemPrompt?: string,
-      images?: string[],
-    ) => {
-      setIpcError(null);
-      const effectiveSystem = (systemPrompt ?? activeSystemPrompt).trim();
-      if (systemPrompt !== undefined) {
-        setActiveSystemPrompt(systemPrompt);
-      }
-      const userMessage: ChatMessage =
-        images && images.length > 0
-          ? { role: "user", content, images }
-          : { role: "user", content };
-      const nextHistory: ChatMessage[] = [...chatMessages, userMessage];
-      // Strip <think>...</think> reasoning blocks from prior assistant turns before sending
-      // history to llama-server so multi-turn chats don't pollute or overflow the context window.
-      const cleanedTurns: ChatMessage[] = nextHistory
-        .map((msg) =>
-          msg.role === "assistant"
-            ? {
-                ...msg,
-                content: msg.content
-                  .replace(/<think>[\s\S]*?(?:<\/think>|$)/g, "")
-                  .trim(),
-              }
-            : msg,
-        )
-        .filter(
-          (msg) =>
-            msg.content.length > 0 || (msg.images && msg.images.length > 0),
-        );
-
-      const payloadHistory: ChatMessage[] = effectiveSystem
-        ? [{ role: "system", content: effectiveSystem }, ...cleanedTurns]
-        : cleanedTurns;
-
-      setChatMessages([...nextHistory, { role: "assistant", content: "" }]);
-      activeRequestIdRef.current = "pending";
-      setActiveRequestId("pending");
-      try {
-        const { requestId } = await ipcClient.inferenceGenerate(
-          payloadHistory,
-          options,
-        );
-        activeRequestIdRef.current = requestId;
-        setActiveRequestId(requestId);
-      } catch (err) {
-        setIpcError(normalizeIpcError(err));
-        activeRequestIdRef.current = null;
-        setActiveRequestId(null);
-      }
-    },
-    [chatMessages, activeSystemPrompt],
-  );
-
-  const handleNewChatSession = useCallback(() => {
-    setActiveSessionId(`chat-${Date.now()}`);
-    setChatMessages([]);
-  }, []);
-
-  const handleSelectChatSession = useCallback((session: ChatSession) => {
-    setActiveSessionId(session.id);
-    setChatMessages(session.messages);
-    setActiveSystemPrompt(session.systemPrompt ?? "");
-  }, []);
-
-  const handleDeleteChatSession = useCallback(
-    async (sessionId: string) => {
-      try {
-        await ipcClient.chatSessionDelete(sessionId);
-        setChatSessions((prev) => prev.filter((s) => s.id !== sessionId));
-        if (activeSessionId === sessionId) {
-          setActiveSessionId(`chat-${Date.now()}`);
-          setChatMessages([]);
-        }
-      } catch (err) {
-        setIpcError(normalizeIpcError(err));
-      }
-    },
-    [activeSessionId],
-  );
 
   const handleSaveModelPrefs = useCallback(async (prefs: ModelPreferences) => {
     try {
@@ -1020,15 +840,6 @@ export function App() {
     },
     [],
   );
-
-  const handleCancelGeneration = useCallback(async () => {
-    if (!activeRequestId) return;
-    try {
-      await ipcClient.inferenceCancel(activeRequestId);
-    } finally {
-      setActiveRequestId(null);
-    }
-  }, [activeRequestId]);
 
   const handleClearCatalogCache = useCallback(async () => {
     setIpcError(null);
@@ -1230,6 +1041,7 @@ export function App() {
             onPause={handlePauseDownload}
             onResume={handleResumeDownload}
             onCancel={handleCancelDownload}
+            onPrioritize={handlePrioritizeDownload}
           />
         );
       case "playground":
@@ -1256,6 +1068,31 @@ export function App() {
             onClearChat={handleNewChatSession}
             onSelectSession={handleSelectChatSession}
             onDeleteSession={handleDeleteChatSession}
+            onRenameSession={handleRenameSession}
+            onTogglePinSession={handleTogglePinSession}
+            onExportSession={(sessionId) =>
+              handleExportSession(sessionId, {
+                user: t("pages.playground.youLabel"),
+                assistant: t("pages.playground.assistantLabel"),
+                system: t("pages.playground.systemPromptLabel"),
+              })
+            }
+            onRegenerate={handleRegenerate}
+            onEditMessage={handleEditMessage}
+            toolsEnabled={toolsEnabled}
+            onToolsEnabledChange={handleToolsEnabledChange}
+            pendingToolCall={pendingToolCall}
+            onResolveToolCall={handleResolveToolCall}
+            onBranchFrom={(index) =>
+              handleBranchFrom(
+                index,
+                t("pages.playground.branchTitle", {
+                  title:
+                    chatSessions.find((s) => s.id === activeSessionId)
+                      ?.title ?? t("pages.playground.newChat"),
+                }),
+              )
+            }
             onSaveModelPrefs={handleSaveModelPrefs}
             onSaveTrainingExample={handleSaveTrainingExample}
             chatWidgetEnabled={Boolean(settings.chatWidgetEnabled)}
@@ -1291,6 +1128,9 @@ export function App() {
             results={benchmarks}
             isRunning={isRunningBenchmark}
             onRunBenchmark={handleRunBenchmark}
+            models={installedModels}
+            runtimeBusy={Boolean(activeRequestId) || isStartingRuntime}
+            onRuntimeChanged={setRuntimeStatus}
             onGoToPlayground={() => setActiveRoute("playground")}
           />
         );

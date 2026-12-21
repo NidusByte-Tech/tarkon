@@ -1,5 +1,7 @@
 //! Resumable, integrity-verified, atomic GGUF Download Manager.
 
+pub mod queue;
+
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -50,12 +52,16 @@ struct ManagedJob {
     cancel_flag: Arc<AtomicBool>,
 }
 
+/// Simultaneous downloads when the user has not chosen a limit.
+pub const DEFAULT_MAX_CONCURRENT_DOWNLOADS: usize = 2;
+
 pub struct DownloadManager {
     base_url: Url,
     storage: AppStoragePaths,
     http: Client,
     jobs: Arc<Mutex<HashMap<String, ManagedJob>>>,
     event_seq: Arc<AtomicU64>,
+    queue: queue::DownloadQueue,
 }
 
 impl DownloadManager {
@@ -125,11 +131,22 @@ impl DownloadManager {
             http,
             jobs: Arc::new(Mutex::new(initial_jobs)),
             event_seq: Arc::new(AtomicU64::new(0)),
+            queue: queue::DownloadQueue::new(DEFAULT_MAX_CONCURRENT_DOWNLOADS, 0),
         })
     }
 
     pub fn default_hub(storage: AppStoragePaths) -> Self {
         Self::new(DEFAULT_HF_BASE_URL, storage).expect("default Hugging Face URL must be valid")
+    }
+
+    /// Applies the user's queue limits: simultaneous downloads and total speed (0 = unlimited).
+    pub fn set_limits(&self, max_concurrent: usize, speed_limit_bps: u64) {
+        self.queue.set_limits(max_concurrent, speed_limit_bps);
+    }
+
+    /// Moves a job that is waiting for a free slot to the front of the queue.
+    pub fn prioritize_job(&self, job_id: &str) -> bool {
+        self.queue.prioritize(job_id)
     }
 
     pub fn storage(&self) -> &AppStoragePaths {
@@ -410,6 +427,24 @@ impl DownloadManager {
                 Arc::clone(&managed.pause_flag),
                 Arc::clone(&managed.cancel_flag),
             )
+        };
+
+        // Wait for a free slot; the job stays `Queued` and can be paused, cancelled or moved
+        // to the front meanwhile.
+        let Some(_slot) = self
+            .queue
+            .wait_for_slot(job_id, || {
+                cancel_flag.load(Ordering::SeqCst) || pause_flag.load(Ordering::SeqCst)
+            })
+            .await
+        else {
+            if cancel_flag.load(Ordering::SeqCst) {
+                self.cleanup_job_files(job_id, &params.files);
+                self.transition(job_id, DownloadState::Cancelled, None, &on_event);
+                return Err(AppError::invalid_input("Download cancelled."));
+            }
+            self.transition(job_id, DownloadState::Paused, None, &on_event);
+            return Err(AppError::invalid_input("Download paused."));
         };
 
         self.transition(job_id, DownloadState::Resolving, None, &on_event);
@@ -803,6 +838,12 @@ impl DownloadManager {
 
             file_bytes_done = file_bytes_done.saturating_add(chunk.len() as u64);
             session_bytes = session_bytes.saturating_add(chunk.len() as u64);
+            if let Some(delay) = self
+                .queue
+                .throttle_delay(session_bytes, start_time.elapsed())
+            {
+                tokio::time::sleep(delay).await;
+            }
 
             if last_emit.elapsed() >= Duration::from_millis(200) {
                 let elapsed_secs = start_time.elapsed().as_secs_f64().max(0.05);

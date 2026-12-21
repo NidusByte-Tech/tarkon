@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  BookOpenText,
   AlertTriangle,
   BookmarkCheck,
   BookmarkPlus,
@@ -15,20 +16,35 @@ import {
   Paperclip,
   PictureInPicture2,
   Play,
-  Plus,
   RefreshCw,
   Save,
   Send,
   SlidersHorizontal,
   Square,
   Terminal,
-  Trash2,
   User,
   X,
+  GitBranch,
+  Pencil,
+  Trash2,
+  Wrench,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { ChatHistoryPanel } from "@/features/playground/ChatHistoryPanel";
+import { KnowledgePanel } from "@/features/playground/KnowledgePanel";
 import {
+  buildKnowledgePrompt,
+  splitKnowledgePrompt,
+} from "@/features/playground/knowledge";
+import {
+  parseToolCall,
+  parseToolResult,
+  type ToolCall,
+} from "@/features/playground/tools";
+
+import {
+  BUTTON_PRIMARY_XS,
   BUTTON_DANGER,
   BUTTON_PRIMARY,
   BUTTON_SECONDARY,
@@ -41,6 +57,7 @@ import { SegmentedControl } from "@/components/SegmentedControl";
 import { ThemedSelect } from "@/components/ThemedSelect";
 import { formatBytes } from "@/lib/format/bytes";
 import { findBackendForFormat } from "@/lib/runtime/backends";
+import { ipcClient } from "@/lib/ipc/client";
 import type {
   ChatMessage,
   ChatSession,
@@ -94,6 +111,23 @@ interface PlaygroundPageProps {
   onClearChat: () => void;
   onSelectSession?: (session: ChatSession) => void;
   onDeleteSession?: (sessionId: string) => Promise<void>;
+  onRenameSession?: (sessionId: string, title: string) => Promise<void>;
+  onTogglePinSession?: (sessionId: string) => Promise<void>;
+  /** Resolves to the exported file path, or null when the export failed. */
+  onExportSession?: (sessionId: string) => Promise<string | null>;
+  onRegenerate?: (options: InferenceOptions) => Promise<void>;
+  onEditMessage?: (
+    index: number,
+    content: string,
+    options: InferenceOptions,
+  ) => Promise<void>;
+  onBranchFrom?: (index: number) => Promise<void>;
+  /** Whether the assistant may ask to use local tools. */
+  toolsEnabled?: boolean;
+  onToolsEnabledChange?: (enabled: boolean) => Promise<void>;
+  /** A tool call waiting for the user's approval. */
+  pendingToolCall?: ToolCall | null;
+  onResolveToolCall?: (approved: boolean) => Promise<void>;
   onSaveModelPrefs?: (prefs: ModelPreferences) => Promise<void>;
   onSaveTrainingExample?: (params: {
     systemPrompt?: string | null;
@@ -105,6 +139,9 @@ interface PlaygroundPageProps {
   onOpenWidget?: () => void;
   onGoToModels: () => void;
 }
+
+const MESSAGE_ACTION =
+  "inline-flex items-center gap-1 font-mono text-[10px] text-[var(--text-muted)] transition-colors hover:text-[var(--accent-primary)]";
 
 const PROFILES: readonly RuntimeProfile[] = ["eco", "balanced", "performance"];
 const SYSTEM_PRESET_KEYS = ["general", "coding", "editor", "summarizer"] as const;
@@ -148,6 +185,16 @@ export function PlaygroundPage({
   onClearChat,
   onSelectSession,
   onDeleteSession,
+  onRenameSession,
+  onTogglePinSession,
+  onExportSession,
+  onRegenerate,
+  onEditMessage,
+  onBranchFrom,
+  toolsEnabled = false,
+  onToolsEnabledChange,
+  pendingToolCall = null,
+  onResolveToolCall,
   onSaveModelPrefs,
   onSaveTrainingExample,
   chatWidgetEnabled = false,
@@ -175,7 +222,10 @@ export function PlaygroundPage({
   );
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [historyQuery, setHistoryQuery] = useState("");
+  const [useKnowledge, setUseKnowledge] = useState(false);
+  const [exportNotice, setExportNotice] = useState<string | null>(null);
+  const [editingIdx, setEditingIdx] = useState<number | null>(null);
+  const [editDraft, setEditDraft] = useState("");
   const [attachments, setAttachments] = useState<AttachedDoc[]>([]);
   const [attachedImages, setAttachedImages] = useState<
     Array<{ id: string; name: string; dataUrl: string }>
@@ -287,6 +337,15 @@ export function PlaygroundPage({
 
   const isRunning = runtimeStatus.state === "running";
 
+  function buildOptions(): InferenceOptions {
+    return {
+      temperature,
+      topP: 0.9,
+      maxTokens,
+      ...(enableThinking ? { enableThinking: true } : {}),
+    };
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const trimmed = prompt.trim();
@@ -311,17 +370,22 @@ export function PlaygroundPage({
         : docsBlock;
     }
 
+    if (useKnowledge && trimmed) {
+      // Passages come from the user's own indexed files; the search runs locally.
+      const hits = await ipcClient.knowledgeSearch(trimmed, 4).catch(() => []);
+      finalPrompt = buildKnowledgePrompt(
+        finalPrompt,
+        hits,
+        t("pages.playground.knowledgePromptInstruction"),
+      );
+    }
+
     const imageDataUrls = attachedImages.map((img) => img.dataUrl);
     setPrompt("");
     setAttachments([]);
     setAttachedImages([]);
 
-    const opts: InferenceOptions = {
-      temperature,
-      topP: 0.9,
-      maxTokens,
-      ...(enableThinking ? { enableThinking: true } : {}),
-    };
+    const opts = buildOptions();
 
     if (imageDataUrls.length > 0) {
       await onSendMessage(
@@ -339,6 +403,23 @@ export function PlaygroundPage({
 
   return (
     <div className="space-y-4">
+      {exportNotice ? (
+        <p
+          role="status"
+          className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--border-accent-soft)] bg-[var(--accent-primary-soft)] px-4 py-2.5 text-xs text-[var(--text-primary)]"
+        >
+          <span className="min-w-0 break-all">
+            {t("pages.playground.exportedNotice", { path: exportNotice })}
+          </span>
+          <button
+            type="button"
+            onClick={() => setExportNotice(null)}
+            className={BUTTON_SECONDARY_XS}
+          >
+            {t("pages.playground.dismiss")}
+          </button>
+        </p>
+      ) : null}
       {/* Warning when selected model requires a non-installed backend (e.g. MLX LM or ONNX Runtime GenAI) */}
       {selectedModel &&
       selectedModelBackend &&
@@ -629,91 +710,32 @@ export function PlaygroundPage({
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Optional Left Collapsible Chat History Panel */}
         {historyOpen ? (
-          <aside
-            aria-label={t("pages.playground.historyTitle")}
-            className="flex max-h-[540px] flex-col rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 lg:col-span-3"
-            style={{ boxShadow: "var(--shadow-card)" }}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="font-display text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                {t("pages.playground.historyTitle")}
-              </h2>
-              <button
-                type="button"
-                onClick={() => {
-                  onClearChat();
-                  setSavedExampleIdx({});
-                }}
-                className={BUTTON_SECONDARY_XS}
-              >
-                <Plus className="h-3 w-3" aria-hidden="true" />
-                <span>{t("pages.playground.newChat")}</span>
-              </button>
-            </div>
-
-            <input
-              type="search"
-              value={historyQuery}
-              onChange={(e) => setHistoryQuery(e.target.value)}
-              placeholder={t("pages.playground.historySearch")}
-              className="mt-2.5 w-full rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
-            />
-
-            <div className="mt-3 flex-1 space-y-1.5 overflow-y-auto">
-              {chatSessions
-                .filter((s) =>
-                  historyQuery.trim()
-                    ? s.title
-                        .toLowerCase()
-                        .includes(historyQuery.trim().toLowerCase())
-                    : true,
-                )
-                .map((session) => {
-                  const isActive = session.id === activeSessionId;
-                  return (
-                    <div
-                      key={session.id}
-                      className={`group flex items-center justify-between gap-1.5 rounded-[var(--radius-sm)] border px-2.5 py-2 text-xs transition-colors ${
-                        isActive
-                          ? "border-[var(--border-accent-soft)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
-                          : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--border-strong)]"
-                      }`}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onSelectSession?.(session);
-                          setSystemPrompt(session.systemPrompt ?? "");
-                          setSavedExampleIdx({});
-                        }}
-                        className="min-w-0 flex-1 text-left"
-                      >
-                        <p className="truncate font-medium">{session.title}</p>
-                        <p className="mt-0.5 font-mono text-[10px] text-[var(--text-muted)]">
-                          {session.messages.length}{" "}
-                          {t("pages.playground.messagesUnit")}
-                        </p>
-                      </button>
-                      {onDeleteSession ? (
-                        <button
-                          type="button"
-                          aria-label={t("pages.models.delete")}
-                          onClick={() => void onDeleteSession(session.id)}
-                          className="rounded p-1 text-[var(--text-muted)] opacity-70 hover:bg-[var(--status-error-bg)] hover:text-[var(--status-error-fg)] hover:opacity-100"
-                        >
-                          <Trash2 className="h-3 w-3" aria-hidden="true" />
-                        </button>
-                      ) : null}
-                    </div>
-                  );
-                })}
-              {chatSessions.length === 0 ? (
-                <p className="py-6 text-center text-[11px] text-[var(--text-muted)]">
-                  {t("pages.playground.historyEmpty")}
-                </p>
-              ) : null}
-            </div>
-          </aside>
+          <ChatHistoryPanel
+            sessions={chatSessions}
+            activeSessionId={activeSessionId}
+            onNewChat={() => {
+              onClearChat();
+              setSavedExampleIdx({});
+              setEditingIdx(null);
+            }}
+            onSelect={(session) => {
+              onSelectSession?.(session);
+              setSystemPrompt(session.systemPrompt ?? "");
+              setSavedExampleIdx({});
+              setEditingIdx(null);
+            }}
+            onDelete={onDeleteSession}
+            onRename={onRenameSession}
+            onTogglePin={onTogglePinSession}
+            onExport={
+              onExportSession
+                ? async (sessionId) => {
+                    const path = await onExportSession(sessionId);
+                    setExportNotice(path);
+                  }
+                : undefined
+            }
+          />
         ) : null}
 
         {/* Main Chat Surface */}
@@ -844,6 +866,38 @@ export function PlaygroundPage({
             ) : (
               messages.map((msg, idx) => {
                 const isUser = msg.role === "user";
+                const toolResult = isUser ? parseToolResult(msg.content) : null;
+                const knowledge = isUser
+                  ? splitKnowledgePrompt(msg.content)
+                  : null;
+                const toolCall =
+                  !isUser && !(isGenerating && idx === messages.length - 1)
+                    ? parseToolCall(msg.content)
+                    : null;
+                if (toolResult || toolCall) {
+                  return (
+                    <div
+                      key={idx}
+                      className="ml-10 rounded-[var(--radius-sm)] border border-dashed border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2"
+                    >
+                      <p className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+                        <Wrench className="h-3 w-3" aria-hidden="true" />
+                        {toolResult
+                          ? t("pages.playground.toolResultLabel", {
+                              name: toolResult.name,
+                            })
+                          : t("pages.playground.toolCallLabel", {
+                              name: toolCall?.name ?? "",
+                            })}
+                      </p>
+                      <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] text-[var(--text-secondary)]">
+                        {toolResult
+                          ? toolResult.result
+                          : JSON.stringify(toolCall?.arguments ?? {}, null, 2)}
+                      </pre>
+                    </div>
+                  );
+                }
                 return (
                   <div
                     key={idx}
@@ -890,12 +944,117 @@ export function PlaygroundPage({
                           ))}
                         </div>
                       ) : null}
-                      <SafeMessageBody
-                        content={msg.content}
-                        isStreaming={
-                          isGenerating && !isUser && idx === messages.length - 1
-                        }
-                      />
+                      {editingIdx === idx ? (
+                        <form
+                          className="space-y-2"
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            const text = editDraft.trim();
+                            if (!text || !onEditMessage) return;
+                            setEditingIdx(null);
+                            setSavedExampleIdx({});
+                            void onEditMessage(
+                              idx,
+                              (knowledge?.block ?? "") + text,
+                              buildOptions(),
+                            );
+                          }}
+                        >
+                          <textarea
+                            autoFocus
+                            value={editDraft}
+                            onChange={(e) => setEditDraft(e.target.value)}
+                            rows={Math.min(8, editDraft.split("\n").length + 1)}
+                            aria-label={t("pages.playground.editMessage")}
+                            className="w-full min-w-[240px] resize-y rounded-[var(--radius-sm)] border border-[var(--accent-primary)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none"
+                          />
+                          <div className="flex justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setEditingIdx(null)}
+                              className={BUTTON_SECONDARY_XS}
+                            >
+                              {t("pages.playground.cancelEdit")}
+                            </button>
+                            <button
+                              type="submit"
+                              disabled={!editDraft.trim()}
+                              className={BUTTON_PRIMARY_XS}
+                            >
+                              {t("pages.playground.resend")}
+                            </button>
+                          </div>
+                        </form>
+                      ) : (
+                        <SafeMessageBody
+                          content={knowledge?.question ?? msg.content}
+                          isStreaming={
+                            isGenerating && !isUser && idx === messages.length - 1
+                          }
+                        />
+                      )}
+                      {knowledge && knowledge.sources.length > 0 ? (
+                        <p className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-[var(--border-accent-soft)] pt-2 font-mono text-[10px] text-[var(--text-muted)]">
+                          <BookOpenText className="h-3 w-3" aria-hidden="true" />
+                          <span>{t("pages.playground.knowledgeUsed")}</span>
+                          {knowledge.sources.map((source) => (
+                            <span
+                              key={source}
+                              className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-0.5"
+                            >
+                              {source}
+                            </span>
+                          ))}
+                        </p>
+                      ) : null}
+                      {!isGenerating &&
+                      editingIdx !== idx &&
+                      msg.content.trim().length > 0 ? (
+                        <div className="mt-2 flex flex-wrap justify-end gap-x-3 gap-y-1">
+                          {isUser && onEditMessage && runtimeStatus.state === "running" ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditDraft(knowledge?.question ?? msg.content);
+                                setEditingIdx(idx);
+                              }}
+                              className={MESSAGE_ACTION}
+                            >
+                              <Pencil className="h-3 w-3" aria-hidden="true" />
+                              <span>{t("pages.playground.editMessage")}</span>
+                            </button>
+                          ) : null}
+                          {!isUser &&
+                          onRegenerate &&
+                          idx === messages.length - 1 &&
+                          runtimeStatus.state === "running" ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSavedExampleIdx({});
+                                void onRegenerate(buildOptions());
+                              }}
+                              className={MESSAGE_ACTION}
+                            >
+                              <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                              <span>{t("pages.playground.regenerate")}</span>
+                            </button>
+                          ) : null}
+                          {onBranchFrom ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSavedExampleIdx({});
+                                void onBranchFrom(idx);
+                              }}
+                              className={MESSAGE_ACTION}
+                            >
+                              <GitBranch className="h-3 w-3" aria-hidden="true" />
+                              <span>{t("pages.playground.branchFrom")}</span>
+                            </button>
+                          ) : null}
+                        </div>
+                      ) : null}
                       {!isUser &&
                       onSaveTrainingExample &&
                       msg.content.trim().length > 0 &&
@@ -955,6 +1114,47 @@ export function PlaygroundPage({
                 );
               })
             )}
+            {pendingToolCall && onResolveToolCall && !isGenerating ? (
+              <div
+                role="alertdialog"
+                aria-labelledby="tool-approval-title"
+                className="ml-10 rounded-[var(--radius-md)] border border-[var(--border-accent-soft)] bg-[var(--accent-primary-soft)] px-4 py-3"
+              >
+                <p
+                  id="tool-approval-title"
+                  className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]"
+                >
+                  <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
+                  {t("pages.playground.toolApprovalTitle", {
+                    name: pendingToolCall.name,
+                  })}
+                </p>
+                <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
+                  {t(`pages.playground.toolDescriptions.${pendingToolCall.name}`, {
+                    defaultValue: t("pages.playground.toolUnknown"),
+                  })}
+                </p>
+                <pre className="mt-2 max-h-32 overflow-auto whitespace-pre-wrap break-words rounded-[var(--radius-sm)] bg-[var(--bg-canvas)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--text-primary)]">
+                  {JSON.stringify(pendingToolCall.arguments, null, 2)}
+                </pre>
+                <div className="mt-3 flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void onResolveToolCall(false)}
+                    className={BUTTON_SECONDARY_XS}
+                  >
+                    {t("pages.playground.toolDeny")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void onResolveToolCall(true)}
+                    className={BUTTON_PRIMARY_XS}
+                  >
+                    {t("pages.playground.toolAllow")}
+                  </button>
+                </div>
+              </div>
+            ) : null}
           </div>
 
           {/* Modern Composer with Local Document Attachments */}
@@ -1219,6 +1419,24 @@ export function PlaygroundPage({
                 </p>
               </label>
 
+              {/* Local Tools Toggle */}
+              {onToolsEnabledChange ? (
+                <label className="flex cursor-pointer items-start justify-between gap-2 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2">
+                  <span className="text-[11px] text-[var(--text-secondary)]">
+                    {t("pages.playground.toolsLabel")}
+                    <span className="mt-0.5 block text-[10px] leading-snug text-[var(--text-muted)]">
+                      {t("pages.playground.toolsHint")}
+                    </span>
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={toolsEnabled}
+                    onChange={(e) => void onToolsEnabledChange(e.target.checked)}
+                    className="mt-0.5 h-3.5 w-3.5 accent-[var(--accent-primary)]"
+                  />
+                </label>
+              ) : null}
+
               {/* Thinking Mode Toggle */}
               <label className="flex cursor-pointer items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2">
                 <span className="text-[11px] text-[var(--text-secondary)]">
@@ -1265,6 +1483,7 @@ export function PlaygroundPage({
           </aside>
         ) : null}
       </div>
+      <KnowledgePanel enabled={useKnowledge} onEnabledChange={setUseKnowledge} />
     </div>
   );
 }

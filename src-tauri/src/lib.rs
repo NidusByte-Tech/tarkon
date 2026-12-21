@@ -42,6 +42,10 @@ impl Default for AppState {
         let storage = AppStoragePaths::platform_default();
         let initial_settings = storage.load_settings();
         let downloads = Arc::new(DownloadManager::default_hub(storage.clone()));
+        downloads.set_limits(
+            usize::from(initial_settings.max_concurrent_downloads),
+            u64::from(initial_settings.download_speed_limit_kbps) * 1024,
+        );
         let runtime = Arc::new(RuntimeSupervisor::new(storage.root.join("runtimes")));
         let pending_gguf = extract_gguf_arg(std::env::args());
         Self {
@@ -60,18 +64,80 @@ impl Default for AppState {
     }
 }
 
+/// Handles to the tray menu entries, kept so their texts can follow the UI language.
+pub struct TrayMenuItems {
+    pub show: MenuItem<tauri::Wry>,
+    pub hide: MenuItem<tauri::Wry>,
+    pub quit: MenuItem<tauri::Wry>,
+}
+
+/// Re-labels the tray icon and its menu after the UI language changed.
+pub fn apply_tray_language(app: &tauri::AppHandle, language: domain::Language) {
+    let labels = services::tray::tray_labels(language);
+    if let Some(items) = app.try_state::<TrayMenuItems>() {
+        let _ = items.show.set_text(&labels.show);
+        let _ = items.hide.set_text(&labels.hide);
+        let _ = items.quit.set_text(&labels.quit);
+    }
+    if let Some(tray) = app.tray_by_id("tarkon-tray") {
+        let _ = tray.set_tooltip(Some(&labels.tooltip));
+    }
+}
+
+/// Registers the widget's system-wide shortcut, or clears it when the widget is disabled or
+/// no shortcut is chosen. Fails when another application already owns the shortcut.
+pub fn apply_widget_shortcut(
+    app: &tauri::AppHandle,
+    settings: &domain::Settings,
+) -> Result<(), String> {
+    use tauri_plugin_global_shortcut::GlobalShortcutExt;
+    let shortcuts = app.global_shortcut();
+    shortcuts.unregister_all().map_err(|e| e.to_string())?;
+    if settings.chat_widget_enabled && !settings.widget_shortcut.is_empty() {
+        shortcuts
+            .register(settings.widget_shortcut.as_str())
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 pub fn run() {
     tauri::Builder::default()
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, _shortcut, event| {
+                    if event.state() == tauri_plugin_global_shortcut::ShortcutState::Pressed {
+                        commands::toggle_widget(app.clone());
+                    }
+                })
+                .build(),
+        )
         .manage(AppState::default())
         .setup(|app| {
-            let show_i = MenuItem::with_id(app, "show", "Show Tarkon", true, None::<&str>)?;
-            let hide_i = MenuItem::with_id(app, "hide", "Hide to Tray", true, None::<&str>)?;
-            let quit_i = MenuItem::with_id(app, "quit", "Quit Tarkon", true, None::<&str>)?;
+            let startup_settings = app
+                .state::<AppState>()
+                .settings
+                .lock()
+                .map(|settings| settings.clone())
+                .unwrap_or_default();
+            let language = startup_settings.language;
+            // A shortcut another application already owns is skipped; Settings reports it
+            // when the user picks it again.
+            let _ = apply_widget_shortcut(app.handle(), &startup_settings);
+            let labels = services::tray::tray_labels(language);
+            let show_i = MenuItem::with_id(app, "show", &labels.show, true, None::<&str>)?;
+            let hide_i = MenuItem::with_id(app, "hide", &labels.hide, true, None::<&str>)?;
+            let quit_i = MenuItem::with_id(app, "quit", &labels.quit, true, None::<&str>)?;
+            app.manage(TrayMenuItems {
+                show: show_i.clone(),
+                hide: hide_i.clone(),
+                quit: quit_i.clone(),
+            });
             let menu = Menu::with_items(app, &[&show_i, &hide_i, &quit_i])?;
 
             let mut tray_builder = TrayIconBuilder::with_id("tarkon-tray")
                 .menu(&menu)
-                .tooltip("Tarkon — Local AI by NidusByte")
+                .tooltip(&labels.tooltip)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "show" => commands::show_main_window(app),
@@ -145,6 +211,7 @@ pub fn run() {
             commands::download_pause,
             commands::download_resume,
             commands::download_cancel,
+            commands::download_prioritize,
             commands::hf_token_status,
             commands::hf_token_set,
             commands::hf_token_remove,
@@ -192,6 +259,13 @@ pub fn run() {
             commands::chat_sessions_list,
             commands::chat_session_save,
             commands::chat_session_delete,
+            commands::chat_session_export_markdown,
+            commands::knowledge_sources_list,
+            commands::knowledge_source_add,
+            commands::knowledge_source_remove,
+            commands::knowledge_search,
+            commands::tools_list,
+            commands::tool_execute,
             commands::model_prefs_get_all,
             commands::model_prefs_save,
             commands::training_dataset_status,

@@ -7,10 +7,12 @@ mod catalog;
 mod chats;
 mod downloads;
 mod hardware;
+mod knowledge;
 mod models;
 mod runtime;
 mod servers;
 mod settings;
+mod tools;
 mod widget;
 
 pub use app::*;
@@ -18,10 +20,12 @@ pub use catalog::*;
 pub use chats::*;
 pub use downloads::*;
 pub use hardware::*;
+pub use knowledge::*;
 pub use models::*;
 pub use runtime::*;
 pub use servers::*;
 pub use settings::*;
+pub use tools::*;
 pub use widget::*;
 
 use std::sync::atomic::Ordering;
@@ -45,9 +49,10 @@ use crate::services::benchmark::{
     load_benchmarks, run_local_benchmark, save_benchmark_atomic, BenchmarkRunParams,
 };
 use crate::services::chats::{
-    append_training_example, delete_chat_session, list_chat_sessions, load_all_model_prefs,
-    save_chat_session, save_model_prefs, training_dataset_status as read_training_dataset_status,
-    ChatSession, ModelPreferences, TrainingDatasetStatus,
+    append_training_example, delete_chat_session, export_chat_markdown, list_chat_sessions,
+    load_all_model_prefs, save_chat_session, save_model_prefs,
+    training_dataset_status as read_training_dataset_status, ChatExportLabels, ChatSession,
+    ExportedChat, ModelPreferences, TrainingDatasetStatus,
 };
 use crate::services::compatibility::{create_installation_plan, evaluate_repo_compatibility};
 use crate::services::downloads::StartDownloadParams;

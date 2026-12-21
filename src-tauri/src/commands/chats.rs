@@ -26,6 +26,22 @@ pub fn chat_session_delete(
     delete_chat_session(&state.storage.root, &session_id)
 }
 
+/// Exports one chat session as a Markdown file into the user's Downloads folder.
+#[tauri::command(async)]
+pub fn chat_session_export_markdown(
+    state: State<'_, AppState>,
+    session_id: String,
+    labels: ChatExportLabels,
+) -> Result<ExportedChat, AppError> {
+    let target_dir = dirs::download_dir()
+        .or_else(dirs::home_dir)
+        .ok_or_else(|| AppError::invalid_input("No Downloads folder is available."))?;
+    let path = export_chat_markdown(&state.storage.root, &session_id, &labels, &target_dir)?;
+    Ok(ExportedChat {
+        path: path.to_string_lossy().to_string(),
+    })
+}
+
 /// Returns the local JSONL training dataset example count and path.
 #[tauri::command(async)]
 pub fn training_dataset_status(

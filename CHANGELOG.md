@@ -4,6 +4,21 @@ All notable changes to **Tarkon (by NidusByte)** are documented in this file.
 
 ## [Unreleased]
 
+## [1.3.0] — Documents, Local Tools, Model Comparison & Pre-Release Hardening (2026-12-22)
+
+### Added
+- **Chat With Your Documents:** A Knowledge Sources panel in the Playground indexes text files or a whole folder (plain text, Markdown, CSV, JSON and source files, up to 5 MB each; PDF and Office documents are not supported). When switched on, the passages that best match a question are found locally with BM25 keyword scoring and given to the model as numbered sources to cite. No embedding model and no network are involved; the index lives in `app-data/knowledge/index.json`.
+- **Local Tools With Per-Call Approval:** With "Local Tools" on, the model can ask for the current time, an exact calculation, a knowledge source search, reading a text file or listing a folder. Every call is shown with its arguments and runs only after the user allows it; at most five calls are answered per message. The call format is plain text, so it does not depend on the runtime's chat template. The Local API continues to forward the OpenAI `tools` field to the runtime unchanged.
+- **Model Comparison:** The Benchmark page can ask two installed models the same question, one after the other (one model is loaded at a time), and shows the answers side by side with time to first text, total time and characters per second.
+- **Chat History Management:** Search in titles and message text, rename, pin, and export a chat as a Markdown file to the Downloads folder (images are not embedded).
+- **Message Actions:** Regenerate the last answer, edit and resend an earlier message, and branch a new chat from any message.
+- **Global Widget Shortcut:** A system-wide shortcut (`Ctrl+Shift+Space`, `Ctrl+Alt+Space` or `Ctrl+Shift+K`, or off) shows and hides the Ask Local widget. A shortcut that another program already holds is rejected and the previous setting is kept.
+- **Download Queue:** Settings for simultaneous downloads (1–4, default 2) and a total speed limit shared by running downloads. Further downloads wait as "queued" and a waiting download can be moved to the front. Scheduled downloads are not included.
+- **Translated Tray Menu:** The system tray menu and tooltip follow the app language and update when it is changed.
+
+### Refactoring
+- Moved the Playground chat state and streaming listeners out of `App.tsx` into `src/app/useChat.ts`. No behavior change.
+
 ### Security
 - **Verified In-App Updates:** The updater now hashes the installer while downloading and compares it with the release's `SHA256SUMS-<OS>.txt`. If the manifest is missing, does not list the installer, or the digest differs, the file is deleted and never opened. Download URLs must match `.../releases/download/<tag>/<file>` exactly. This detects corrupted or swapped assets; it does not replace OS code signing.
 - **Poison-Tolerant Status Locks:** `LocalApiGateway::status` and `LanWebGateway::status` no longer panic if their state mutex was poisoned.

@@ -21,6 +21,16 @@ import type {
   WorkspaceBackupResult,
 } from "@/lib/ipc/types";
 
+/** Speed limit choices in MB/s; 0 means unlimited. */
+const DOWNLOAD_SPEED_LIMITS_MB = [0, 1, 5, 10, 25] as const;
+
+/** Must match `WIDGET_SHORTCUT_CHOICES` in `src-tauri/src/domain/models.rs`. */
+const WIDGET_SHORTCUT_CHOICES = [
+  "Ctrl+Shift+Space",
+  "Ctrl+Alt+Space",
+  "Ctrl+Shift+K",
+] as const;
+
 interface SettingsPageProps {
   settings: Settings;
   hfTokenConfigured: boolean;
@@ -219,6 +229,34 @@ export function SettingsPage({
             </button>
           </div>
 
+          <div className="flex flex-col gap-3 py-5">
+            <div>
+              <p className="text-sm font-medium text-[var(--text-primary)]">
+                {t("pages.settings.widgetShortcutLabel")}
+              </p>
+              <p className="text-xs text-[var(--text-muted)]">
+                {t("pages.settings.widgetShortcutHint")}
+              </p>
+            </div>
+            <SegmentedControl
+              ariaLabel={t("pages.settings.widgetShortcutLabel")}
+              size="md"
+              className="w-full max-w-xl"
+              disabled={!settings.chatWidgetEnabled}
+              value={settings.widgetShortcut ?? WIDGET_SHORTCUT_CHOICES[0]}
+              options={[
+                ...WIDGET_SHORTCUT_CHOICES.map((value) => ({
+                  value,
+                  label: value,
+                })),
+                { value: "", label: t("pages.settings.widgetShortcutOff") },
+              ]}
+              onChange={(value) =>
+                void onUpdateSettings({ widgetShortcut: value })
+              }
+            />
+          </div>
+
           <div className="flex flex-col justify-between gap-4 pt-5 sm:flex-row sm:items-center">
             <div>
               <p className="text-sm font-medium text-[var(--text-primary)]">
@@ -354,6 +392,55 @@ export function SettingsPage({
               ? t("pages.settings.cacheCleared")
               : t("pages.settings.clearCache")}
           </button>
+        </div>
+
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-4">
+          <div>
+            <p className="text-sm font-medium text-[var(--text-primary)]">
+              {t("pages.settings.maxConcurrentDownloadsLabel")}
+            </p>
+            <p className="text-xs text-[var(--text-muted)]">
+              {t("pages.settings.maxConcurrentDownloadsHint")}
+            </p>
+          </div>
+          <SegmentedControl
+            ariaLabel={t("pages.settings.maxConcurrentDownloadsLabel")}
+            size="md"
+            value={String(settings.maxConcurrentDownloads ?? 2)}
+            options={["1", "2", "3", "4"].map((value) => ({
+              value,
+              label: value,
+            }))}
+            onChange={(value) =>
+              void onUpdateSettings({ maxConcurrentDownloads: Number(value) })
+            }
+          />
+        </div>
+
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-4">
+          <div>
+            <p className="text-sm font-medium text-[var(--text-primary)]">
+              {t("pages.settings.downloadSpeedLimitLabel")}
+            </p>
+            <p className="text-xs text-[var(--text-muted)]">
+              {t("pages.settings.downloadSpeedLimitHint")}
+            </p>
+          </div>
+          <SegmentedControl
+            ariaLabel={t("pages.settings.downloadSpeedLimitLabel")}
+            size="md"
+            value={String(settings.downloadSpeedLimitKbps ?? 0)}
+            options={DOWNLOAD_SPEED_LIMITS_MB.map((megabytes) => ({
+              value: String(megabytes * 1024),
+              label:
+                megabytes === 0
+                  ? t("pages.settings.downloadSpeedUnlimited")
+                  : `${megabytes} MB/s`,
+            }))}
+            onChange={(value) =>
+              void onUpdateSettings({ downloadSpeedLimitKbps: Number(value) })
+            }
+          />
         </div>
       </section>
 

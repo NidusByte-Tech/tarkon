@@ -26,6 +26,25 @@ pub struct ChatSession {
     pub messages: Vec<ChatMessage>,
     pub created_at: String,
     pub updated_at: String,
+    /// Pinned sessions stay at the top of the history list.
+    #[serde(default)]
+    pub pinned: bool,
+}
+
+/// Result of exporting one chat session as a Markdown file.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportedChat {
+    pub path: String,
+}
+
+/// Role headings used in an exported chat; supplied by the UI so they follow its language.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatExportLabels {
+    pub user: String,
+    pub assistant: String,
+    pub system: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -74,7 +93,7 @@ fn training_jsonl_path(root: &Path) -> PathBuf {
     root.join("datasets").join("training_examples.jsonl")
 }
 
-fn write_json_atomic<T: Serialize>(target: &Path, value: &T) -> Result<(), AppError> {
+pub(crate) fn write_json_atomic<T: Serialize>(target: &Path, value: &T) -> Result<(), AppError> {
     if let Some(parent) = target.parent() {
         std::fs::create_dir_all(parent).map_err(|e| AppError {
             code: ErrorCode::InternalError,
@@ -145,6 +164,71 @@ pub fn save_chat_session(root: &Path, mut session: ChatSession) -> Result<ChatSe
     let target = chats_dir(root).join(format!("{valid_id}.json"));
     write_json_atomic(&target, &session)?;
     Ok(session)
+}
+
+/// Renders a chat session as Markdown: a title, then one section per message. Attached images
+/// are not embedded. Pure function, no I/O.
+pub fn render_chat_markdown(session: &ChatSession, labels: &ChatExportLabels) -> String {
+    let mut out = format!("# {}\n", session.title.trim());
+    if let Some(system) = session
+        .system_prompt
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        out.push_str(&format!("\n## {}\n\n{system}\n", labels.system.trim()));
+    }
+    for message in &session.messages {
+        let heading = match message.role.as_str() {
+            "user" => labels.user.trim(),
+            "assistant" => labels.assistant.trim(),
+            "system" => labels.system.trim(),
+            other => other,
+        };
+        out.push_str(&format!("\n## {heading}\n\n{}\n", message.content.trim()));
+    }
+    out
+}
+
+/// Writes the session as `<title>-<id>.md` into `target_dir` and returns the file path.
+pub fn export_chat_markdown(
+    root: &Path,
+    session_id: &str,
+    labels: &ChatExportLabels,
+    target_dir: &Path,
+) -> Result<PathBuf, AppError> {
+    let valid_id = validate_session_id(session_id)?;
+    let session = list_chat_sessions(root)
+        .into_iter()
+        .find(|s| s.id == valid_id)
+        .ok_or_else(|| AppError::invalid_input("Chat session was not found."))?;
+    let slug: String = session
+        .title
+        .chars()
+        .map(|c| if c.is_alphanumeric() { c } else { '-' })
+        .collect::<String>()
+        .split('-')
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join("-")
+        .chars()
+        .take(40)
+        .collect();
+    let file_name = if slug.is_empty() {
+        format!("{valid_id}.md")
+    } else {
+        format!("{slug}-{valid_id}.md")
+    };
+    let io_error = |e: std::io::Error| AppError {
+        code: ErrorCode::InternalError,
+        message: format!("Failed to export chat session: {e}"),
+        retryable: true,
+        details: None,
+    };
+    std::fs::create_dir_all(target_dir).map_err(io_error)?;
+    let target = target_dir.join(file_name);
+    std::fs::write(&target, render_chat_markdown(&session, labels)).map_err(io_error)?;
+    Ok(target)
 }
 
 /// Deletes a saved local chat session by ID.
@@ -278,6 +362,7 @@ mod tests {
                 messages: vec![],
                 created_at: String::new(),
                 updated_at: String::new(),
+                pinned: false,
             }
         )
         .is_err());
@@ -296,6 +381,7 @@ mod tests {
                 }],
                 created_at: String::new(),
                 updated_at: String::new(),
+                pinned: false,
             },
         )
         .expect("save should succeed");
@@ -331,5 +417,41 @@ mod tests {
         .expect("append example");
         assert_eq!(st.count, 1);
         assert!(Path::new(&st.path).is_file());
+    }
+
+    #[test]
+    fn exports_a_session_as_markdown_and_reads_sessions_saved_before_pinning() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        // A session file written before the `pinned` field existed still loads, unpinned.
+        let legacy = dir.path().join("chats");
+        std::fs::create_dir_all(&legacy).expect("chats dir");
+        std::fs::write(
+            legacy.join("chat-old.json"),
+            r#"{"id":"chat-old","title":"Trip: Rome / 2026?","modelId":null,"systemPrompt":"Be brief.","messages":[{"role":"user","content":"Hi"},{"role":"assistant","content":" Hello! "}],"createdAt":"2026-01-01T00:00:00Z","updatedAt":"2026-01-01T00:00:00Z"}"#,
+        )
+        .expect("write legacy session");
+        let sessions = list_chat_sessions(dir.path());
+        assert_eq!(sessions.len(), 1);
+        assert!(!sessions[0].pinned);
+
+        let labels = ChatExportLabels {
+            user: "You".to_string(),
+            assistant: "Assistant".to_string(),
+            system: "System prompt".to_string(),
+        };
+        let out_dir = dir.path().join("exports");
+        let path = export_chat_markdown(dir.path(), "chat-old", &labels, &out_dir)
+            .expect("export succeeds");
+        assert_eq!(
+            path.file_name().and_then(|n| n.to_str()),
+            Some("Trip-Rome-2026-chat-old.md")
+        );
+        assert_eq!(
+            std::fs::read_to_string(&path).expect("exported file"),
+            "# Trip: Rome / 2026?\n\n## System prompt\n\nBe brief.\n\n## You\n\nHi\n\n## Assistant\n\nHello!\n"
+        );
+
+        assert!(export_chat_markdown(dir.path(), "chat-missing", &labels, &out_dir).is_err());
+        assert!(export_chat_markdown(dir.path(), "../evil", &labels, &out_dir).is_err());
     }
 }

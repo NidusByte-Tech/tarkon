@@ -30,6 +30,12 @@ export interface Settings {
   minimizeToTray?: boolean;
   launchAtLogin?: boolean;
   chatWidgetEnabled?: boolean;
+  /** System-wide shortcut that toggles the widget; "" turns it off. */
+  widgetShortcut?: string;
+  /** Downloads that run at the same time (1-4); the rest wait in the queue. */
+  maxConcurrentDownloads?: number;
+  /** Total download speed limit in kB/s; 0 means unlimited. */
+  downloadSpeedLimitKbps?: number;
 }
 
 export interface SettingsPatch {
@@ -40,6 +46,12 @@ export interface SettingsPatch {
   minimizeToTray?: boolean;
   launchAtLogin?: boolean;
   chatWidgetEnabled?: boolean;
+  /** System-wide shortcut that toggles the widget; "" turns it off. */
+  widgetShortcut?: string;
+  /** Downloads that run at the same time (1-4); the rest wait in the queue. */
+  maxConcurrentDownloads?: number;
+  /** Total download speed limit in kB/s; 0 means unlimited. */
+  downloadSpeedLimitKbps?: number;
 }
 
 export interface AppInfo {
@@ -527,6 +539,58 @@ export interface ChatSession {
   messages: ChatMessage[];
   createdAt: string;
   updatedAt: string;
+  /** Pinned sessions stay at the top of the history list. */
+  pinned?: boolean;
+}
+
+export interface ToolParameter {
+  name: string;
+  description: string;
+}
+
+/** A local tool the assistant may ask to use; each call needs the user's approval. */
+export interface ToolSpec {
+  name: string;
+  description: string;
+  parameters: ToolParameter[];
+}
+
+/** A local file indexed for "chat with your documents". */
+export interface KnowledgeSource {
+  id: string;
+  name: string;
+  path: string;
+  sizeBytes: number;
+  chunkCount: number;
+  addedAt: string;
+}
+
+/** One passage found in the knowledge sources for a question. */
+export interface KnowledgeHit {
+  sourceId: string;
+  sourceName: string;
+  /** Position of the passage within its source, starting at 1. */
+  ordinal: number;
+  text: string;
+  score: number;
+}
+
+export interface KnowledgeAddResult {
+  sources: KnowledgeSource[];
+  added: number;
+  /** Files not indexed: unsupported type, too large, empty or unreadable. */
+  skipped: number;
+}
+
+export interface ExportedChat {
+  path: string;
+}
+
+/** Role headings for an exported chat, taken from the current UI language. */
+export interface ChatExportLabels {
+  user: string;
+  assistant: string;
+  system: string;
 }
 
 export interface ModelPreferences {

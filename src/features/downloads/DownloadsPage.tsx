@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import {
+  ArrowUpToLine,
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
@@ -45,6 +46,8 @@ interface DownloadsPageProps {
   onPause: (jobId: string) => Promise<void>;
   onResume: (jobId: string) => Promise<void>;
   onCancel: (jobId: string) => Promise<void>;
+  /** Moves a queued download to the front of the queue. */
+  onPrioritize?: (jobId: string) => Promise<void>;
 }
 
 const ACTIVE_STATES: ReadonlySet<DownloadState> = new Set([
@@ -125,6 +128,7 @@ export function DownloadsPage({
   onPause,
   onResume,
   onCancel,
+  onPrioritize,
 }: DownloadsPageProps) {
   const { t } = useTranslation();
   const unknown = t("common.unknown");
@@ -529,6 +533,19 @@ export function DownloadsPage({
                       >
                         <Pause className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{t("pages.downloads.pause")}</span>
+                      </button>
+                    ) : null}
+                    {job.state === "queued" && onPrioritize ? (
+                      <button
+                        type="button"
+                        onClick={() => void onPrioritize(job.id)}
+                        className={BUTTON_SECONDARY_SM}
+                      >
+                        <ArrowUpToLine
+                          className="h-3.5 w-3.5"
+                          aria-hidden="true"
+                        />
+                        <span>{t("pages.downloads.prioritize")}</span>
                       </button>
                     ) : null}
                     {canResume ? (

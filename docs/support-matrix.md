@@ -1,6 +1,6 @@
 # Tarkon Platform & Backend Support Matrix
 
-> Last updated: 2026-12-21 (`v1.2.5` — Multi-Backend Inference)
+> Last updated: 2026-12-22 (`v1.3.0` — Multi-Backend Inference)
 
 Untested platform, hardware, or GPU backend combinations are explicitly marked **`unverified`**. CI build success alone does not verify real-hardware GPU inference performance. Unsigned bundles are never advertised as signed.
 

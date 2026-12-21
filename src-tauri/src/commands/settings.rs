@@ -15,6 +15,7 @@ pub fn settings_get(state: State<'_, AppState>) -> Result<Settings, AppError> {
 /// Applies a typed settings patch, persists atomically to `settings.json`, and returns updated settings.
 #[tauri::command(async)]
 pub fn settings_update(
+    app: AppHandle,
     state: State<'_, AppState>,
     patch: SettingsPatch,
 ) -> Result<Settings, AppError> {
@@ -27,20 +28,46 @@ pub fn settings_update(
         }
     }
 
+    if let Some(ref shortcut) = patch.widget_shortcut {
+        if !crate::domain::models::is_valid_widget_shortcut(shortcut.trim()) {
+            return Err(AppError::invalid_input("Unsupported widget shortcut."));
+        }
+    }
+    let shortcut_changed = patch.widget_shortcut.is_some() || patch.chat_widget_enabled.is_some();
+
     if let Some(autostart_enabled) = patch.launch_at_login {
         set_os_autostart(autostart_enabled)?;
     }
 
+    let language_changed = patch.language.is_some();
     let updated = {
         let mut guard = state
             .settings
             .lock()
             .map_err(|_| AppError::state_lock_failed())?;
+        let previous = guard.clone();
         guard.apply_patch(patch);
+        if shortcut_changed {
+            if let Err(reason) = crate::apply_widget_shortcut(&app, &guard) {
+                // Keep the old settings and put the old shortcut back.
+                *guard = previous;
+                let _ = crate::apply_widget_shortcut(&app, &guard);
+                return Err(AppError::invalid_input(format!(
+                    "The widget shortcut could not be registered; another application may be using it. ({reason})"
+                )));
+            }
+        }
         guard.clone()
     };
 
+    state.downloads.set_limits(
+        usize::from(updated.max_concurrent_downloads),
+        u64::from(updated.download_speed_limit_kbps) * 1024,
+    );
     state.storage.save_settings_atomic(&updated)?;
+    if language_changed {
+        crate::apply_tray_language(&app, updated.language);
+    }
     Ok(updated)
 }
 

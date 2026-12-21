@@ -1,11 +1,14 @@
 import { Activity, Play } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { ModelComparison } from "@/features/benchmark/ModelComparison";
+
 import {
   BUTTON_PRIMARY,
 } from "@/components/controlStyles";
 import { EmptyState } from "@/components/EmptyState";
-import type { BenchmarkResult, RuntimeStatusSnapshot } from "@/lib/ipc/types";
+import type {
+  InstalledModelManifest, BenchmarkResult, RuntimeStatusSnapshot } from "@/lib/ipc/types";
 
 interface BenchmarkPageProps {
   runtimeStatus: RuntimeStatusSnapshot;
@@ -13,6 +16,11 @@ interface BenchmarkPageProps {
   isRunning: boolean;
   onRunBenchmark: () => Promise<void>;
   onGoToPlayground?: () => void;
+  /** Installed models offered in the side-by-side comparison. */
+  models?: InstalledModelManifest[];
+  /** True while a chat answer is being generated or a model is starting. */
+  runtimeBusy?: boolean;
+  onRuntimeChanged?: (status: RuntimeStatusSnapshot) => void;
 }
 
 export function BenchmarkPage({
@@ -20,6 +28,9 @@ export function BenchmarkPage({
   results,
   isRunning,
   onRunBenchmark,
+  models = [],
+  runtimeBusy = false,
+  onRuntimeChanged,
 }: BenchmarkPageProps) {
   const { t } = useTranslation();
   const isModelRunning = runtimeStatus.state === "running";
@@ -138,6 +149,13 @@ export function BenchmarkPage({
           </ul>
         </section>
       )}
+      {onRuntimeChanged ? (
+        <ModelComparison
+          models={models}
+          runtimeBusy={runtimeBusy || isRunning}
+          onRuntimeChanged={onRuntimeChanged}
+        />
+      ) : null}
     </div>
   );
 }
