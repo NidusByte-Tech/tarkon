@@ -15,6 +15,9 @@ use crate::security::safe_join;
 
 pub const BACKUP_SCHEMA_VERSION: u32 = 1;
 const BACKUP_MANIFEST_NAME: &str = "backup-manifest.json";
+/// Knowledge source index; it holds the indexed text, so restored sources stay searchable
+/// even when the original files are not on the new machine.
+const KNOWLEDGE_INDEX: &str = "knowledge/index.json";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -95,6 +98,7 @@ fn collect_workspace_files(root: &Path) -> Vec<String> {
         "benchmarks.json",
         "license_acceptances.json",
         "datasets/training_examples.jsonl",
+        KNOWLEDGE_INDEX,
     ] {
         if root.join(single).is_file() {
             rel_paths.push(single.to_string());
@@ -316,6 +320,27 @@ pub fn import_workspace_backup(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn restored_knowledge_sources_are_searchable_without_the_original_file() {
+        let sandbox = tempfile::tempdir().expect("tempdir");
+        let src_root = sandbox.path().join("src");
+        let dst_root = sandbox.path().join("dst");
+        let out_parent = sandbox.path().join("out");
+        let document = sandbox.path().join("handbook.md");
+        std::fs::write(&document, "Invoices are paid within thirty days.").expect("document");
+        crate::services::knowledge::add_source(&src_root, &document.to_string_lossy())
+            .expect("index document");
+
+        let exported = export_workspace_backup(&src_root, Some(&out_parent.to_string_lossy()))
+            .expect("export");
+        std::fs::remove_file(&document).expect("remove document");
+        import_workspace_backup(&dst_root, &exported.backup_dir).expect("restore");
+
+        let hits = crate::services::knowledge::search(&dst_root, "invoices", 3);
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].source_name, "handbook.md");
+    }
 
     #[test]
     fn exports_verifies_and_restores_workspace_backup_and_rejects_tampering() {

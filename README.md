@@ -295,7 +295,7 @@ See [`docs/ROADMAP.md`](docs/ROADMAP.md) and [`CHANGELOG.md`](CHANGELOG.md) for 
 | **`v1.2.1`** | Released | **Tarkon (by NidusByte) Rebrand:** Anatolian Core brand identity (*"Awaken Intelligence."*), Tarkon Green / Pale Jade / Dark Forest corporate themes, `io.nidusbyte.tarkon` & `tarkon-cli`, and seamless legacy NidusByte workspace & keychain compatibility |
 | **`v1.2.2` – `v1.2.5`** | Released | Fixed window size, unified widget attachments, region screenshot tool, split CI / build / release workflows, and multimodal screenshot handling fixes |
 | **`v1.3.0`** | **Current** | **Documents, Local Tools & Model Comparison:** keyword-based chat with local documents, local tools with per-call approval, side-by-side model comparison, chat history management and message actions, global widget shortcut, download queue with speed limit, verified in-app updates, and quit confirmation |
-| **`v1.4.0` – `v2.0.0`** | Planned | Opt-In OpenRouter Integration & Enriched Discover Token/Context/Price Metadata, embedding-based Local Knowledge / RAG, Auto Optimization, Local Training, MCP Integration, and `v2.0.0` Local AI Platform |
+| **`v1.3.1` – `v2.0.0`** | Planned | Fixes (`v1.3.1`), multi-model & SQLite foundation (`v1.4`), embedding-based Local Knowledge (`v1.5`), Tools & MCP (`v1.6`), Auto Optimization (`v1.7`), Local Training (`v1.8`), and the `v2.0.0` Local AI Platform |
 
 ---
 

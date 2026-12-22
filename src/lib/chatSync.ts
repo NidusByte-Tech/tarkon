@@ -29,12 +29,12 @@ export function writeActiveChatSessionId(sessionId: string): void {
   }
 }
 
-/** Title shown in the history list: the first user message, shortened. */
 /** Removes the knowledge-source block a Playground question may start with. */
 function withoutSourcesBlock(content: string): string {
   return content.replace(/^\[sources\]\n[\s\S]*?\n\[\/sources\]\n/, "");
 }
 
+/** Title shown in the history list: the first user message, shortened. */
 export function chatTitleFromMessages(
   messages: ChatMessage[],
   fallback: string,
@@ -52,7 +52,8 @@ export function chatTitleFromMessages(
  */
 export function splitLastExchange(messages: ChatMessage[]): {
   earlier: ChatMessage[];
-  lastQuestion: string | null;
+  /** The whole message, so its images survive when the widget saves the chat again. */
+  lastQuestion: ChatMessage | null;
   lastAnswer: string;
 } {
   const last = messages[messages.length - 1];
@@ -60,7 +61,7 @@ export function splitLastExchange(messages: ChatMessage[]): {
   if (last?.role === "assistant" && previous?.role === "user") {
     return {
       earlier: messages.slice(0, -2),
-      lastQuestion: previous.content,
+      lastQuestion: previous,
       lastAnswer: last.content,
     };
   }

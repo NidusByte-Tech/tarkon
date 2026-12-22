@@ -753,7 +753,7 @@ export function PlaygroundPage({
           style={{ boxShadow: "var(--shadow-card)" }}
         >
           {/* Compact Chat Top Bar */}
-          <div className="flex h-12 shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-4">
+          <div className="flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 py-1.5">
             <div className="flex items-center gap-2.5">
               <span
                 className={`inline-flex h-6 min-w-[112px] items-center justify-center whitespace-nowrap rounded-full border px-2.5 font-mono text-[11px] leading-none font-medium ${runtimeBadgeClass(runtimeStatus.state)}`}

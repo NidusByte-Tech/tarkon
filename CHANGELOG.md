@@ -4,6 +4,19 @@ All notable changes to **Tarkon (by NidusByte)** are documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+- **Knowledge Sources in Backups:** The workspace backup now includes the knowledge source index, so restored sources can be searched even without the original files. Backups therefore contain the text of indexed documents.
+- **Sources and Tool Messages in the Widget:** The Ask Local widget shows the question, the sources used and the requested tool instead of the raw marker text.
+- **Widget Keeps the Whole Message:** Images and attached file text are no longer dropped from a shared chat when the widget saves it, and the widget now applies the chat's system prompt.
+- **Main Window Lost After the Shortcut:** Closing the widget with the global shortcut brings the main window back when the widget was opened from the "Widget Mode" button, and a minimized main window stays in the taskbar.
+- **Cut-Off Widget Answer:** Reopening the widget with an answer on screen restores the full window height.
+- **Stale Tool Approval:** The Playground drops a pending tool approval if the widget has already continued that chat.
+- **Playground Toolbar Overflow:** Toolbar buttons wrap instead of leaving the card when the history panel is open.
+
+### Tests
+- The IPC contract check now also compares backend events with UI listeners, and a UI test covers the quit warning.
+- A download test runs three queued jobs through the real download code against a loopback server and checks order, priority and the speed limit.
+
 ## [1.3.0] — Documents, Local Tools, Model Comparison & Pre-Release Hardening (2026-12-22)
 
 ### Added

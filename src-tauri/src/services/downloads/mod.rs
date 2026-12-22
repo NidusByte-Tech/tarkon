@@ -1360,4 +1360,85 @@ mod tests {
         assert_eq!(history[0].state, DownloadState::Cancelled);
         assert_eq!(history[0].bytes_done, 0);
     }
+
+    #[tokio::test]
+    async fn queued_downloads_run_one_at_a_time_in_priority_order_within_the_speed_limit() {
+        let payload: Vec<u8> = [b"GGUF".as_slice(), &vec![3u8; 199_996]].concat();
+        let sha256 = sha256_hex(&payload);
+        let size = payload.len() as u64;
+        let base = spawn_binary_server(move |_| {
+            let mut out = format!(
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                payload.len()
+            )
+            .into_bytes();
+            out.extend_from_slice(&payload);
+            out
+        })
+        .await;
+
+        let tmp = tempfile::tempdir().unwrap();
+        let storage = AppStoragePaths::from_root(tmp.path().to_path_buf());
+        storage.ensure_dirs(None).unwrap();
+        let manager = Arc::new(DownloadManager::new(&base, storage.clone()).unwrap());
+        // One at a time, 400 kB/s: each 200 kB file needs about half a second.
+        manager.set_limits(1, 400_000);
+
+        let started_order = Arc::new(Mutex::new(Vec::<String>::new()));
+        let started_at = Instant::now();
+        let mut tasks = Vec::new();
+        let mut ids = Vec::new();
+        for name in ["first", "second", "third"] {
+            let file = format!("{name}-Q4_K_M.gguf");
+            let job = manager
+                .enqueue_download(
+                    StartDownloadParams {
+                        repo_id: format!("org/{name}"),
+                        commit_sha: "abc123def456".to_string(),
+                        group_id: file.clone(),
+                        files: vec![CatalogArtifactFile {
+                            path: file,
+                            size_bytes: Some(size),
+                            sha256: Some(sha256.clone()),
+                            format: ArtifactFormat::Gguf,
+                            quantization: Some("Q4_K_M".to_string()),
+                            shard_index: None,
+                            shard_total: None,
+                            installable_in_mvp: true,
+                        }],
+                    },
+                    false,
+                )
+                .unwrap();
+            ids.push(job.id.clone());
+            let (manager, order) = (Arc::clone(&manager), Arc::clone(&started_order));
+            let models_dir = storage.models_dir.clone();
+            tasks.push(tokio::spawn(async move {
+                manager
+                    .run_job(&job.id, &models_dir, None, |event| {
+                        if event.job.state == DownloadState::Resolving {
+                            order.lock().unwrap().push(event.job.repo_id.clone());
+                        }
+                    })
+                    .await
+            }));
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+
+        assert_eq!(manager.queue.waiting_ids(), ids[1..]);
+        assert!(manager.prioritize_job(&ids[2]));
+
+        for task in tasks {
+            task.await.unwrap().expect("download completes");
+        }
+        assert_eq!(
+            *started_order.lock().unwrap(),
+            ["org/first", "org/third", "org/second"]
+        );
+        assert!(
+            started_at.elapsed() >= Duration::from_millis(1300),
+            "three 200 kB files at 400 kB/s finished too fast: {:?}",
+            started_at.elapsed()
+        );
+    }
 }

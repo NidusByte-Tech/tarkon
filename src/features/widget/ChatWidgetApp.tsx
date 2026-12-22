@@ -22,6 +22,8 @@ import {
 import { useTranslation } from "react-i18next";
 
 import { SafeMessageBody } from "@/components/SafeMessageBody";
+import { parseToolCall } from "@/features/playground/tools";
+import { describeQuestion } from "@/features/widget/exchange";
 import { ipcClient, isTauriRuntime, normalizeIpcError } from "@/lib/ipc/client";
 import type {
   ChatMessage,
@@ -100,9 +102,14 @@ export function ChatWidgetApp() {
   const [prompt, setPrompt] = useState("");
   const [attachments, setAttachments] = useState<AttachedFile[]>([]);
   const [widgetTurns, setWidgetTurns] = useState<ChatMessage[]>([]);
-  const [lastQuestion, setLastQuestion] = useState<string | null>(null);
+  const [lastQuestion, setLastQuestion] = useState<ChatMessage | null>(null);
+  /** What was typed and attached here; empty for a question loaded from the Playground. */
+  const [typedPrompt, setTypedPrompt] = useState("");
+  const [attachmentLabel, setAttachmentLabel] = useState("");
   const [answerText, setAnswerText] = useState("");
   const [drawerOpen, setDrawerOpen] = useState(false);
+  /** Counts reopenings: the backend resets the window height each time. */
+  const [openCount, setOpenCount] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [activeRequestId, setActiveRequestId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -114,7 +121,7 @@ export function ChatWidgetApp() {
   const activeReqRef = useRef<string | null>(null);
   const answerRef = useRef("");
   const turnsRef = useRef<ChatMessage[]>([]);
-  const lastQuestionRef = useRef<string | null>(null);
+  const lastQuestionRef = useRef<ChatMessage | null>(null);
   const activeModelIdRef = useRef<string | null>(null);
   const sessionRef = useRef<{
     id: string;
@@ -152,6 +159,8 @@ export function ChatWidgetApp() {
     answerRef.current = lastAnswer;
     setWidgetTurns(earlier);
     setLastQuestion(question);
+    setTypedPrompt("");
+    setAttachmentLabel("");
     setAnswerText(lastAnswer);
   }, []);
 
@@ -159,10 +168,10 @@ export function ChatWidgetApp() {
   const saveSharedSession = useCallback(async () => {
     const messages: ChatMessage[] = [...turnsRef.current];
     if (lastQuestionRef.current && answerRef.current.trim()) {
-      messages.push(
-        { role: "user", content: lastQuestionRef.current },
-        { role: "assistant", content: answerRef.current },
-      );
+      messages.push(lastQuestionRef.current, {
+        role: "assistant",
+        content: answerRef.current,
+      });
     }
     if (messages.length === 0) return;
     if (!sessionRef.current.id) {
@@ -204,7 +213,7 @@ export function ChatWidgetApp() {
 
   useEffect(() => {
     syncWindowHeight(drawerOpen, attachments.length > 0);
-  }, [drawerOpen, attachments.length, syncWindowHeight]);
+  }, [drawerOpen, attachments.length, openCount, syncWindowHeight]);
 
   useEffect(() => {
     let active = true;
@@ -255,6 +264,7 @@ export function ChatWidgetApp() {
     });
 
     reg<boolean>("widget:opened", () => {
+      setOpenCount((count) => count + 1);
       void ipcClient
         .settingsGet()
         .then((s) => {
@@ -433,18 +443,25 @@ export function ChatWidgetApp() {
     // Commit previous completed turn into widget history before starting a new turn
     const updatedTurns: ChatMessage[] = [...widgetTurns];
     if (lastQuestion && answerText.trim()) {
-      updatedTurns.push(
-        { role: "user", content: lastQuestion },
-        { role: "assistant", content: answerText },
-      );
+      updatedTurns.push(lastQuestion, {
+        role: "assistant",
+        content: answerText,
+      });
       setWidgetTurns(updatedTurns);
     }
 
     turnsRef.current = updatedTurns;
-    const question = trimmed || attachments.map((a) => a.name).join(", ");
-    lastQuestionRef.current = question;
+    // Saved exactly as sent, so attachments are still there when the chat is reopened.
+    const userMsg: ChatMessage = {
+      role: "user",
+      content: fullPrompt,
+      ...(imageUrls.length > 0 ? { images: imageUrls } : {}),
+    };
+    lastQuestionRef.current = userMsg;
     answerRef.current = "";
-    setLastQuestion(question);
+    setLastQuestion(userMsg);
+    setAttachmentLabel(attachments.map((a) => a.name).join(", "));
+    setTypedPrompt(trimmed);
     setAnswerText("");
     setErrorMsg(null);
     setDrawerOpen(true);
@@ -459,13 +476,15 @@ export function ChatWidgetApp() {
     try {
       lastSeqRef.current = 0;
       activeReqRef.current = "pending";
-      const userMsg: ChatMessage = {
-        role: "user",
-        content: fullPrompt,
-        ...(imageUrls.length > 0 ? { images: imageUrls } : {}),
-      };
+      const systemPrompt = sessionRef.current.systemPrompt?.trim();
       const started = await ipcClient.inferenceGenerate(
-        [...updatedTurns, userMsg],
+        [
+          ...(systemPrompt
+            ? [{ role: "system" as const, content: systemPrompt }]
+            : []),
+          ...updatedTurns,
+          userMsg,
+        ],
         {
           maxTokens: 1024,
         },
@@ -479,6 +498,9 @@ export function ChatWidgetApp() {
     }
   }
 
+  const shownQuestion = describeQuestion(lastQuestion, widgetTurns);
+  // While streaming, a tool call is still incomplete text.
+  const toolCall = activeRequestId ? null : parseToolCall(answerText);
   const isRunning = runtimeStatus.state === "running";
   const modelDisplay = shortModelLabel(
     runtimeStatus,
@@ -652,7 +674,7 @@ export function ChatWidgetApp() {
                 {t("widget.questionLabel")}:
               </span>
               <span className="truncate text-xs font-semibold text-[var(--text-primary)]">
-                {lastQuestion}
+                {typedPrompt || attachmentLabel || shownQuestion.text}
               </span>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
@@ -692,11 +714,21 @@ export function ChatWidgetApp() {
               <p className="rounded-xl border border-[var(--status-warn-fg)]/40 bg-[var(--status-warn-bg)] px-3 py-2 text-xs text-[var(--status-warn-fg)]">
                 {errorMsg}
               </p>
+            ) : toolCall ? (
+              <p className="text-xs text-[var(--text-secondary)]">
+                {t("pages.playground.toolCallLabel", { name: toolCall.name })}
+              </p>
             ) : answerText || activeRequestId ? (
               <SafeMessageBody
                 content={answerText}
                 isStreaming={Boolean(activeRequestId)}
               />
+            ) : null}
+            {!errorMsg && shownQuestion.sources.length > 0 ? (
+              <p className="mt-3 border-t border-[var(--border-subtle)] pt-2 font-mono text-[10px] text-[var(--text-muted)]">
+                {t("pages.playground.knowledgeUsed")}{" "}
+                {shownQuestion.sources.join(" · ")}
+              </p>
             ) : null}
           </div>
 
