@@ -146,10 +146,10 @@ for (const file of rustFiles) {
 }
 
 const libSource = stripComments(
-  fs.readFileSync(path.join(RUST_SRC, "lib.rs"), "utf8"),
+  fs.readFileSync(path.join(RUST_SRC, "desktop.rs"), "utf8"),
 );
 const handlerStart = libSource.indexOf("generate_handler![");
-if (handlerStart < 0) fail("src-tauri/src/lib.rs: generate_handler![...] not found.");
+if (handlerStart < 0) fail("src-tauri/src/desktop.rs: generate_handler![...] not found.");
 const handlerOpen = libSource.indexOf("[", handlerStart);
 const handlerBody = libSource.slice(
   handlerOpen + 1,
@@ -223,7 +223,7 @@ for (const [name, command] of rustCommands) {
 }
 for (const name of registered) {
   if (!rustCommands.has(name)) {
-    fail(`src-tauri/src/lib.rs: generate_handler! lists \`${name}\`, which has no #[tauri::command] definition.`);
+    fail(`src-tauri/src/desktop.rs: generate_handler! lists \`${name}\`, which has no #[tauri::command] definition.`);
   }
 }
 

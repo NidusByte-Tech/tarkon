@@ -8,6 +8,7 @@
 //! - `runtime` (Stage 5)
 //! - `benchmark` & `api_server` (Stage 7)
 //! - `offline` (Stage 8)
+//! - `engine_server` (`tarkon-cli serve`)
 
 pub mod api_server;
 pub mod assistants;
@@ -17,6 +18,7 @@ pub mod catalog;
 pub mod chats;
 pub mod compatibility;
 pub mod downloads;
+pub mod engine_server;
 pub mod gguf_inspect;
 pub mod hardware;
 pub mod knowledge;

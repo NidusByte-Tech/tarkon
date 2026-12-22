@@ -11,4 +11,5 @@ pub mod credentials;
 pub mod huggingface;
 pub mod llama_cpp;
 pub mod platform;
+#[cfg(feature = "desktop")]
 pub mod window_chrome;

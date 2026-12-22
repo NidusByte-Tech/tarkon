@@ -69,6 +69,22 @@ jobs:
       - name: Audit transitive npm, Cargo, and font licenses
         run: pnpm audit:licenses
 
+  rust-server:
+    name: Rust (server build, no desktop libraries)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Run Clippy
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --no-default-features --all-targets -- -D warnings
+
+      - name: Run Rust tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml --no-default-features
+
   rust:
     name: Rust (${{ matrix.os }})
     strategy:
