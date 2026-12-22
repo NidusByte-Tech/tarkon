@@ -7,7 +7,7 @@ Verbatim copyright headers and full upstream `LICENSE` / `NOTICE` texts for all 
 
 - **Bundled Fonts:** `licenses/fonts/OFL-1.1-*.txt`
 - **Frontend Runtime Dependencies (npm):** `licenses/npm/NPM_THIRD_PARTY_LICENSES.txt` (14 packages, 11 with verbatim license texts)
-- **Rust Crates (Cargo):** `licenses/cargo/CARGO_THIRD_PARTY_LICENSES.txt` (459 crates, 154 with verbatim license texts)
+- **Rust Crates (Cargo):** `licenses/cargo/CARGO_THIRD_PARTY_LICENSES.txt` (446 crates, 144 with verbatim license texts)
 - **CycloneDX 1.5 SBOM:** `sbom.cdx.json` (regenerated via `pnpm generate:sbom`; audited via `pnpm audit:licenses`)
 
 ---
@@ -169,7 +169,7 @@ Additionally, 19 transitive ICU/Unicode Rust crates are licensed under **Unicode
 
 ---
 
-## 6. Complete Resolved Rust Crate Inventory (459 Crates)
+## 6. Complete Resolved Rust Crate Inventory (446 Crates)
 
 Full verbatim `LICENSE` / `NOTICE` texts for these crates are bundled in `licenses/cargo/CARGO_THIRD_PARTY_LICENSES.txt`.
 
@@ -179,7 +179,6 @@ Full verbatim `LICENSE` / `NOTICE` texts for these crates are bundled in `licens
 | `aho-corasick` | `1.1.5` | Unlicense OR MIT | https://crates.io/crates/aho-corasick/1.1.5 |
 | `alloc-no-stdlib` | `3.0.0` | BSD-3-Clause | https://crates.io/crates/alloc-no-stdlib/3.0.0 |
 | `alloc-stdlib` | `0.3.0` | BSD-3-Clause | https://crates.io/crates/alloc-stdlib/0.3.0 |
-| `android_system_properties` | `0.1.7` | MIT OR Apache-2.0 | https://crates.io/crates/android_system_properties/0.1.7 |
 | `anyhow` | `1.0.105` | MIT OR Apache-2.0 | https://crates.io/crates/anyhow/1.0.105 |
 | `async-channel` | `2.5.0` | Apache-2.0 OR MIT | https://crates.io/crates/async-channel/2.5.0 |
 | `atk-sys` | `0.19.0` | MIT | https://crates.io/crates/atk-sys/0.19.0 |
@@ -197,7 +196,6 @@ Full verbatim `LICENSE` / `NOTICE` texts for these crates are bundled in `licens
 | `block2` | `0.6.2` | MIT | https://crates.io/crates/block2/0.6.2 |
 | `brotli-decompressor` | `6.4.2` | BSD-3-Clause/MIT | https://crates.io/crates/brotli-decompressor/6.4.2 |
 | `brotli` | `9.1.5` | BSD-3-Clause AND MIT | https://crates.io/crates/brotli/9.1.5 |
-| `bs58` | `0.5.1` | MIT/Apache-2.0 | https://crates.io/crates/bs58/0.5.1 |
 | `bumpalo` | `3.20.4` | MIT OR Apache-2.0 | https://crates.io/crates/bumpalo/3.20.4 |
 | `bytemuck` | `1.25.2` | Zlib OR Apache-2.0 OR MIT | https://crates.io/crates/bytemuck/1.25.2 |
 | `byteorder` | `1.5.1` | Unlicense OR MIT | https://crates.io/crates/byteorder/1.5.1 |
@@ -213,7 +211,6 @@ Full verbatim `LICENSE` / `NOTICE` texts for these crates are bundled in `licens
 | `cfb` | `0.14.0` | MIT | https://crates.io/crates/cfb/0.14.0 |
 | `cfg-expr` | `0.20.11` | MIT OR Apache-2.0 | https://crates.io/crates/cfg-expr/0.20.11 |
 | `cfg-if` | `1.0.5` | MIT OR Apache-2.0 | https://crates.io/crates/cfg-if/1.0.5 |
-| `chrono` | `0.4.46` | MIT OR Apache-2.0 | https://crates.io/crates/chrono/0.4.46 |
 | `combine` | `4.6.10` | MIT | https://crates.io/crates/combine/4.6.10 |
 | `concurrent-queue` | `2.5.0` | Apache-2.0 OR MIT | https://crates.io/crates/concurrent-queue/2.5.0 |
 | `const-oid` | `0.10.3` | Apache-2.0 OR MIT | https://crates.io/crates/const-oid/0.10.3 |
@@ -293,6 +290,7 @@ Full verbatim `LICENSE` / `NOTICE` texts for these crates are bundled in `licens
 | `gdkx11-sys` | `0.19.0` | MIT | https://crates.io/crates/gdkx11-sys/0.19.0 |
 | `gdkx11` | `0.19.0` | MIT | https://crates.io/crates/gdkx11/0.19.0 |
 | `generic-array` | `0.14.7` | MIT | https://crates.io/crates/generic-array/0.14.7 |
+| `gethostname` | `1.1.0` | Apache-2.0 | https://crates.io/crates/gethostname/1.1.0 |
 | `getrandom` | `0.3.4` | MIT OR Apache-2.0 | https://crates.io/crates/getrandom/0.3.4 |
 | `getrandom` | `0.4.4` | MIT OR Apache-2.0 | https://crates.io/crates/getrandom/0.4.4 |
 | `gio-sys` | `0.22.11` | MIT | https://crates.io/crates/gio-sys/0.22.11 |
@@ -301,6 +299,7 @@ Full verbatim `LICENSE` / `NOTICE` texts for these crates are bundled in `licens
 | `glib-sys` | `0.22.11` | MIT | https://crates.io/crates/glib-sys/0.22.11 |
 | `glib` | `0.22.11` | MIT | https://crates.io/crates/glib/0.22.11 |
 | `glob` | `0.3.4` | MIT OR Apache-2.0 | https://crates.io/crates/glob/0.3.4 |
+| `global-hotkey` | `0.8.0` | Apache-2.0 OR MIT | https://crates.io/crates/global-hotkey/0.8.0 |
 | `gobject-sys` | `0.22.9` | MIT | https://crates.io/crates/gobject-sys/0.22.9 |
 | `gtk-sys` | `0.19.0` | MIT | https://crates.io/crates/gtk-sys/0.19.0 |
 | `gtk` | `0.19.0` | MIT | https://crates.io/crates/gtk/0.19.0 |
@@ -308,18 +307,16 @@ Full verbatim `LICENSE` / `NOTICE` texts for these crates are bundled in `licens
 | `hashbrown` | `0.12.3` | MIT OR Apache-2.0 | https://crates.io/crates/hashbrown/0.12.3 |
 | `hashbrown` | `0.17.2` | MIT OR Apache-2.0 | https://crates.io/crates/hashbrown/0.17.2 |
 | `heck` | `0.5.0` | MIT OR Apache-2.0 | https://crates.io/crates/heck/0.5.0 |
-| `hex` | `0.4.3` | MIT OR Apache-2.0 | https://crates.io/crates/hex/0.4.3 |
 | `html5ever` | `0.40.1` | MIT OR Apache-2.0 | https://crates.io/crates/html5ever/0.40.1 |
 | `http-body-util` | `0.1.5` | MIT | https://crates.io/crates/http-body-util/0.1.5 |
 | `http-body` | `1.1.0` | MIT | https://crates.io/crates/http-body/1.1.0 |
 | `http` | `1.6.0` | MIT OR Apache-2.0 | https://crates.io/crates/http/1.6.0 |
 | `httparse` | `1.10.1` | MIT OR Apache-2.0 | https://crates.io/crates/httparse/1.10.1 |
+| `httpdate` | `1.0.4` | MIT OR Apache-2.0 | https://crates.io/crates/httpdate/1.0.4 |
 | `hybrid-array` | `0.4.16` | MIT OR Apache-2.0 | https://crates.io/crates/hybrid-array/0.4.16 |
 | `hyper-tls` | `0.6.0` | MIT/Apache-2.0 | https://crates.io/crates/hyper-tls/0.6.0 |
 | `hyper-util` | `0.1.22` | MIT | https://crates.io/crates/hyper-util/0.1.22 |
 | `hyper` | `1.13.1` | MIT | https://crates.io/crates/hyper/1.13.1 |
-| `iana-time-zone-haiku` | `0.1.2` | MIT OR Apache-2.0 | https://crates.io/crates/iana-time-zone-haiku/0.1.2 |
-| `iana-time-zone` | `0.1.65` | MIT OR Apache-2.0 | https://crates.io/crates/iana-time-zone/0.1.65 |
 | `ico` | `0.6.0` | MIT | https://crates.io/crates/ico/0.6.0 |
 | `icu_collections` | `2.4.0` | Unicode-3.0 | https://crates.io/crates/icu_collections/2.4.0 |
 | `icu_locale_core` | `2.4.0` | Unicode-3.0 | https://crates.io/crates/icu_locale_core/2.4.0 |
@@ -338,16 +335,6 @@ Full verbatim `LICENSE` / `NOTICE` texts for these crates are bundled in `licens
 | `itoa` | `1.0.19` | MIT OR Apache-2.0 | https://crates.io/crates/itoa/1.0.19 |
 | `javascriptcore-rs-sys` | `2.1.0` | MIT | https://crates.io/crates/javascriptcore-rs-sys/2.1.0 |
 | `javascriptcore-rs` | `2.1.0` | MIT | https://crates.io/crates/javascriptcore-rs/2.1.0 |
-| `jiff-core` | `0.1.8` | Unlicense OR MIT | https://crates.io/crates/jiff-core/0.1.8 |
-| `jiff-core` | `1.1.1` | Unlicense OR MIT | https://crates.io/crates/jiff-core/1.1.1 |
-| `jiff-static` | `0.2.46` | Unlicense OR MIT | https://crates.io/crates/jiff-static/0.2.46 |
-| `jiff-static` | `1.1.1` | Unlicense OR MIT | https://crates.io/crates/jiff-static/1.1.1 |
-| `jiff-tzdb-platform` | `0.1.3` | Unlicense OR MIT | https://crates.io/crates/jiff-tzdb-platform/0.1.3 |
-| `jiff-tzdb-platform` | `1.0.0` | Unlicense OR MIT | https://crates.io/crates/jiff-tzdb-platform/1.0.0 |
-| `jiff-tzdb` | `0.1.10` | Unlicense OR MIT | https://crates.io/crates/jiff-tzdb/0.1.10 |
-| `jiff-tzdb` | `1.0.0` | Unlicense OR MIT | https://crates.io/crates/jiff-tzdb/1.0.0 |
-| `jiff` | `0.2.46` | Unlicense OR MIT | https://crates.io/crates/jiff/0.2.46 |
-| `jiff` | `1.1.1` | Unlicense OR MIT | https://crates.io/crates/jiff/1.1.1 |
 | `jni-sys-macros` | `0.4.1` | MIT OR Apache-2.0 | https://crates.io/crates/jni-sys-macros/0.4.1 |
 | `jni-sys` | `0.3.1` | MIT OR Apache-2.0 | https://crates.io/crates/jni-sys/0.3.1 |
 | `jni-sys` | `0.4.1` | MIT OR Apache-2.0 | https://crates.io/crates/jni-sys/0.4.1 |
@@ -355,6 +342,7 @@ Full verbatim `LICENSE` / `NOTICE` texts for these crates are bundled in `licens
 | `js-sys` | `0.3.107` | MIT OR Apache-2.0 | https://crates.io/crates/js-sys/0.3.107 |
 | `json-patch` | `5.0.0` | MIT/Apache-2.0 | https://crates.io/crates/json-patch/5.0.0 |
 | `jsonptr` | `0.8.2` | MIT OR Apache-2.0 | https://crates.io/crates/jsonptr/0.8.2 |
+| `keyboard-types` | `0.7.0` | MIT OR Apache-2.0 | https://crates.io/crates/keyboard-types/0.7.0 |
 | `keyboard-types` | `0.8.3` | MIT OR Apache-2.0 | https://crates.io/crates/keyboard-types/0.8.3 |
 | `keyring` | `3.6.3` | MIT OR Apache-2.0 | https://crates.io/crates/keyring/3.6.3 |
 | `libappindicator-sys` | `0.10.0` | Apache-2.0 OR MIT | https://crates.io/crates/libappindicator-sys/0.10.0 |
@@ -385,7 +373,6 @@ Full verbatim `LICENSE` / `NOTICE` texts for these crates are bundled in `licens
 | `num_enum_derive` | `0.7.6` | BSD-3-Clause OR MIT OR Apache-2.0 | https://crates.io/crates/num_enum_derive/0.7.6 |
 | `num_enum` | `0.7.6` | BSD-3-Clause OR MIT OR Apache-2.0 | https://crates.io/crates/num_enum/0.7.6 |
 | `num-conv` | `0.2.2` | MIT OR Apache-2.0 | https://crates.io/crates/num-conv/0.2.2 |
-| `num-traits` | `0.2.19` | MIT OR Apache-2.0 | https://crates.io/crates/num-traits/0.2.19 |
 | `objc2-app-kit` | `0.3.2` | Zlib OR Apache-2.0 OR MIT | https://crates.io/crates/objc2-app-kit/0.3.2 |
 | `objc2-cloud-kit` | `0.3.2` | Zlib OR Apache-2.0 OR MIT | https://crates.io/crates/objc2-cloud-kit/0.3.2 |
 | `objc2-core-data` | `0.3.2` | Zlib OR Apache-2.0 OR MIT | https://crates.io/crates/objc2-core-data/0.3.2 |
@@ -424,8 +411,6 @@ Full verbatim `LICENSE` / `NOTICE` texts for these crates are bundled in `licens
 | `pkg-config` | `0.3.34` | MIT OR Apache-2.0 | https://crates.io/crates/pkg-config/0.3.34 |
 | `plist` | `1.10.5` | MIT | https://crates.io/crates/plist/1.10.5 |
 | `png` | `0.18.1` | MIT OR Apache-2.0 | https://crates.io/crates/png/0.18.1 |
-| `portable-atomic-util` | `0.2.8` | Apache-2.0 OR MIT | https://crates.io/crates/portable-atomic-util/0.2.8 |
-| `portable-atomic` | `1.15.0` | Apache-2.0 OR MIT | https://crates.io/crates/portable-atomic/1.15.0 |
 | `potential_utf` | `0.1.6` | Unicode-3.0 | https://crates.io/crates/potential_utf/0.1.6 |
 | `powerfmt` | `0.2.1` | MIT OR Apache-2.0 | https://crates.io/crates/powerfmt/0.2.1 |
 | `precomputed-hash` | `0.1.1` | MIT | https://crates.io/crates/precomputed-hash/0.1.1 |
@@ -440,8 +425,6 @@ Full verbatim `LICENSE` / `NOTICE` texts for these crates are bundled in `licens
 | `rayon` | `1.12.0` | MIT OR Apache-2.0 | https://crates.io/crates/rayon/1.12.0 |
 | `redox_syscall` | `0.5.18` | MIT | https://crates.io/crates/redox_syscall/0.5.18 |
 | `redox_users` | `0.5.3` | MIT | https://crates.io/crates/redox_users/0.5.3 |
-| `ref-cast-impl` | `1.0.27` | MIT OR Apache-2.0 | https://crates.io/crates/ref-cast-impl/1.0.27 |
-| `ref-cast` | `1.0.27` | MIT OR Apache-2.0 | https://crates.io/crates/ref-cast/1.0.27 |
 | `regex-automata` | `0.4.19` | MIT OR Apache-2.0 | https://crates.io/crates/regex-automata/0.4.19 |
 | `regex-syntax` | `0.8.12` | MIT OR Apache-2.0 | https://crates.io/crates/regex-syntax/0.8.12 |
 | `regex` | `1.13.2` | MIT OR Apache-2.0 | https://crates.io/crates/regex/1.13.2 |
@@ -457,8 +440,6 @@ Full verbatim `LICENSE` / `NOTICE` texts for these crates are bundled in `licens
 | `schannel` | `0.1.31` | MIT | https://crates.io/crates/schannel/0.1.31 |
 | `schemars_derive` | `0.8.22` | MIT | https://crates.io/crates/schemars_derive/0.8.22 |
 | `schemars` | `0.8.22` | MIT | https://crates.io/crates/schemars/0.8.22 |
-| `schemars` | `0.9.0` | MIT | https://crates.io/crates/schemars/0.9.0 |
-| `schemars` | `1.2.3` | MIT | https://crates.io/crates/schemars/1.2.3 |
 | `scopeguard` | `1.2.0` | MIT OR Apache-2.0 | https://crates.io/crates/scopeguard/1.2.0 |
 | `security-framework-sys` | `2.17.0` | MIT OR Apache-2.0 | https://crates.io/crates/security-framework-sys/2.17.0 |
 | `security-framework` | `3.7.0` | MIT OR Apache-2.0 | https://crates.io/crates/security-framework/3.7.0 |
@@ -481,6 +462,7 @@ Full verbatim `LICENSE` / `NOTICE` texts for these crates are bundled in `licens
 | `sha2` | `0.10.9` | MIT OR Apache-2.0 | https://crates.io/crates/sha2/0.10.9 |
 | `sha2` | `0.11.3` | MIT OR Apache-2.0 | https://crates.io/crates/sha2/0.11.3 |
 | `shlex` | `2.0.1` | MIT OR Apache-2.0 | https://crates.io/crates/shlex/2.0.1 |
+| `signal-hook-registry` | `1.4.9` | MIT OR Apache-2.0 | https://crates.io/crates/signal-hook-registry/1.4.9 |
 | `simd-adler32` | `0.3.10` | MIT | https://crates.io/crates/simd-adler32/0.3.10 |
 | `siphasher` | `1.0.5` | MIT OR Apache-2.0 | https://crates.io/crates/siphasher/1.0.5 |
 | `slab` | `0.4.12` | MIT | https://crates.io/crates/slab/0.4.12 |
@@ -508,9 +490,11 @@ Full verbatim `LICENSE` / `NOTICE` texts for these crates are bundled in `licens
 | `tauri-build` | `2.8.0` | Apache-2.0 OR MIT | https://crates.io/crates/tauri-build/2.8.0 |
 | `tauri-codegen` | `2.8.0` | Apache-2.0 OR MIT | https://crates.io/crates/tauri-codegen/2.8.0 |
 | `tauri-macros` | `2.8.0` | Apache-2.0 OR MIT | https://crates.io/crates/tauri-macros/2.8.0 |
+| `tauri-plugin-global-shortcut` | `2.4.1` | Apache-2.0 OR MIT | https://crates.io/crates/tauri-plugin-global-shortcut/2.4.1 |
+| `tauri-plugin` | `2.8.1` | Apache-2.0 OR MIT | https://crates.io/crates/tauri-plugin/2.8.1 |
 | `tauri-runtime-wry` | `2.13.0` | Apache-2.0 OR MIT | https://crates.io/crates/tauri-runtime-wry/2.13.0 |
 | `tauri-runtime` | `2.13.0` | Apache-2.0 OR MIT | https://crates.io/crates/tauri-runtime/2.13.0 |
-| `tauri-utils` | `2.11.0` | Apache-2.0 OR MIT | https://crates.io/crates/tauri-utils/2.11.0 |
+| `tauri-utils` | `2.11.1` | Apache-2.0 OR MIT | https://crates.io/crates/tauri-utils/2.11.1 |
 | `tauri-winres` | `0.3.7` | MIT | https://crates.io/crates/tauri-winres/0.3.7 |
 | `tauri` | `2.13.0` | Apache-2.0 OR MIT | https://crates.io/crates/tauri/2.13.0 |
 | `tempfile` | `3.27.0` | MIT OR Apache-2.0 | https://crates.io/crates/tempfile/3.27.0 |
@@ -523,7 +507,6 @@ Full verbatim `LICENSE` / `NOTICE` texts for these crates are bundled in `licens
 | `time-macros` | `0.2.32` | MIT OR Apache-2.0 | https://crates.io/crates/time-macros/0.2.32 |
 | `time` | `0.3.55` | MIT OR Apache-2.0 | https://crates.io/crates/time/0.3.55 |
 | `tinystr` | `0.8.5` | Unicode-3.0 | https://crates.io/crates/tinystr/0.8.5 |
-| `tinyvec` | `1.13.3` | Zlib OR Apache-2.0 OR MIT | https://crates.io/crates/tinyvec/1.13.3 |
 | `tokio-macros` | `2.7.2` | MIT | https://crates.io/crates/tokio-macros/2.7.2 |
 | `tokio-native-tls` | `0.3.1` | MIT | https://crates.io/crates/tokio-native-tls/0.3.1 |
 | `tokio-util` | `0.7.20` | MIT | https://crates.io/crates/tokio-util/0.7.20 |
@@ -610,6 +593,7 @@ Full verbatim `LICENSE` / `NOTICE` texts for these crates are bundled in `licens
 | `windows-strings` | `0.5.1` | MIT OR Apache-2.0 | https://crates.io/crates/windows-strings/0.5.1 |
 | `windows-sys` | `0.101.0` | MIT OR Apache-2.0 | https://crates.io/crates/windows-sys/0.101.0 |
 | `windows-sys` | `0.45.0` | MIT OR Apache-2.0 | https://crates.io/crates/windows-sys/0.45.0 |
+| `windows-sys` | `0.59.0` | MIT OR Apache-2.0 | https://crates.io/crates/windows-sys/0.59.0 |
 | `windows-sys` | `0.61.2` | MIT OR Apache-2.0 | https://crates.io/crates/windows-sys/0.61.2 |
 | `windows-targets` | `0.42.2` | MIT OR Apache-2.0 | https://crates.io/crates/windows-targets/0.42.2 |
 | `windows-targets` | `0.52.6` | MIT OR Apache-2.0 | https://crates.io/crates/windows-targets/0.52.6 |
@@ -624,6 +608,9 @@ Full verbatim `LICENSE` / `NOTICE` texts for these crates are bundled in `licens
 | `wry` | `0.58.2` | Apache-2.0 OR MIT | https://crates.io/crates/wry/0.58.2 |
 | `x11-dl` | `2.21.0` | MIT | https://crates.io/crates/x11-dl/2.21.0 |
 | `x11` | `2.21.0` | MIT | https://crates.io/crates/x11/2.21.0 |
+| `x11rb-protocol` | `0.13.2` | MIT OR Apache-2.0 | https://crates.io/crates/x11rb-protocol/0.13.2 |
+| `x11rb` | `0.13.2` | MIT OR Apache-2.0 | https://crates.io/crates/x11rb/0.13.2 |
+| `xkeysym` | `0.2.1` | MIT OR Apache-2.0 OR Zlib | https://crates.io/crates/xkeysym/0.2.1 |
 | `yoke-derive` | `0.8.4` | Unicode-3.0 | https://crates.io/crates/yoke-derive/0.8.4 |
 | `yoke` | `0.8.4` | Unicode-3.0 | https://crates.io/crates/yoke/0.8.4 |
 | `zerofrom-derive` | `0.1.8` | Unicode-3.0 | https://crates.io/crates/zerofrom-derive/0.1.8 |

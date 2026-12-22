@@ -7,6 +7,7 @@ use std::process::ExitCode;
 use tarkon_lib::adapters::backends::detect_available_backends;
 use tarkon_lib::services::assistants::list_assistants;
 use tarkon_lib::services::backup::{export_workspace_backup, import_workspace_backup};
+use tarkon_lib::services::engine_server::{self, ServeOptions};
 use tarkon_lib::services::gguf_inspect::inspect_gguf_file;
 use tarkon_lib::services::hardware::perform_hardware_scan;
 use tarkon_lib::services::models::list_installed_models;
@@ -29,6 +30,7 @@ COMMANDS:
   assistants [--json]                List saved Custom Assistant & LoRA profiles
   backup export [dir] [--json]       Export a SHA-256 verified workspace backup
   backup restore <dir> [--json]      Verify SHA-256 and restore a workspace backup
+  serve [--help]                     Run one model as a service on 127.0.0.1
   --version, -V                      Print version information
   --help, -h                         Print this help message"
     );
@@ -52,7 +54,32 @@ fn positional_args(args: &[String]) -> Vec<&str> {
         .collect()
 }
 
+fn run_serve(args: &[String]) -> Result<(), String> {
+    if args.iter().any(|a| a == "--help" || a == "-h") {
+        println!("{}", engine_server::HELP);
+        return Ok(());
+    }
+    let options = ServeOptions::parse(args)?;
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .map_err(|e| e.to_string())?
+        .block_on(async {
+            let stop = engine_server::stop_signal().map_err(|e| e.to_string())?;
+            engine_server::serve(options, stop, |_| {}).await
+        })
+}
+
 fn run_cli(args: &[String]) -> Result<(), String> {
+    if args.first().is_some_and(|a| a == "serve") {
+        return run_serve(&args[1..]);
+    }
+    // Before the check for a missing command, which would print the help text instead.
+    if args.iter().any(|a| a == "--version" || a == "-V") {
+        println!("{VERSION}");
+        return Ok(());
+    }
+
     let json_mode = has_json_flag(args);
     let pos = positional_args(args);
 
@@ -60,11 +87,6 @@ fn run_cli(args: &[String]) -> Result<(), String> {
         print_help();
         return Ok(());
     }
-    if args.iter().any(|a| a == "--version" || a == "-V") {
-        println!("tarkon-cli {VERSION}");
-        return Ok(());
-    }
-
     let storage = AppStoragePaths::platform_default();
     let settings = storage.load_settings();
     let models_dir = storage.models_dir_or_override(settings.models_dir.as_deref());
