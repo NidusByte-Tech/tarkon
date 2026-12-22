@@ -39,8 +39,8 @@ model needs. `--prompt-cache-mib` is main memory used in addition.
 ## Limits
 
 - One model per service. Embeddings and images are not supported yet.
-- If `serve` itself is killed (`SIGKILL`), it cannot end `llama-server`. systemd does this with its
-  default `KillMode=control-group`.
+- On Linux, if `serve` itself is killed (`SIGKILL`), it cannot end `llama-server`. systemd does this
+  with its default `KillMode=control-group`. On Windows the system ends it.
 - `--requests-per-minute` counts all clients together. Limits per person belong in the application
   or the proxy.
 

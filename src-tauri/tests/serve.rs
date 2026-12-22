@@ -388,42 +388,67 @@ async fn refuses_to_start_with_bad_files() {
     }
 }
 
+/// Starts the real program and returns it with the port of its runtime.
+async fn start_program(dir: &Path) -> (std::process::Child, String) {
+    let options = options(dir);
+    let probe = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = probe.local_addr().unwrap().port().to_string();
+    drop(probe);
+    let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_tarkon-cli"));
+    #[cfg(unix)]
+    command.env_clear();
+    let mut program = command
+        .args(["serve", "--port", &port, "--api-key-file"])
+        .arg(&options.api_key_file)
+        .arg("--model")
+        .arg(&options.model)
+        .arg("--runtime")
+        .arg(&options.runtime)
+        .arg("--state")
+        .arg(&options.state_dir)
+        .spawn()
+        .unwrap();
+    let args = options.state_dir.join("args.txt");
+    while !args.is_file() {
+        assert!(program.try_wait().unwrap().is_none(), "ended early");
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let args = std::fs::read_to_string(args).unwrap();
+    let runtime = args.lines().skip_while(|l| *l != "--port").nth(1).unwrap();
+    (program, format!("127.0.0.1:{runtime}"))
+}
+
 /// The real program and a real signal: exit code 0, and no process left behind.
 #[cfg(unix)]
 #[tokio::test]
 async fn a_signal_ends_the_program_and_the_runtime() {
     for signal in ["TERM", "INT"] {
         let dir = tempfile::tempdir().unwrap();
-        let options = options(dir.path());
-        let probe = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let port = probe.local_addr().unwrap().port().to_string();
-        drop(probe);
-        let mut program = std::process::Command::new(env!("CARGO_BIN_EXE_tarkon-cli"))
-            .env_clear()
-            .args(["serve", "--port", &port, "--api-key-file"])
-            .arg(&options.api_key_file)
-            .arg("--model")
-            .arg(&options.model)
-            .arg("--runtime")
-            .arg(&options.runtime)
-            .arg("--state")
-            .arg(&options.state_dir)
-            .spawn()
-            .unwrap();
-        let args = options.state_dir.join("args.txt");
-        while !args.is_file() {
-            assert!(program.try_wait().unwrap().is_none(), "ended early");
-            tokio::time::sleep(Duration::from_millis(50)).await;
-        }
-        tokio::time::sleep(Duration::from_millis(300)).await;
-        let args = std::fs::read_to_string(args).unwrap();
-        let runtime = args.lines().skip_while(|l| *l != "--port").nth(1).unwrap();
+        let (mut program, runtime) = start_program(dir.path()).await;
         std::process::Command::new("kill")
             .args(["-s", signal, &program.id().to_string()])
             .status()
             .unwrap();
         assert_eq!(program.wait().unwrap().code(), Some(0), "{signal}");
-        assert!(std::net::TcpStream::connect(format!("127.0.0.1:{runtime}")).is_err());
+        assert!(std::net::TcpStream::connect(runtime).is_err());
+    }
+}
+
+/// Killed without any chance to clean up, as Task Manager does.
+#[cfg(windows)]
+#[tokio::test]
+async fn the_runtime_does_not_outlive_a_killed_program() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut program, runtime) = start_program(dir.path()).await;
+    let connected = std::net::TcpStream::connect(&runtime).is_ok();
+    program.kill().unwrap();
+    program.wait().unwrap();
+    assert!(connected, "the runtime was running");
+    let limit = Instant::now() + Duration::from_secs(10);
+    while std::net::TcpStream::connect(&runtime).is_ok() {
+        assert!(Instant::now() < limit, "the runtime was left behind");
+        tokio::time::sleep(Duration::from_millis(50)).await;
     }
 }
 

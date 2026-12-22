@@ -71,6 +71,10 @@ impl RuntimeProcess {
             let _ = fs::remove_file(&key_file);
             format!("llama-server cannot be started: {e}")
         })?;
+        #[cfg(windows)]
+        if let Some(handle) = child.raw_handle() {
+            crate::adapters::child_lifetime::end_with_this_process(handle);
+        }
 
         let log = Arc::new(Mutex::new(Some(VecDeque::new())));
         if let Some(stderr) = child.stderr.take() {

@@ -9,6 +9,7 @@ All notable changes to **Tarkon (by NidusByte)** are documented in this file.
 - **Build Without the Desktop:** `cargo build --no-default-features --bin tarkon-cli` leaves out Tauri and the TLS library. The desktop application is the default feature and is built as before.
 
 ### Fixes
+- **Model Left Running After Tarkon Closed (Windows):** `llama-server` could stay in memory after Tarkon had ended. Windows now ends it together with Tarkon, also after a crash or when Tarkon is ended from Task Manager.
 - **`tarkon-cli --version`** printed the help text. It now prints the version alone on the first line.
 
 ## [1.3.0] — Documents, Local Tools, Model Comparison & Pre-Release Hardening (2026-12-22)
