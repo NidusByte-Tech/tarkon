@@ -44,13 +44,24 @@ model needs. `--prompt-cache-mib` is main memory used in addition.
 - `--requests-per-minute` counts all clients together. Limits per person belong in the application
   or the proxy.
 
-## Building for a server
+## Server package
+
+From `v1.3.2`, every release contains `tarkon-server-linux-x64.tar.gz`, with its checksum in
+`SHA256SUMS-Linux-Server.txt`:
+
+| File | Content |
+|---|---|
+| `bin/tarkon-cli` | One static program without WebKitGTK or OpenSSL |
+| `legal/` | Licence, notices and SBOM (CycloneDX) of exactly this program |
+
+It differs from `tarkon-cli-linux-x64.tar.gz`, which is built with the desktop libraries.
+
+`llama-server` is not in the package. The official Linux build (b13605) also needs
+`libgomp.so.1`, which a minimal Ubuntu 24.04 does not have.
+
+To build the package on Linux, with Rust, Node.js 24 and `musl-tools`:
 
 ```bash
-cargo build --release --manifest-path src-tauri/Cargo.toml \
-  --no-default-features --bin tarkon-cli --target x86_64-unknown-linux-musl
+rustup target add x86_64-unknown-linux-musl
+scripts/build-server.sh <output folder>
 ```
-
-This gives one static program without WebKitGTK or OpenSSL. `llama-server` is
-separate. The official Linux build (b13605) also needs `libgomp.so.1`, which a minimal Ubuntu 24.04 does
-not have.
