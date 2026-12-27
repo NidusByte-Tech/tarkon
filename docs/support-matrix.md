@@ -1,6 +1,6 @@
 # Tarkon Platform & Backend Support Matrix
 
-> Last updated: 2026-12-22 (`v1.3.0` — Multi-Backend Inference)
+> Last updated: 2026-12-27 (`v1.3.1` — Fixes)
 
 Untested platform, hardware, or GPU backend combinations are explicitly marked **`unverified`**. CI build success alone does not verify real-hardware GPU inference performance. Unsigned bundles are never advertised as signed.
 
@@ -23,3 +23,21 @@ Untested platform, hardware, or GPU backend combinations are explicitly marked *
 | `llama.cpp` (ROCm / HIP) | Linux x64 / Windows x64 (AMD) | Implemented | Planned / opt-in | `unverified` | Only enabled on verified combinations |
 | `ONNX Runtime GenAI` | Windows x64, Linux x64, macOS Apple Silicon | Implemented (real binary discovery) | Implemented since `v1.2.0` (loopback `127.0.0.1`, user-installed runtime) | Launch-argument and health-probe unit tests only; real inference `unverified` | ONNX Runtime GenAI server; manual install guide on the AI Engine page |
 | `MLX LM` | macOS Apple Silicon | Implemented (real runtime discovery) | Implemented since `v1.2.0` (loopback `127.0.0.1`, user-installed runtime) | Launch-argument and health-probe unit tests only; real inference `unverified` | MLX LM server; manual install guide on the AI Engine page |
+
+## Manual Feature Checks
+
+Run on 2026-12-22 on one Windows 11 x64 machine (RTX 5060) with a development build of `v1.3.1` before its release and `unsloth/Qwen3.5-4B-GGUF` (Q6_K_XL). Not repeated on Linux or macOS (`unverified`).
+
+| Feature | Result |
+|---|---|
+| Send, edit and resend, regenerate, branch | Works |
+| Chat rename, pin, Markdown export | Works |
+| Answer from a knowledge source, shown in the Playground and the widget | Works |
+| Widget and Playground continue the same chat | Works |
+| Model comparison | Works. Both entries pointed to the same model file; two different models are `unverified` |
+| Global shortcut `Ctrl+Shift+Space` | Works, sent as simulated key presses. Found and fixed: main window not restored, answer area cut off |
+| Tray menu language (Turkish and English) | Works |
+| Workspace backup contains knowledge sources | Export checked in the app; restore covered by a unit test only |
+| Tool call display in the widget | `unverified` in the app; the question shown for tool results is unit-tested |
+| Download queue, priority and speed limit | Tested in code against a loopback server; `unverified` with real downloads |
+| Published Windows installer, in-app update from `v1.2.5` | `unverified` |

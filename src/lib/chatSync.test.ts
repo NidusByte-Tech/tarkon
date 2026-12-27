@@ -28,7 +28,7 @@ describe("chatSync", () => {
   it("splits off the last question/answer pair for the widget drawer", () => {
     expect(splitLastExchange([Q1, A1, Q2, A2])).toEqual({
       earlier: [Q1, A1],
-      lastQuestion: "Second question",
+      lastQuestion: Q2,
       lastAnswer: "Second answer",
     });
     // An unanswered question stays in the history instead of being shown as answered.

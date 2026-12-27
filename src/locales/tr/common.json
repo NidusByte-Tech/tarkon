@@ -767,7 +767,7 @@
       "clearCache": "Önbelleği Temizle",
       "cacheCleared": "Temizlendi",
       "backupTitle": "Çalışma Alanı Yedekleme ve Taşıma (SHA-256)",
-      "backupHint": "Ayarlar, sohbet geçmişi, özel asistanlar, model tercihleri, performans testleri ve yerel JSONL veri setini SHA-256 doğrulamalı klasör olarak dışa/içe aktarın (anahtarlık sırları hariç).",
+      "backupHint": "Ayarlar, sohbet geçmişi, özel asistanlar, bilgi kaynakları (indekslenen belgelerin metni dahil), model tercihleri, performans testleri ve yerel JSONL veri setini SHA-256 doğrulamalı klasör olarak dışa/içe aktarın (anahtarlık sırları hariç).",
       "exportBackupAction": "Yedek Dışa Aktar",
       "backupExported": "SHA-256 doğrulamalı yedek oluşturuldu ({{count}} dosya):",
       "restorePlaceholder": "Örn. C:\\Users\\...\\tarkon-backup-...",

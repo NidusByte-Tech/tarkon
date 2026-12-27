@@ -24,8 +24,19 @@ pub(super) fn compute_widget_top_center(app: &tauri::AppHandle) -> (f64, f64) {
 /// Must be `async fn` so Tauri executes it off the main UI thread (prevents WebView2 deadlock on Windows).
 #[tauri::command]
 pub async fn widget_open(app: tauri::AppHandle) -> Result<bool, AppError> {
+    let widget_visible = app
+        .get_webview_window("widget")
+        .is_some_and(|w| w.is_visible().unwrap_or(false));
     if let Some(main_win) = app.get_webview_window("main") {
-        let _ = main_win.hide();
+        // A minimized window stays where it is, so it never disappears from the taskbar.
+        let on_screen =
+            main_win.is_visible().unwrap_or(false) && !main_win.is_minimized().unwrap_or(false);
+        if on_screen {
+            let _ = main_win.hide();
+        }
+        if !widget_visible {
+            MAIN_HIDDEN_BY_WIDGET.store(on_screen, Ordering::Relaxed);
+        }
     }
 
     let (x, y) = compute_widget_top_center(&app);
@@ -64,9 +75,9 @@ pub async fn widget_open(app: tauri::AppHandle) -> Result<bool, AppError> {
     Ok(true)
 }
 
-/// Whether the main window was on screen when the global shortcut last opened the widget, so
-/// the same shortcut puts things back the way they were.
-static MAIN_VISIBLE_BEFORE_SHORTCUT: std::sync::atomic::AtomicBool =
+/// Whether opening the widget (from the main window or the global shortcut) hid the main
+/// window, so closing it with the shortcut puts things back the way they were.
+static MAIN_HIDDEN_BY_WIDGET: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
 /// Opens the floating widget, or hides it again, from the system-wide shortcut.
@@ -76,13 +87,9 @@ pub fn toggle_widget(app: AppHandle) {
             .get_webview_window("widget")
             .is_some_and(|w| w.is_visible().unwrap_or(false));
         if widget_visible {
-            let restore_main = MAIN_VISIBLE_BEFORE_SHORTCUT.load(Ordering::Relaxed);
+            let restore_main = MAIN_HIDDEN_BY_WIDGET.load(Ordering::Relaxed);
             let _ = widget_close(app, restore_main).await;
         } else {
-            let main_visible = app.get_webview_window("main").is_some_and(|w| {
-                w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false)
-            });
-            MAIN_VISIBLE_BEFORE_SHORTCUT.store(main_visible, Ordering::Relaxed);
             let _ = widget_open(app).await;
         }
     });

@@ -12,7 +12,7 @@ This document summarizes the security boundaries enforced across Tarkon (see [`d
    - Minimal Tauri capabilities (`src-tauri/capabilities/default.json`); no arbitrary shell execution or unrestricted filesystem access from the UI.
    - All IPC inputs are strongly typed and validated on the Rust side.
 3. **Credential Hygiene:**
-   - Optional Hugging Face access tokens and opt-in OpenRouter API keys (`ADR-0005`, planned `v1.3.0`) are stored exclusively in the OS credential store (keychain), never in SQLite, frontend state, logs, URL queries, or offline exports.
+   - Optional Hugging Face access tokens and opt-in OpenRouter API keys (`ADR-0005`, on hold, not implemented) are stored exclusively in the OS credential store (keychain), never in SQLite, frontend state, logs, URL queries, or offline exports.
    - `Authorization` headers are never forwarded to untrusted redirect hosts.
    - OpenRouter integration is disabled by default and strictly blocked when Offline Mode is active (`OFFLINE_BLOCKED`).
 4. **Untrusted Model & Catalog Data:**

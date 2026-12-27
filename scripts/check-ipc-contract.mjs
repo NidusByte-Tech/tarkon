@@ -11,6 +11,8 @@
  *      and no required Rust parameter is left out.
  *   4. `ErrorCode` has the same members on both sides.
  *   5. Structs/interfaces that share a name have the same field names.
+ *   6. Every event the backend emits is listened to by the UI (or listed in
+ *      `UNUSED_EVENTS` with a reason), and every event the UI listens to is emitted.
  *
  * Not verified: field and argument *types*, and types whose names differ between the two sides.
  *
@@ -28,6 +30,13 @@ const TS_TYPES = path.join(TS_SRC, "lib", "ipc", "types.ts");
 
 /** Rust parameter types injected by Tauri rather than sent by the UI. */
 const INJECTED_PARAM = /\b(State|AppHandle|Window|WebviewWindow|Webview)\b/;
+
+/** Backend events the UI deliberately does not listen to. */
+const UNUSED_EVENTS = new Map([
+  ["download:state", "same payload as download:progress, which the UI uses"],
+  ["hardware:updated", "the UI uses the snapshot returned by the scan command"],
+  ["benchmark:progress", "the UI shows only the final result"],
+]);
 
 const errors = [];
 const fail = (message) => errors.push(message);
@@ -280,6 +289,43 @@ for (const [name, tsFields] of tsInterfaces) {
   }
 }
 
+const rustEvents = new Set();
+for (const file of walk(RUST_SRC, [".rs"])) {
+  const source = stripComments(fs.readFileSync(file, "utf8"));
+  for (const [, name] of source.matchAll(/\.emit(?:_to\(\s*[^,]+,|\()\s*"([^"]+)"/g)) rustEvents.add(name);
+}
+const uiListened = new Set();
+const uiEmitted = new Set();
+const eventConstants = new Map();
+for (const file of walk(TS_SRC, [".ts", ".tsx"])) {
+  if (/\.test\.tsx?$/.test(file)) continue;
+  const source = stripComments(fs.readFileSync(file, "utf8"));
+  for (const [, key, value] of source.matchAll(/const ([A-Z_]+_EVENT) = "([^"]+)"/g)) {
+    eventConstants.set(key, value);
+  }
+  // `listen` and the local `register`/`reg` helpers around it.
+  for (const [, literal, constant] of source.matchAll(
+    /\b(?:listen|register|reg)(?:<[^(]*>)?\(\s*(?:"([^"]+)"|([A-Z_]+_EVENT))/g,
+  )) {
+    uiListened.add(literal ?? constant);
+  }
+  for (const [, literal, constant] of source.matchAll(/\bemit\(\s*(?:"([^"]+)"|([A-Z_]+_EVENT))/g)) {
+    uiEmitted.add(literal ?? constant);
+  }
+}
+const resolveEvent = (name) => eventConstants.get(name) ?? name;
+const listened = new Set([...uiListened].map(resolveEvent));
+const emitted = new Set([...rustEvents, ...[...uiEmitted].map(resolveEvent)]);
+for (const name of rustEvents) {
+  if (!listened.has(name) && !UNUSED_EVENTS.has(name)) {
+    fail(`Event "${name}" is emitted by the backend but nothing in the UI listens to it.`);
+  }
+}
+for (const name of listened) {
+  if (!emitted.has(name)) fail(`Event "${name}" is listened to by the UI but never emitted.`);
+  if (UNUSED_EVENTS.has(name)) fail(`Event "${name}" is used by the UI; remove it from UNUSED_EVENTS.`);
+}
+
 if (errors.length) {
   console.error(`IPC contract check failed with ${errors.length} problem(s):\n`);
   for (const message of errors) console.error(`  - ${message}`);
@@ -287,5 +333,5 @@ if (errors.length) {
 }
 console.log(
   `IPC contract OK: ${registered.size} commands, ${invocations.length} call sites, ` +
-    `${rustErrorCodes.size} error codes, ${comparedTypes} shared types compared.`,
+    `${rustErrorCodes.size} error codes, ${comparedTypes} shared types, ${rustEvents.size} events compared.`,
 );

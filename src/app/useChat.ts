@@ -159,6 +159,11 @@ export function useChat({ activeModelId, onError }: UseChatOptions) {
         if (shared) {
           setChatMessages(shared.messages);
           setActiveSystemPrompt(shared.systemPrompt ?? "");
+          // The widget may have moved the chat past a tool call that was awaiting approval.
+          const last = shared.messages.at(-1);
+          if (last?.role !== "assistant" || !parseToolCall(last.content)) {
+            setPendingToolCall(null);
+          }
         }
       })
       .catch(() => {});

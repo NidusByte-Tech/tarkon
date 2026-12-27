@@ -95,7 +95,7 @@ describe("ChatWidgetApp", () => {
     ).not.toBeInTheDocument();
     expect(generate).not.toHaveBeenCalled();
   });
-it("continues the Playground conversation and saves back to the same session", async () => {
+  it("continues the Playground conversation and saves back to the same session", async () => {
     const user = userEvent.setup();
     const playgroundSession: ChatSession = {
       id: "chat-1700000000000",
@@ -105,7 +105,11 @@ it("continues the Playground conversation and saves back to the same session", a
       messages: [
         { role: "user", content: "Capital of France?" },
         { role: "assistant", content: "Paris." },
-        { role: "user", content: "And of Italy?" },
+        {
+          role: "user",
+          content: "And of Italy?",
+          images: ["data:image/png;base64,AAAA"],
+        },
         { role: "assistant", content: "Rome." },
       ],
       createdAt: "2026-12-21T10:00:00Z",
