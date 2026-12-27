@@ -6,6 +6,7 @@ All notable changes to **Tarkon (by NidusByte)** are documented in this file.
 
 ### Added
 - **Server Engine:** `tarkon-cli serve` runs one local GGUF model as a service on `127.0.0.1` with an OpenAI-compatible API, for servers with no desktop. The model, the `llama-server` program, the API key file and every limit are arguments; it reads no Tarkon settings and keeps no data. `GET /health` needs no key and turns to 200 when the model is ready. On `SIGTERM` it finishes running answers, ends `llama-server` and exits with code 0. See `docs/server-engine.md`.
+- **Server Package:** Releases include `tarkon-server-linux-x64.tar.gz`: `tarkon-cli` as one static program for Linux x64, with the licence, notices and SBOM of exactly this build. `llama-server` is not part of it.
 - **Build Without the Desktop:** `cargo build --no-default-features --bin tarkon-cli` leaves out Tauri and the TLS library. The desktop application is the default feature and is built as before.
 
 ### Fixes

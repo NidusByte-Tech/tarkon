@@ -180,10 +180,38 @@ jobs:
           name: bundle-${{ runner.os }}
           path: release-artifacts/*
 
+  build-server:
+    name: Build (Linux x64 server)
+    needs: sbom-and-checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-musl
+
+      - name: Install musl
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y musl-tools
+
+      - name: Build, pack and check
+        run: bash scripts/build-server.sh server-artifacts
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bundle-Linux-Server
+          path: server-artifacts/*
+
   publish-release:
     name: Publish GitHub Release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [sbom-and-checks, build-bundles]
+    needs: [sbom-and-checks, build-bundles, build-server]
     runs-on: ubuntu-latest
     permissions:
       contents: write
