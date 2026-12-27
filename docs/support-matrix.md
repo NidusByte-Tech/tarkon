@@ -1,6 +1,6 @@
 # Tarkon Platform & Backend Support Matrix
 
-> Last updated: 2026-12-22 (`v1.3.0` — Multi-Backend Inference)
+> Last updated: 2026-12-27 (`v1.3.1` — Fixes)
 
 Untested platform, hardware, or GPU backend combinations are explicitly marked **`unverified`**. CI build success alone does not verify real-hardware GPU inference performance. Unsigned bundles are never advertised as signed.
 
@@ -26,7 +26,7 @@ Untested platform, hardware, or GPU backend combinations are explicitly marked *
 
 ## Manual Feature Checks
 
-Run on 2026-12-22 on one Windows 11 x64 machine (RTX 5060) with a development build of the unreleased `v1.3.1` branch and `unsloth/Qwen3.5-4B-GGUF` (Q6_K_XL). Not repeated on Linux or macOS (`unverified`).
+Run on 2026-12-22 on one Windows 11 x64 machine (RTX 5060) with a development build of `v1.3.1` before its release and `unsloth/Qwen3.5-4B-GGUF` (Q6_K_XL). Not repeated on Linux or macOS (`unverified`).
 
 | Feature | Result |
 |---|---|

@@ -97,8 +97,8 @@
 | **`v1.0.x`** | *(Released — `v1.0.3`)* Bug fixes, licensing & distribution compliance, CSPRNG & runtime security hardening, checksum verification |
 | **`v1.1.0`** | *(Released — `v1.1.3`)* **Hardware Intelligence** — quant-aware & exact GGUF KV-cache modeling, multi-GPU tensor-split VRAM aggregation, exact `--n-gpu-layers` offload estimation, max safe context calculation, snapshot freshness TTL, and Memory Compatibility breakdown tooltips |
 | **`v1.2.0`** | **Multi-Backend Inference** *(Released — `v1.2.5`)* — unified `RuntimeSupervisor` adapters for `ONNX Runtime GenAI` and Apple Silicon `MLX` alongside `llama.cpp`, per-engine setup guides, and opt-in floating Spotlight chat widget |
-| **`v1.3.0`** | **Documents, Local Tools & Model Comparison** *(Current)* — keyword-based knowledge sources, local tools with per-call approval, side-by-side comparison, chat history management, global widget shortcut, download queue |
-| **`v1.3.1`** | **Fixes** — backup and widget gaps found after `v1.3.0`, manual QA of features that shipped untested in the real app |
+| **`v1.3.0`** | **Documents, Local Tools & Model Comparison** *(Released)* — keyword-based knowledge sources, local tools with per-call approval, side-by-side comparison, chat history management, global widget shortcut, download queue |
+| **`v1.3.1`** | **Fixes** *(Current)* — backup and widget gaps found after `v1.3.0`, manual QA of features that shipped untested in the real app |
 | **`v1.3.2`** | **Server Engine** — `tarkon-cli serve`: one model as a service on a Linux server, installable by OTAVYA |
 | **`v1.4.0`** | **Foundation** — several model processes at once, SQLite storage, structured messages, end-to-end tests |
 | **`v1.5.0`** | **Local Knowledge** — PDF/DOCX, embeddings, hybrid retrieval, collections, openable citations |

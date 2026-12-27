@@ -4,6 +4,8 @@ All notable changes to **Tarkon (by NidusByte)** are documented in this file.
 
 ## [Unreleased]
 
+## [1.3.1] — Backup, Widget & Window Fixes (2026-12-27)
+
 ### Fixed
 - **Knowledge Sources in Backups:** The workspace backup now includes the knowledge source index, so restored sources can be searched even without the original files. Backups therefore contain the text of indexed documents.
 - **Sources and Tool Messages in the Widget:** The Ask Local widget shows the question, the sources used and the requested tool instead of the raw marker text.
