@@ -5,8 +5,9 @@ name: Rebuild website
 on:
   # Releases created by release.yml use GITHUB_TOKEN, which does not fire
   # `release` events for other workflows; workflow_run does fire.
+  # Must match the `name:` in release.yml exactly.
   workflow_run:
-    workflows: ['Release (Production Bundles & CLI)']
+    workflows: ['Release (Build, Package, Sign & Publish)']
     types: [completed]
   # Releases published by hand.
   release:
