@@ -7,8 +7,11 @@
 //! - `llama_cpp` (Stage 5: verified loopback `llama-server` adapter)
 
 pub mod backends;
+#[cfg(windows)]
+pub mod child_lifetime;
 pub mod credentials;
 pub mod huggingface;
 pub mod llama_cpp;
 pub mod platform;
+#[cfg(feature = "desktop")]
 pub mod window_chrome;

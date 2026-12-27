@@ -253,6 +253,11 @@ impl RuntimeSupervisor {
                 details: None,
             }
         })?;
+        #[cfg(windows)]
+        {
+            use std::os::windows::io::AsRawHandle;
+            crate::adapters::child_lifetime::end_with_this_process(child.as_raw_handle());
+        }
 
         {
             let mut active = self
