@@ -236,6 +236,7 @@ tarkon-cli inspect path/to/model.gguf --json
 tarkon-cli assistants
 tarkon-cli backup export ./tarkon-backup
 tarkon-cli backup restore ./tarkon-backup
+tarkon-cli serve --help
 ```
 
 ---
@@ -296,7 +297,7 @@ See [`docs/ROADMAP.md`](docs/ROADMAP.md) and [`CHANGELOG.md`](CHANGELOG.md) for 
 | **`v1.2.2` – `v1.2.5`** | Released | Fixed window size, unified widget attachments, region screenshot tool, split CI / build / release workflows, and multimodal screenshot handling fixes |
 | **`v1.3.0`** | Released | **Documents, Local Tools & Model Comparison:** keyword-based chat with local documents, local tools with per-call approval, side-by-side model comparison, chat history management and message actions, global widget shortcut, download queue with speed limit, verified in-app updates, and quit confirmation |
 | **`v1.3.1`** | **Current** | **Fixes:** knowledge sources in workspace backups, readable sources and tool messages in the floating widget, main window and widget height restored with the global shortcut |
-| **`v1.3.2` – `v2.0.0`** | Planned | Server engine for Linux (`v1.3.2`), multi-model & SQLite foundation (`v1.4`), embedding-based Local Knowledge (`v1.5`), Tools & MCP (`v1.6`), Auto Optimization (`v1.7`), Local Training (`v1.8`), and the `v2.0.0` Local AI Platform |
+| **`v1.4.0` – `v2.0.0`** | Planned | Server engine for Linux with multi-model & SQLite foundation (`v1.4`), embedding-based Local Knowledge (`v1.5`), Tools & MCP (`v1.6`), Auto Optimization (`v1.7`), Local Training (`v1.8`), and the `v2.0.0` Local AI Platform |
 
 ---
 
@@ -304,6 +305,7 @@ See [`docs/ROADMAP.md`](docs/ROADMAP.md) and [`CHANGELOG.md`](CHANGELOG.md) for 
 
 Prebuilt native installers for **Windows x64** (`.exe` / `.msi`), **Linux x64** (`.deb` / `.AppImage`), and **macOS Apple Silicon** (`.dmg`) — along with standalone `tarkon-cli` archives, `SHA256SUMS`, and `sbom.cdx.json` — are published on the [**GitHub Releases**](https://github.com/NidusByte-Tech/tarkon/releases) page.
 
+- **Linux Server Package (from `v1.4.0`):** `tarkon-server-linux-x64.tar.gz` holds `tarkon-cli` as one static program for servers with no desktop. `llama-server` is not included; see [`docs/server-engine.md`](docs/server-engine.md).
 - **Packaging Manifests:** [`packaging/winget/NidusByte.Tarkon.yaml`](packaging/winget/NidusByte.Tarkon.yaml) (WinGet), [`packaging/homebrew/tarkon.rb`](packaging/homebrew/tarkon.rb) (Homebrew Cask), [`packaging/flathub/io.nidusbyte.tarkon.yml`](packaging/flathub/io.nidusbyte.tarkon.yml) (Flathub).
 - **Upgrading from NidusByte (`≤ v1.2.0`):** Tarkon (`v1.2.1+`) automatically preserves existing `nidusbyte` local data directories, downloaded models, settings, and OS keychain tokens.
 

@@ -9,7 +9,7 @@ All notable changes to **Tarkon (by NidusByte)** are documented in this file.
 - **Server Package:** Releases include `tarkon-server-linux-x64.tar.gz`: `tarkon-cli` as one static program for Linux x64, with the licence, notices and SBOM of exactly this build. `llama-server` is not part of it.
 - **Build Without the Desktop:** `cargo build --no-default-features --bin tarkon-cli` leaves out Tauri and the TLS library. The desktop application is the default feature and is built as before.
 
-### Fixes
+### Fixed
 - **Model Left Running After Tarkon Closed (Windows):** `llama-server` could stay in memory after Tarkon had ended. Windows now ends it together with Tarkon, also after a crash or when Tarkon is ended from Task Manager.
 - **`tarkon-cli --version`** printed the help text. It now prints the version alone on the first line.
 

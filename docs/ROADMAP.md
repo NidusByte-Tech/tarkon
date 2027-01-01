@@ -78,7 +78,7 @@
   - `tarkon-cli models` — list, inspect, verify, or remove local models
   - `tarkon-cli pull <repo>` — resumable SHA-256-verified Hugging Face download
   - `tarkon-cli run <model>` — interactive terminal chat
-  - `tarkon-cli serve` — headless loopback (or opt-in LAN) OpenAI-compatible server *(not built; planned for `v1.3.2`)*
+  - `tarkon-cli serve` — headless loopback (or opt-in LAN) OpenAI-compatible server *(built for loopback only, to be released in `v1.4.0`, as [`docs/server-engine.md`](server-engine.md) describes)*
   - `tarkon-cli backup` — export/import workspace archives
 
 ---
@@ -99,8 +99,7 @@
 | **`v1.2.0`** | **Multi-Backend Inference** *(Released — `v1.2.5`)* — unified `RuntimeSupervisor` adapters for `ONNX Runtime GenAI` and Apple Silicon `MLX` alongside `llama.cpp`, per-engine setup guides, and opt-in floating Spotlight chat widget |
 | **`v1.3.0`** | **Documents, Local Tools & Model Comparison** *(Released)* — keyword-based knowledge sources, local tools with per-call approval, side-by-side comparison, chat history management, global widget shortcut, download queue |
 | **`v1.3.1`** | **Fixes** *(Current)* — backup and widget gaps found after `v1.3.0`, manual QA of features that shipped untested in the real app |
-| **`v1.3.2`** | **Server Engine** — `tarkon-cli serve`: one model as a service on a Linux server, installable by OTAVYA |
-| **`v1.4.0`** | **Foundation** — several model processes at once, SQLite storage, structured messages, end-to-end tests |
+| **`v1.4.0`** | **Server Engine & Foundation** — `tarkon-cli serve` (built): one model as a service on a Linux server, installable by OTAVYA; several model processes at once, SQLite storage, structured messages, end-to-end tests |
 | **`v1.5.0`** | **Local Knowledge** — PDF/DOCX, embeddings, hybrid retrieval, collections, openable citations |
 | **`v1.6.0`** | **Tools & MCP** — native tool calls, permission-gated MCP servers |
 | **`v1.7.0`** | **Auto Optimization** — measured tuning of GPU layers, context and batch size |
@@ -111,7 +110,7 @@
 
 ## Development Plan After `v1.3.0`
 
-*Written 2026-12-22. Everything below is planned, not implemented.*
+*Written 2026-12-22. Updated 2027-01-01: `v1.3.1` is released. The server engine, first planned as `v1.3.2`, is built and ships in `v1.4.0`; everything else is planned.*
 
 ### Why a foundation release comes first
 
@@ -125,8 +124,7 @@ Three limits in the current code block most of the later work:
 
 ### Dependencies
 
-- `v1.3.1` depends on nothing and can start now.
-- `v1.3.2` depends on nothing and can swap order with `v1.3.1`. OTAVYA's install engine, planned for June 2027, needs it by the end of March 2027.
+- OTAVYA's install engine, planned for June 2027, needs the server engine, so `v1.4.0` has to be released before then.
 - `v1.5` and `v1.6` both need `v1.4`, but not each other; their order can be swapped.
 - `v1.7` needs only the process slots and memory budget from `v1.4`.
 - `v1.8` depends on the result of its own spike.
@@ -143,21 +141,25 @@ Three limits in the current code block most of the later work:
 
 **Done when:** a backup restores knowledge sources, the widget shows no marker text, and each item above has a recorded result in `docs/support-matrix.md` or a fix.
 
-### `v1.3.2` — Server Engine
+### `v1.4.0` — Server Engine
 
 Runs one local model as a service, with no desktop session. OTAVYA installs it on customer servers, so it follows the [OTAVYA component contract](https://github.com/NidusByte-Tech/otavya/blob/main/docs/COMPONENT_CONTRACT.md) (draft).
 
-- [ ] **Check first:** build `tarkon-cli` on Linux and confirm that it starts without WebKitGTK. It shares a library with the Tauri application; if it needs WebKitGTK, split the core into its own crate.
-- [ ] `tarkon-cli serve` in the foreground, with every value as an argument: port, model file, `llama-server` path, context size, API key file and folder for temporary files.
-- [ ] Load the model straight from the given path, without an installed-model manifest, and keep no data on disk.
-- [ ] Use only the given `llama-server`; do not search `PATH` or other folders.
-- [ ] Read the API key from the file instead of creating a new one at every start. Never log it.
-- [ ] `GET /health` without a key, on loopback only: 200 when the model is loaded, 503 otherwise, with status and version and nothing else.
-- [ ] On `SIGTERM`, stop accepting requests, end `llama-server` and exit with code 0. Today it is stopped in `Drop`, which does not run when a signal ends the process.
-- [ ] Make the gateway limits arguments: requests per minute (60 for all clients together, 600 at most), request size (1 MiB) and total time per answer (120 seconds). Choose server defaults by measuring several users at once.
-- [ ] `--version` prints the version alone on the first line.
+- [x] **Check first:** build `tarkon-cli` on Linux and confirm that it starts without WebKitGTK. It shares a library with the Tauri application; if it needs WebKitGTK, split the core into its own crate.
+- [x] `tarkon-cli serve` in the foreground, with every value as an argument: port, model file, `llama-server` path, context size, API key file and folder for temporary files.
+- [x] Load the model straight from the given path, without an installed-model manifest, and keep no data on disk.
+- [x] Use only the given `llama-server`; do not search `PATH` or other folders.
+- [x] Read the API key from the file instead of creating a new one at every start. Never log it.
+- [x] `GET /health` without a key, on loopback only: 200 when the model is loaded, 503 otherwise, with status and version and nothing else.
+- [x] On `SIGTERM`, stop accepting requests, end `llama-server` and exit with code 0. Before, it was stopped in `Drop`, which did not run when a signal ends the process.
+- [x] Make the gateway limits arguments: requests per minute (60 for all clients together, 600 at most), request size (1 MiB) and total time per answer (120 seconds). Choose server defaults by measuring several users at once.
+- [x] `--version` prints the version alone on the first line.
+- [x] Publish the static Linux x64 build as a release package with its own licence, notices and SBOM.
+- [ ] Run on Linux with an NVIDIA GPU.
 
-Not included: LAN access (OTAVYA's reverse proxy provides it), several models at once (`v1.4.0`), chats and knowledge sources. The desktop application keeps its current behaviour.
+`llama-server` is not in the package; OTAVYA's bundle is to carry it with its libraries and licences. Results are in [`support-matrix.md`](support-matrix.md#server-engine).
+
+Not included: LAN access (OTAVYA's reverse proxy provides it), several models at once (see Foundation below), chats and knowledge sources. The desktop application keeps its current behaviour.
 
 **Done when:** on a clean Linux server with no desktop, no network and a read-only program folder, `serve` answers a chat request with a small model as an unprivileged user, `/health` turns to 200 only after the model has loaded, and `SIGTERM` leaves no process behind.
 
@@ -223,7 +225,7 @@ These belong to the Project Owner. The recommendations are proposals.
 | **OpenRouter** ([ADR-0005](adr/0005-opt-in-openrouter-integration.md), Proposed): conflicts with the "no cloud inference" rule in `AGENTS.md` | Any work on it | Drop it and reject the ADR; fully local is the clearest difference to other apps |
 | **SQLite**: ADR-0006 is still Proposed | `v1.4.0` | Accept ADR-0006 for `v1.3`, then approve a new ADR for the move |
 | **Code signing**: Windows needs a certificate; the macOS pipeline is wired but needs Apple credentials | Ideally `v1.4.0` | Settle it early; unsigned installers show warnings to new users |
-| **Linux and macOS testing**: inference is `unverified` on real hardware | Linux: `v1.3.2`; macOS: `v1.4.0` | Find one test machine each, or label these platforms beta |
+| **Linux and macOS testing**: inference is `unverified` on real hardware | `v1.4.0` | Find one test machine each, or label these platforms beta |
 
 ---
 

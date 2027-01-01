@@ -46,7 +46,7 @@ model needs. `--prompt-cache-mib` is main memory used in addition.
 
 ## Server package
 
-From `v1.3.2`, every release contains `tarkon-server-linux-x64.tar.gz`, with its checksum in
+From `v1.4.0`, every release contains `tarkon-server-linux-x64.tar.gz`, with its checksum in
 `SHA256SUMS-Linux-Server.txt`:
 
 | File | Content |
