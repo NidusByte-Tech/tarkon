@@ -1,6 +1,6 @@
 # Tarkon Platform & Backend Support Matrix
 
-> Last updated: 2026-12-27 (`v1.3.1` — Fixes)
+> Last updated: 2027-01-01 (`v1.3.1` released; Server Engine on `main`, planned for `v1.4.0`)
 
 Untested platform, hardware, or GPU backend combinations are explicitly marked **`unverified`**. CI build success alone does not verify real-hardware GPU inference performance. Unsigned bundles are never advertised as signed.
 
@@ -41,3 +41,16 @@ Run on 2026-12-22 on one Windows 11 x64 machine (RTX 5060) with a development bu
 | Tool call display in the widget | `unverified` in the app; the question shown for tool results is unit-tested |
 | Download queue, priority and speed limit | Tested in code against a loopback server; `unverified` with real downloads |
 | Published Windows installer, in-app update from `v1.2.5` | `unverified` |
+
+## Server Engine
+
+`tarkon-cli serve`, described in [`server-engine.md`](server-engine.md).
+
+| Check | Result |
+|---|---|
+| Automated `serve` tests with a stand-in for `llama-server` | Pass in CI on Linux, Windows and macOS, and on Linux also as the static build |
+| Static Linux x64 package | Built and checked in CI: version, no dynamic libraries, legal files |
+| Real `llama-server` and `unsloth/Qwen3.5-4B-GGUF` on Windows 11 (2027-01-01, development build) | Works: health from 503 to 200, request without the key refused, chat answered, two streamed answers at the same time, no process left after `serve` was ended |
+| Real `llama-server` and a small model in an Ubuntu 24.04 container without network, read-only, unprivileged user | Run on 2026-12-22 and recorded in the OTAVYA component contract: health, key check, loopback only and exit code 0. `libgomp` was supplied separately |
+| Linux with an NVIDIA GPU | `unverified` |
+| Installed on a real server | `unverified` |
