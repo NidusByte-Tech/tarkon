@@ -15,6 +15,8 @@ pub enum ErrorCode {
     NetworkError,
     NotFound,
     KeychainError,
+    /// `details` holds an `InsufficientMemoryDetails` as JSON.
+    InsufficientMemory,
     InternalError,
 }
 

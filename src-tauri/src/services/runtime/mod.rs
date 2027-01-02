@@ -12,22 +12,27 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use reqwest::Client;
-use sysinfo::System;
 
 use crate::adapters::backends::{
     check_backend_health, detect_available_backends, resolve_backend_launch_spec,
-    RuntimeBackendInfo, RuntimeEngineId,
+    BackendLaunchSpec, RuntimeBackendInfo, RuntimeEngineId,
 };
 use crate::adapters::llama_cpp::{
     detect_llama_server_version, locate_llama_server_binary, pick_loopback_port,
     stream_chat_completion, HealthStatus,
 };
-use crate::adapters::platform::probe_memory_pressure;
+use crate::adapters::platform::read_memory;
+use crate::domain::compatibility::{
+    check_start, estimate_memory_need, MemoryNeed, MemoryPlace, MemoryReading, MemoryShortage,
+    ModelLoad, PlannedStart, StartCheck,
+};
 use crate::domain::runtime::classify_runtime_error;
 use crate::domain::{
-    AccelerationBackend, AppError, ChatMessage, ErrorCode, InferenceOptions,
-    InstalledModelManifest, RuntimeConfig, RuntimeState, RuntimeStatusSnapshot,
+    AccelerationBackend, AppError, ArtifactFormat, ChatMessage, ErrorCode, GpuInfo,
+    InferenceOptions, InstalledModelManifest, InsufficientMemoryDetails, LoadedModel, ModelSlot,
+    RuntimeConfig, RuntimeState, RuntimeStatusSnapshot,
 };
+use crate::services::gguf_inspect::inspect_gguf_file;
 
 use process::EngineProcess;
 
@@ -40,6 +45,7 @@ struct ActiveProcess {
     start: u64,
     /// The model has loaded. Until then its start watches the process.
     ready: bool,
+    need: MemoryNeed,
     model_id: String,
     engine_id: RuntimeEngineId,
     engine_name: String,
@@ -48,20 +54,104 @@ struct ActiveProcess {
     config: RuntimeConfig,
 }
 
+/// What is known about one [`ModelSlot`].
+struct Slot {
+    active: Option<ActiveProcess>,
+    /// Number of the latest start or stop. An earlier start may not launch a process any more.
+    latest: u64,
+    state: RuntimeState,
+    last_error: Option<String>,
+    oom_detected: bool,
+    suggested_fallback: Option<String>,
+    memory_warning: Option<String>,
+    /// The running model ended by itself and nobody was told yet.
+    exit_unreported: bool,
+}
+
+impl Slot {
+    fn new() -> Self {
+        Self {
+            active: None,
+            latest: 0,
+            state: RuntimeState::Ready,
+            last_error: None,
+            oom_detected: false,
+            suggested_fallback: None,
+            memory_warning: None,
+            exit_unreported: false,
+        }
+    }
+
+    fn clear_errors(&mut self) {
+        self.oom_detected = false;
+        self.last_error = None;
+        self.suggested_fallback = None;
+    }
+
+    /// Finds out whether a model that had loaded has ended by itself, a crash for example.
+    fn notice_exit(&mut self) {
+        let Some(proc) = self.active.as_mut().filter(|proc| proc.ready) else {
+            return;
+        };
+        let Some(status) = proc.process.exit() else {
+            return;
+        };
+        self.last_error = Some(format!(
+            "{} ended while the model was running ({status}). Start the model again.",
+            proc.engine_name
+        ));
+        self.active = None;
+        self.state = RuntimeState::Error;
+        self.exit_unreported = true;
+    }
+
+    /// Ends the process and keeps the reason.
+    fn fail(&mut self, message: String, retryable: bool) -> StartEnd {
+        self.active = None;
+        self.state = RuntimeState::Error;
+        self.last_error = Some(message.clone());
+        StartEnd::Failed(AppError {
+            code: ErrorCode::InternalError,
+            message,
+            retryable,
+            details: None,
+        })
+    }
+}
+
+/// Why a start ended before its model was ready.
+enum StartEnd {
+    /// It was stopped, or a later start took its place. This is no error.
+    Overtaken,
+    Failed(AppError),
+}
+
+impl From<AppError> for StartEnd {
+    fn from(error: AppError) -> Self {
+        Self::Failed(error)
+    }
+}
+
+/// A start that passed every check.
+struct CheckedStart {
+    launch: BackendLaunchSpec,
+    port: u16,
+    config: RuntimeConfig,
+    need: MemoryNeed,
+    warning: Option<String>,
+}
+
+type MemoryReader = dyn Fn(&[GpuInfo]) -> MemoryReading + Send + Sync;
+
 pub struct RuntimeSupervisor {
     runtimes_dir: PathBuf,
     http: Client,
-    active: Mutex<Option<ActiveProcess>>,
-    /// Number of the latest start or stop. An older start that is still going may not change
-    /// anything any more. Changed only while `active` is locked.
-    current_start: AtomicU64,
-    /// A running model ended by itself and nobody was told yet.
-    exit_unreported: AtomicBool,
-    state: Mutex<RuntimeState>,
-    last_error: Mutex<Option<String>>,
-    oom_detected: AtomicBool,
-    suggested_fallback: Mutex<Option<String>>,
-    preflight_memory_warning: Mutex<Option<String>>,
+    /// In the order of [`ModelSlot::ALL`].
+    slots: Mutex<[Slot; 3]>,
+    /// Held from the memory check until the process exists, so that two starts cannot both
+    /// count on the same free memory.
+    start_check: tokio::sync::Mutex<()>,
+    read_memory: Arc<MemoryReader>,
     cached_version: Mutex<Option<(PathBuf, Option<String>)>>,
     cancel_flags: Mutex<HashMap<String, Arc<AtomicBool>>>,
     seq: AtomicU64,
@@ -69,6 +159,14 @@ pub struct RuntimeSupervisor {
 
 impl RuntimeSupervisor {
     pub fn new(runtimes_dir: PathBuf) -> Self {
+        Self::with_memory_reader(runtimes_dir, read_memory)
+    }
+
+    /// For tests that need a computer with a certain amount of free memory.
+    pub fn with_memory_reader(
+        runtimes_dir: PathBuf,
+        read_memory: impl Fn(&[GpuInfo]) -> MemoryReading + Send + Sync + 'static,
+    ) -> Self {
         let http = Client::builder()
             .connect_timeout(Duration::from_secs(5))
             .build()
@@ -76,18 +174,18 @@ impl RuntimeSupervisor {
         Self {
             runtimes_dir,
             http,
-            active: Mutex::new(None),
-            current_start: AtomicU64::new(0),
-            exit_unreported: AtomicBool::new(false),
-            state: Mutex::new(RuntimeState::Ready),
-            last_error: Mutex::new(None),
-            oom_detected: AtomicBool::new(false),
-            suggested_fallback: Mutex::new(None),
-            preflight_memory_warning: Mutex::new(None),
+            slots: Mutex::new([Slot::new(), Slot::new(), Slot::new()]),
+            start_check: tokio::sync::Mutex::new(()),
+            read_memory: Arc::new(read_memory),
             cached_version: Mutex::new(None),
             cancel_flags: Mutex::new(HashMap::new()),
             seq: AtomicU64::new(0),
         }
+    }
+
+    fn with_slot<R>(&self, slot: ModelSlot, work: impl FnOnce(&mut Slot) -> R) -> R {
+        let mut slots = self.slots.lock().unwrap_or_else(|e| e.into_inner());
+        work(&mut slots[slot as usize])
     }
 
     pub fn next_seq(&self) -> u64 {
@@ -107,50 +205,26 @@ impl RuntimeSupervisor {
         if let Ok(mut ver) = self.cached_version.lock() {
             *ver = None;
         }
-        let binary_path = locate_llama_server_binary(&self.runtimes_dir);
-        if binary_path.is_some() {
-            let current = self
-                .state
-                .lock()
-                .map(|g| *g)
-                .unwrap_or(RuntimeState::Stopped);
-            if current == RuntimeState::NotInstalled || current == RuntimeState::Error {
-                self.set_state(RuntimeState::Ready);
-                self.clear_errors();
+        if locate_llama_server_binary(&self.runtimes_dir).is_some() {
+            for slot in ModelSlot::ALL {
+                self.with_slot(slot, |slot| {
+                    if matches!(slot.state, RuntimeState::NotInstalled | RuntimeState::Error) {
+                        slot.state = RuntimeState::Ready;
+                        slot.clear_errors();
+                    }
+                });
             }
         }
         self.status()
     }
 
+    /// The state of the main model, in the `chat` slot.
     pub fn status(&self) -> RuntimeStatusSnapshot {
-        self.notice_exit();
+        self.slot_status(ModelSlot::Chat)
+    }
+
+    pub fn slot_status(&self, slot: ModelSlot) -> RuntimeStatusSnapshot {
         let binary_path = locate_llama_server_binary(&self.runtimes_dir);
-        let active_guard = self.active.lock().ok();
-        let (active_model_id, active_engine_id, active_engine_name, port, backend, config) =
-            match active_guard.as_deref() {
-                Some(Some(proc)) => (
-                    Some(proc.model_id.clone()),
-                    Some(proc.engine_id.as_str().to_string()),
-                    Some(proc.engine_name.clone()),
-                    Some(proc.port),
-                    proc.backend,
-                    Some(proc.config.clone()),
-                ),
-                _ => (None, None, None, None, AccelerationBackend::Cpu, None),
-            };
-
-        let mut current_state = self
-            .state
-            .lock()
-            .map(|g| *g)
-            .unwrap_or(RuntimeState::Stopped);
-
-        if binary_path.is_none() && active_model_id.is_none() {
-            current_state = RuntimeState::NotInstalled;
-        } else if binary_path.is_some() && current_state == RuntimeState::NotInstalled {
-            current_state = RuntimeState::Ready;
-        }
-
         let binary_version = binary_path.as_ref().and_then(|path| {
             if let Ok(mut guard) = self.cached_version.lock() {
                 if let Some((cached_path, cached_ver)) = guard.as_ref() {
@@ -166,230 +240,358 @@ impl RuntimeSupervisor {
             }
         });
 
-        RuntimeStatusSnapshot {
-            state: current_state,
-            active_model_id,
-            active_engine_id,
-            active_engine_name,
-            port,
-            backend,
-            binary_path: binary_path.map(|p| p.to_string_lossy().to_string()),
-            binary_version,
-            managed_runtime_dir: Some(
-                self.runtimes_dir
-                    .join("llama_cpp")
-                    .to_string_lossy()
-                    .to_string(),
-            ),
-            config,
-            last_error: self.last_error.lock().ok().and_then(|g| g.clone()),
-            oom_detected: self.oom_detected.load(Ordering::Relaxed),
-            suggested_fallback: self.suggested_fallback.lock().ok().and_then(|g| g.clone()),
-            preflight_memory_warning: self
-                .preflight_memory_warning
-                .lock()
-                .ok()
-                .and_then(|g| g.clone()),
-        }
+        self.with_slot(slot, |slot| {
+            slot.notice_exit();
+            let active = slot.active.as_ref();
+            let state = match slot.state {
+                _ if binary_path.is_none() && active.is_none() => RuntimeState::NotInstalled,
+                RuntimeState::NotInstalled => RuntimeState::Ready,
+                state => state,
+            };
+            RuntimeStatusSnapshot {
+                state,
+                active_model_id: active.map(|proc| proc.model_id.clone()),
+                active_engine_id: active.map(|proc| proc.engine_id.as_str().to_string()),
+                active_engine_name: active.map(|proc| proc.engine_name.clone()),
+                port: active.map(|proc| proc.port),
+                backend: active.map_or(AccelerationBackend::Cpu, |proc| proc.backend),
+                binary_path: binary_path
+                    .as_ref()
+                    .map(|path| path.to_string_lossy().to_string()),
+                binary_version,
+                managed_runtime_dir: Some(
+                    self.runtimes_dir
+                        .join("llama_cpp")
+                        .to_string_lossy()
+                        .to_string(),
+                ),
+                config: active.map(|proc| proc.config.clone()),
+                last_error: slot.last_error.clone(),
+                oom_detected: slot.oom_detected,
+                suggested_fallback: slot.suggested_fallback.clone(),
+                preflight_memory_warning: slot.memory_warning.clone(),
+            }
+        })
     }
 
     /// Starts the engine for an installed model on loopback `127.0.0.1` and waits until the model
-    /// has loaded. When the start is stopped or another one takes its place, this is no error:
-    /// the result is the state at that moment.
+    /// has loaded. Everything is checked before the slot's current model is stopped, so a refused
+    /// start leaves it running. When the start is stopped or a later one takes its place, this is
+    /// no error: the result is the state at that moment.
+    ///
+    /// `gpus` are those of the last hardware scan.
     pub async fn start_model(
         &self,
+        slot: ModelSlot,
         manifest: &InstalledModelManifest,
         config: RuntimeConfig,
         backend: AccelerationBackend,
+        gpus: &[GpuInfo],
     ) -> Result<RuntimeStatusSnapshot, AppError> {
-        let start = self.take_turn();
-        self.while_current(start, |_| {
-            self.set_state(RuntimeState::Starting);
-            self.clear_errors();
-            self.set_memory_warning(None);
+        let start = self.with_slot(slot, |slot| {
+            slot.latest += 1;
+            slot.notice_exit();
+            if slot.active.is_none() {
+                slot.state = RuntimeState::Starting;
+                slot.clear_errors();
+                slot.memory_warning = None;
+            }
+            slot.latest
         });
 
-        let Err((state, error)) = self.load_model(start, manifest, config, backend).await else {
-            return Ok(self.status());
+        let launched = {
+            let _one_at_a_time = self.start_check.lock().await;
+            match self.check(slot, manifest, config, backend, gpus).await {
+                Ok(checked) => self.launch(slot, start, manifest, backend, checked),
+                Err(error) => Err(self.refuse(slot, start, manifest.format, error)),
+            }
         };
-        let mut failed = None;
-        let was_current = self.while_current(start, |active| {
-            failed = active.take();
-            self.set_state(state);
-            self.set_error(&error.message);
+        let result = match launched {
+            Ok(launch) => self.wait_until_loaded(slot, start, &launch).await,
+            Err(end) => Err(end),
+        };
+        match result {
+            Ok(()) | Err(StartEnd::Overtaken) => Ok(self.slot_status(slot)),
+            Err(StartEnd::Failed(error)) => Err(error),
+        }
+    }
+
+    /// Ends the slot's model, whether it runs or still loads.
+    pub fn stop_model(&self, slot: ModelSlot) -> RuntimeStatusSnapshot {
+        self.with_slot(slot, |slot| {
+            slot.latest += 1;
+            // Dropping the process ends it and waits for its end.
+            slot.active = None;
+            slot.state = RuntimeState::Stopped;
         });
-        drop(failed);
-        if was_current {
-            Err(error)
-        } else {
-            Ok(self.status())
-        }
+        self.slot_status(slot)
     }
 
-    /// Ends the running model, or the one that is loading.
-    pub fn stop_model(&self) -> Result<RuntimeStatusSnapshot, AppError> {
-        self.set_state(RuntimeState::Stopping);
-        let stop = self.take_turn();
-        self.while_current(stop, |_| self.set_state(RuntimeState::Stopped));
-        Ok(self.status())
-    }
-
-    /// True once after a running model has ended by itself. `status` then describes it.
+    /// True once after a running model has ended by itself. Its slot's status then describes it.
     pub fn take_exit_report(&self) -> bool {
-        self.notice_exit();
-        self.exit_unreported.swap(false, Ordering::SeqCst)
+        let mut slots = self.slots.lock().unwrap_or_else(|e| e.into_inner());
+        slots.iter_mut().fold(false, |any, slot| {
+            slot.notice_exit();
+            std::mem::take(&mut slot.exit_unreported) || any
+        })
     }
 
-    /// Ends the current process and every start that is still going.
-    fn take_turn(&self) -> u64 {
-        let mut active = self.active.lock().unwrap_or_else(|e| e.into_inner());
-        let start = self.current_start.fetch_add(1, Ordering::SeqCst) + 1;
-        // Dropping the process ends it and waits for its end.
-        *active = None;
-        start
-    }
-
-    /// Runs `change` only if no later start or stop came in between, and says whether it ran.
-    fn while_current(&self, start: u64, change: impl FnOnce(&mut Option<ActiveProcess>)) -> bool {
-        let mut active = self.active.lock().unwrap_or_else(|e| e.into_inner());
-        let is_current = self.current_start.load(Ordering::SeqCst) == start;
-        if is_current {
-            change(&mut active);
-        }
-        is_current
-    }
-
-    async fn load_model(
+    /// Finds out how the model would be started, and whether there is memory for it.
+    async fn check(
         &self,
-        start: u64,
+        slot: ModelSlot,
         manifest: &InstalledModelManifest,
         mut config: RuntimeConfig,
         backend: AccelerationBackend,
-    ) -> Result<(), (RuntimeState, AppError)> {
-        let failed = |error: AppError| (RuntimeState::Error, error);
-        // Its caller drops this error, because a later start or stop has already set the state.
-        let overtaken = || failed(AppError::invalid_input("The start was stopped."));
-
-        // Pre-flight live memory & swap/pressure re-check immediately before launching the model.
-        let preflight_warning = self
-            .preflight_check_memory(manifest, backend)
-            .map_err(failed)?;
-        self.while_current(start, |_| self.set_memory_warning(preflight_warning));
-
+        gpus: &[GpuInfo],
+    ) -> Result<CheckedStart, AppError> {
         let primary_file = manifest.files.first().ok_or_else(|| {
-            failed(AppError::invalid_input(
-                "Installed model manifest has no model files.",
-            ))
+            AppError::invalid_input("Installed model manifest has no model files.")
         })?;
-        let model_path = Path::new(&primary_file.local_path);
+        let model_path = PathBuf::from(&primary_file.local_path);
         if !model_path.is_file() {
-            return Err(failed(AppError::invalid_input(
+            return Err(AppError::invalid_input(
                 "Model file no longer exists on disk.",
-            )));
+            ));
         }
-
-        let port = pick_loopback_port().map_err(failed)?;
-        let launch = resolve_backend_launch_spec(
-            &self.runtimes_dir,
-            manifest.format,
-            model_path,
-            &manifest.install_dir,
-            port,
-            &mut config,
-        )
-        .map_err(|error| {
-            let no_engine = error.code == ErrorCode::NotFound
-                && manifest.format == crate::domain::ArtifactFormat::Gguf;
-            let state = if no_engine {
-                RuntimeState::NotInstalled
-            } else {
-                RuntimeState::Error
-            };
-            (state, error)
-        })?;
-        let engine_name = launch.engine_name;
-        let engine_failed = |message: String, retryable: bool| {
-            failed(AppError {
-                code: ErrorCode::InternalError,
-                message,
-                retryable,
-                details: None,
-            })
-        };
-
-        let mut spawn_error = None;
-        let was_current = self.while_current(start, |active| {
-            match EngineProcess::spawn(Command::new(&launch.binary).args(&launch.args)) {
-                Ok(process) => {
-                    *active = Some(ActiveProcess {
-                        process,
-                        start,
-                        ready: false,
-                        model_id: manifest.id.clone(),
-                        engine_id: launch.engine_id,
-                        engine_name: engine_name.clone(),
-                        port,
-                        backend,
-                        config,
-                    });
-                    self.set_state(RuntimeState::Loading);
-                }
-                Err(e) => spawn_error = Some(e),
-            }
-        });
-        if !was_current {
-            return Err(overtaken());
-        }
-        if let Some(e) = spawn_error {
-            return Err(engine_failed(
-                format!("Failed to spawn {engine_name}: {e}"),
-                false,
+        if slot == ModelSlot::Embedding && manifest.format != ArtifactFormat::Gguf {
+            return Err(AppError::invalid_input(
+                "Only GGUF models can be used for embeddings.",
             ));
         }
 
-        // Ask the engine until it is ready, has ended, or took too long (no restarts).
+        let port = pick_loopback_port()?;
+        let mut launch = resolve_backend_launch_spec(
+            &self.runtimes_dir,
+            manifest.format,
+            &model_path,
+            &manifest.install_dir,
+            port,
+            &mut config,
+        )?;
+        if slot == ModelSlot::Embedding {
+            launch.args.push("--embeddings".to_string());
+        }
+
+        let (need, reading) = {
+            let read_memory = Arc::clone(&self.read_memory);
+            let (manifest, config, gpus) = (manifest.clone(), config.clone(), gpus.to_vec());
+            tokio::task::spawn_blocking(move || {
+                let need = estimate_need(&manifest, &model_path, &config, backend);
+                (need, read_memory(&gpus))
+            })
+            .await
+            .map_err(|e| AppError {
+                code: ErrorCode::InternalError,
+                message: format!("The memory check failed: {e}"),
+                retryable: true,
+                details: None,
+            })?
+        };
+        let warning = self.check_memory(slot, manifest, need, &reading)?;
+        Ok(CheckedStart {
+            launch,
+            port,
+            config,
+            need,
+            warning,
+        })
+    }
+
+    /// Compares the model with the free memory and the models in the other slots.
+    fn check_memory(
+        &self,
+        slot: ModelSlot,
+        manifest: &InstalledModelManifest,
+        need: MemoryNeed,
+        reading: &MemoryReading,
+    ) -> Result<Option<String>, AppError> {
+        let mut planned = PlannedStart {
+            need,
+            reading,
+            replaced: MemoryNeed::default(),
+            loading: MemoryNeed::default(),
+            running: MemoryNeed::default(),
+            only_model: slot == ModelSlot::Chat,
+        };
+        let mut loaded_models = Vec::new();
+        for other in ModelSlot::ALL {
+            let found = self.with_slot(other, |state| {
+                state.notice_exit();
+                let proc = state.active.as_ref()?;
+                Some((proc.model_id.clone(), proc.need, proc.ready))
+            });
+            let Some((model_id, other_need, ready)) = found else {
+                continue;
+            };
+            if other == slot {
+                planned.replaced = other_need;
+                continue;
+            }
+            if model_id == manifest.id {
+                return Err(AppError::invalid_input(
+                    "This model is already running in another slot.",
+                ));
+            }
+            planned.only_model = false;
+            let sum = if ready {
+                &mut planned.running
+            } else {
+                &mut planned.loading
+            };
+            *sum = sum.plus(other_need);
+            loaded_models.push(LoadedModel {
+                slot: other,
+                model_id,
+                need_bytes: other_need.total(),
+            });
+        }
+
+        let mut warnings = Vec::new();
+        match check_start(&planned) {
+            StartCheck::Fits => {}
+            StartCheck::Tight(shortage) => warnings.push(format!(
+                "{} It may run slowly.",
+                describe_shortage(&shortage)
+            )),
+            StartCheck::Refused(shortage) => {
+                return Err(insufficient_memory(shortage, loaded_models));
+            }
+        }
+        if reading.ram_free_bytes.is_none() {
+            warnings.push("The free main memory could not be measured.".to_string());
+        }
+        warnings.extend(reading.pressure.clone());
+        Ok((!warnings.is_empty()).then(|| warnings.join(" ")))
+    }
+
+    /// Ends a start that did not pass its check. A model that runs in the slot stays untouched.
+    fn refuse(
+        &self,
+        slot: ModelSlot,
+        start: u64,
+        format: ArtifactFormat,
+        error: AppError,
+    ) -> StartEnd {
+        self.with_slot(slot, |slot| {
+            if slot.latest != start {
+                return StartEnd::Overtaken;
+            }
+            if slot.active.is_none() {
+                let no_engine = error.code == ErrorCode::NotFound && format == ArtifactFormat::Gguf;
+                slot.state = if no_engine {
+                    RuntimeState::NotInstalled
+                } else {
+                    RuntimeState::Error
+                };
+                slot.last_error = Some(error.message.clone());
+            }
+            StartEnd::Failed(error)
+        })
+    }
+
+    /// Puts the new process in the place of the slot's current one.
+    fn launch(
+        &self,
+        slot: ModelSlot,
+        start: u64,
+        manifest: &InstalledModelManifest,
+        backend: AccelerationBackend,
+        checked: CheckedStart,
+    ) -> Result<BackendLaunchSpec, StartEnd> {
+        self.with_slot(slot, |slot| {
+            if slot.latest != start {
+                return Err(StartEnd::Overtaken);
+            }
+            let launch = checked.launch;
+            // The old process has to end first, because the new one needs its memory.
+            slot.active = None;
+            slot.clear_errors();
+            slot.memory_warning = checked.warning;
+            match EngineProcess::spawn(Command::new(&launch.binary).args(&launch.args)) {
+                Ok(process) => {
+                    slot.active = Some(ActiveProcess {
+                        process,
+                        start,
+                        ready: false,
+                        need: checked.need,
+                        model_id: manifest.id.clone(),
+                        engine_id: launch.engine_id,
+                        engine_name: launch.engine_name.clone(),
+                        port: checked.port,
+                        backend,
+                        config: checked.config,
+                    });
+                    slot.state = RuntimeState::Loading;
+                    Ok(launch)
+                }
+                Err(e) => Err(slot.fail(
+                    format!("Failed to spawn {}: {e}", launch.engine_name),
+                    false,
+                )),
+            }
+        })
+    }
+
+    /// Asks the engine until it is ready, has ended, or took too long (no restarts).
+    async fn wait_until_loaded(
+        &self,
+        slot: ModelSlot,
+        start: u64,
+        launch: &BackendLaunchSpec,
+    ) -> Result<(), StartEnd> {
+        // The process may have been stopped or replaced since the last look.
+        let own = |slot: &mut Slot| match slot.active.as_ref() {
+            Some(proc) if proc.start == start => Ok(proc.port),
+            _ => Err(StartEnd::Overtaken),
+        };
+        let engine_name = &launch.engine_name;
         let started_at = Instant::now();
         while started_at.elapsed() < LOAD_TIMEOUT {
-            let mut exit = None;
-            let was_current = self.while_current(start, |active| {
-                exit = active.as_mut().and_then(|proc| {
+            let port = self.with_slot(slot, |slot| {
+                let port = own(slot)?;
+                let ended = slot.active.as_mut().and_then(|proc| {
                     let status = proc.process.exit()?;
-                    let log = proc.process.log().last_lines();
-                    Some(self.explain_failed_start(&engine_name, &status, &log))
+                    Some((status, proc.process.log().last_lines()))
                 });
-            });
-            if !was_current {
-                return Err(overtaken());
-            }
-            if let Some(message) = exit {
-                return Err(engine_failed(message, true));
-            }
+                let Some((status, log)) = ended else {
+                    return Ok(port);
+                };
+                let (oom, hint) = classify_runtime_error(&log);
+                slot.oom_detected = oom;
+                slot.suggested_fallback = hint;
+                let message = match log.lines().last() {
+                    Some(line) => format!("{engine_name} exited ({status}): {line}"),
+                    None => format!("{engine_name} exited unexpectedly ({status})."),
+                };
+                Err(slot.fail(message, true))
+            })?;
 
             match check_backend_health(&self.http, port, launch.health_strategy).await {
                 HealthStatus::Ready => {
-                    let was_current = self.while_current(start, |active| {
-                        if let Some(proc) = active.as_mut().filter(|proc| proc.start == start) {
+                    return self.with_slot(slot, |slot| {
+                        own(slot)?;
+                        if let Some(proc) = slot.active.as_mut() {
                             proc.ready = true;
                             // Later lines could describe requests.
                             proc.process.log().forget();
                         }
-                        self.set_state(RuntimeState::Running);
-                    });
-                    return if was_current {
+                        slot.state = RuntimeState::Running;
                         Ok(())
-                    } else {
-                        Err(overtaken())
-                    };
+                    });
                 }
                 HealthStatus::Loading | HealthStatus::Unavailable => {
                     tokio::time::sleep(Duration::from_millis(250)).await;
                 }
             }
         }
-        Err(engine_failed(
-            format!("Model load timed out waiting for {engine_name} health check."),
-            true,
-        ))
+        self.with_slot(slot, |slot| {
+            own(slot)?;
+            Err(slot.fail(
+                format!("Model load timed out waiting for {engine_name} health check."),
+                true,
+            ))
+        })
     }
 
     /// Registers a cancellation token for an in-flight inference request.
@@ -399,12 +601,9 @@ impl RuntimeSupervisor {
         if let Ok(mut guard) = self.cancel_flags.lock() {
             guard.insert(req_id.clone(), Arc::clone(&flag));
         }
-        let port = self
-            .active
-            .lock()
-            .ok()
-            .and_then(|g| g.as_ref().map(|p| p.port))
-            .unwrap_or(0);
+        let port = self.with_slot(ModelSlot::Chat, |slot| {
+            slot.active.as_ref().map_or(0, |proc| proc.port)
+        });
         (req_id, flag, port)
     }
 
@@ -442,133 +641,76 @@ impl RuntimeSupervisor {
         }
         stream_chat_completion(&self.http, port, messages, options, cancel_flag, on_delta).await
     }
+}
 
-    /// Finds out whether a model that had loaded has ended by itself, a crash for example.
-    fn notice_exit(&self) {
-        let mut active = self.active.lock().unwrap_or_else(|e| e.into_inner());
-        let Some(proc) = active.as_mut().filter(|proc| proc.ready) else {
-            return;
-        };
-        let Some(status) = proc.process.exit() else {
-            return;
-        };
-        let message = format!(
-            "{} ended while the model was running ({status}). Start the model again.",
-            proc.engine_name
-        );
-        *active = None;
-        self.set_state(RuntimeState::Error);
-        self.set_error(&message);
-        self.exit_unreported.store(true, Ordering::SeqCst);
-    }
-
-    fn explain_failed_start(&self, engine_name: &str, status: &str, log: &str) -> String {
-        let (oom, hint) = classify_runtime_error(log);
-        self.oom_detected.store(oom, Ordering::Relaxed);
-        if let Ok(mut fallback) = self.suggested_fallback.lock() {
-            *fallback = hint;
-        }
-        match log.lines().last() {
-            Some(line) => format!("{engine_name} exited ({status}): {line}"),
-            None => format!("{engine_name} exited unexpectedly ({status})."),
-        }
-    }
-
-    /// Performs a live memory, swap, and macOS memory pressure check right before launching a model.
-    fn preflight_check_memory(
-        &self,
-        manifest: &InstalledModelManifest,
-        backend: AccelerationBackend,
-    ) -> Result<Option<String>, AppError> {
-        const GIB: f64 = 1024.0 * 1024.0 * 1024.0;
-        let mut sys = System::new();
-        sys.refresh_memory();
-
-        let total_ram = sys.total_memory();
-        let avail_ram = sys.available_memory();
-        let swap_total = sys.total_swap();
-        let swap_used = sys.used_swap();
-        let pressure = probe_memory_pressure(total_ram, avail_ram, swap_total, swap_used);
-
-        let model_bytes = manifest.total_size_bytes;
-        let estimated_need = (model_bytes as f64 * 1.15) as u64 + 512 * 1024 * 1024;
-
-        if avail_ram == 0 && total_ram > 0 {
-            return Ok(Some(format!(
-                "Live available RAM could not be measured before launch; falling back to total RAM ({:.1} GiB).",
-                total_ram as f64 / GIB
-            )));
-        }
-
-        // Hard safety guard on CPU-only execution when live available RAM is critically below model size
-        if backend == AccelerationBackend::Cpu
-            && avail_ram > 0
-            && model_bytes > 0
-            && estimated_need > avail_ram.saturating_add(2 * 1024 * 1024 * 1024)
-        {
-            let msg = format!(
-                "Pre-start memory check blocked launch: model requires ~{:.1} GiB but only {:.1} GiB RAM is currently available. Close other apps or choose a smaller quantization.",
-                estimated_need as f64 / GIB,
-                avail_ram as f64 / GIB
-            );
-            return Err(AppError {
-                code: ErrorCode::InternalError,
-                message: msg,
-                retryable: true,
-                details: None,
-            });
-        }
-
-        let mut warnings: Vec<String> = Vec::new();
-        if avail_ram > 0 && model_bytes > 0 && estimated_need > avail_ram {
-            warnings.push(format!(
-                "Tight memory headroom before launch: ~{:.1} GiB estimated vs {:.1} GiB live available RAM.",
-                estimated_need as f64 / GIB,
-                avail_ram as f64 / GIB
-            ));
-        }
-        if matches!(pressure.as_deref(), Some("warn" | "critical")) {
-            warnings.push(format!(
-                "System memory pressure is {} (swap {:.1}/{:.1} GiB).",
-                pressure.as_deref().unwrap_or("elevated"),
-                swap_used as f64 / GIB,
-                swap_total as f64 / GIB
-            ));
-        }
-
-        if warnings.is_empty() {
-            Ok(None)
+/// Memory for the model file with the settings that it will really be started with.
+fn estimate_need(
+    manifest: &InstalledModelManifest,
+    model_path: &Path,
+    config: &RuntimeConfig,
+    backend: AccelerationBackend,
+) -> MemoryNeed {
+    let dims = inspect_gguf_file(model_path)
+        .ok()
+        .map(|report| report.architecture_dims());
+    let extra_files = [&config.mmproj_path, &config.lora_path];
+    let extra_bytes = extra_files
+        .into_iter()
+        .flatten()
+        // `total_size_bytes` already contains the installed files.
+        .filter(|path| !manifest.files.iter().any(|file| &file.local_path == *path))
+        .filter_map(|path| std::fs::metadata(path).ok())
+        .map(|meta| meta.len())
+        .sum();
+    estimate_memory_need(&ModelLoad {
+        weight_bytes: manifest.total_size_bytes,
+        extra_bytes,
+        quantization: manifest.quantization.as_deref(),
+        dims: dims.as_ref(),
+        context_tokens: config.context_size,
+        gpu_layers: if backend == AccelerationBackend::Cpu {
+            0
         } else {
-            Ok(Some(warnings.join(" ")))
-        }
-    }
+            config.gpu_layers
+        },
+    })
+}
 
-    fn set_state(&self, next: RuntimeState) {
-        if let Ok(mut guard) = self.state.lock() {
-            *guard = next;
-        }
+fn describe_shortage(shortage: &MemoryShortage) -> String {
+    let gib = |bytes: u64| bytes as f64 / (1024.0 * 1024.0 * 1024.0);
+    let place = match shortage.place {
+        MemoryPlace::Gpu => "GPU memory",
+        MemoryPlace::Ram => "main memory",
+    };
+    let need = gib(shortage.need_bytes);
+    match shortage.usable_bytes {
+        Some(usable) => format!(
+            "The model needs about {need:.1} GiB of {place}, but only {:.1} GiB can be used.",
+            gib(usable)
+        ),
+        None => format!(
+            "The model needs about {need:.1} GiB of {place}, and how much is free is not known."
+        ),
     }
+}
 
-    fn set_error(&self, msg: &str) {
-        if let Ok(mut guard) = self.last_error.lock() {
-            *guard = Some(msg.to_string());
-        }
-    }
-
-    fn set_memory_warning(&self, warning: Option<String>) {
-        if let Ok(mut guard) = self.preflight_memory_warning.lock() {
-            *guard = warning;
-        }
-    }
-
-    fn clear_errors(&self) {
-        self.oom_detected.store(false, Ordering::Relaxed);
-        if let Ok(mut guard) = self.last_error.lock() {
-            *guard = None;
-        }
-        if let Ok(mut guard) = self.suggested_fallback.lock() {
-            *guard = None;
-        }
+fn insufficient_memory(shortage: MemoryShortage, loaded_models: Vec<LoadedModel>) -> AppError {
+    let advice = if shortage.fits_on_processor {
+        "It can run on the processor, which is much slower."
+    } else if loaded_models.is_empty() {
+        "Close other programs or choose a smaller model."
+    } else {
+        "Stop another model or choose a smaller one."
+    };
+    AppError {
+        code: ErrorCode::InsufficientMemory,
+        message: format!("{} {advice}", describe_shortage(&shortage)),
+        retryable: true,
+        details: serde_json::to_string(&InsufficientMemoryDetails {
+            shortage,
+            loaded_models,
+        })
+        .ok(),
     }
 }
 

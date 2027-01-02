@@ -114,20 +114,11 @@ pub fn compatibility_inspect_installed(
     let report = crate::services::gguf_inspect::inspect_gguf_file(std::path::Path::new(
         &primary_file.local_path,
     ))?;
-    let dims = crate::domain::compatibility::GgufArchitectureDims {
-        block_count: report.block_count.unwrap_or(32),
-        head_count: report.head_count,
-        head_count_kv: report.head_count_kv,
-        key_length: report.key_length,
-        value_length: report.value_length,
-        embedding_length: report.embedding_length,
-        native_context_length: report.context_length,
-    };
     Ok(crate::domain::compatibility::evaluate_installed_gguf_plan(
         &model.id,
         model.total_size_bytes,
         model.quantization.as_deref(),
-        &dims,
+        &report.architecture_dims(),
         &snapshot,
         context_tokens.unwrap_or(4096),
         kv_cache_q8.unwrap_or(false),

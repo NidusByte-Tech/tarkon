@@ -1,7 +1,7 @@
 //! A stand-in for `llama-server` that writes a long log, as the real one does over time.
 //! It writes before it answers, so it stops answering when nobody reads the log.
 //! The name of the model file decides how else it behaves: `broken` fails to load, `endless`
-//! never finishes loading, `crashing` ends at the first question.
+//! never finishes loading, `crashing` ends at the first question, `vectors` needs `--embeddings`.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
@@ -26,6 +26,11 @@ fn main() {
     if model.contains("broken") {
         write_log(LONG_LOG_LINES);
         eprintln!("chatty: failed to allocate the model");
+        std::process::exit(3);
+    }
+
+    if model.contains("vectors") != args.iter().any(|a| a == "--embeddings") {
+        eprintln!("chatty: --embeddings is for the vectors model alone");
         std::process::exit(3);
     }
 

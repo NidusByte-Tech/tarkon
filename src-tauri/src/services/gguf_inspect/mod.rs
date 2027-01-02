@@ -6,6 +6,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
+use crate::domain::compatibility::GgufArchitectureDims;
 use crate::domain::downloads::GGUF_MAGIC_BYTES;
 use crate::domain::{AppError, ErrorCode};
 
@@ -44,6 +45,21 @@ pub struct GgufMetadataReport {
     pub file_type: Option<u64>,
     pub chat_template_present: bool,
     pub entries: Vec<GgufMetadataEntry>,
+}
+
+impl GgufMetadataReport {
+    /// The dimensions that decide how much memory the model needs.
+    pub fn architecture_dims(&self) -> GgufArchitectureDims {
+        GgufArchitectureDims {
+            block_count: self.block_count.unwrap_or(32),
+            head_count: self.head_count,
+            head_count_kv: self.head_count_kv,
+            key_length: self.key_length,
+            value_length: self.value_length,
+            embedding_length: self.embedding_length,
+            native_context_length: self.context_length,
+        }
+    }
 }
 
 fn io_err(context: &str, e: std::io::Error) -> AppError {

@@ -30,5 +30,6 @@ pub use hardware::{
 pub use models::{AppInfo, InstalledModelSummary, Language, Settings, SettingsPatch, ThemeMode};
 pub use runtime::{
     ChatMessage, InferenceDeltaEvent, InferenceDoneEvent, InferenceOptions, InferenceStartResult,
-    RuntimeConfig, RuntimeState, RuntimeStatusSnapshot,
+    InsufficientMemoryDetails, LoadedModel, ModelSlot, RuntimeConfig, RuntimeState,
+    RuntimeStatusSnapshot,
 };

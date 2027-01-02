@@ -10,7 +10,11 @@ All notable changes to **Tarkon (by NidusByte)** are documented in this file.
 - **Build Without the Desktop:** `cargo build --no-default-features --bin tarkon-cli` leaves out Tauri and the TLS library. The desktop application is the default feature and is built as before.
 - **Cancel Loading:** A model that is still loading can be stopped in the Playground. Loading may now take 5 minutes instead of 30 seconds, so large models on slow disks no longer fail.
 
+### Changed
+- **Memory Check Before a Start:** Tarkon now also compares a model with the free memory of the graphics card, measured at that moment, and warns when it does not fit there and may run slowly. The need is calculated from the model file and the chosen profile. Before, only main memory was compared.
+
 ### Fixed
+- **Failed Start Ended the Running Model:** Tarkon now checks the file, the engine and the memory first. The running model is stopped only when the new one can start.
 - **Crash of a Running Model:** When a model ends by itself, Tarkon now says so and offers to start it again. Before, it was still shown as running.
 - **Starting a Model While Another One Loads:** The first start ends at once. Before, it could stop the second model half a minute later.
 - **Model Left Running After Tarkon Closed (Windows):** `llama-server` could stay in memory after Tarkon had ended. Windows now ends it together with Tarkon, also after a crash or when Tarkon is ended from Task Manager.

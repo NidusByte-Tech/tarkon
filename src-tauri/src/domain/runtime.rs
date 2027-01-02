@@ -1,6 +1,39 @@
 use serde::{Deserialize, Serialize};
 
+use crate::domain::compatibility::MemoryShortage;
 use crate::domain::{AccelerationBackend, HardwareSnapshot, RuntimeProfile};
+
+/// One place for a running model (ADR-0007). Each slot has its own process, state and error.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ModelSlot {
+    /// The main model: Playground, widget, LAN page and Local API.
+    Chat,
+    /// Another chat model, to compare it or to offer it through the Local API.
+    Second,
+    /// Turns text into vectors.
+    Embedding,
+}
+
+impl ModelSlot {
+    pub const ALL: [ModelSlot; 3] = [ModelSlot::Chat, ModelSlot::Second, ModelSlot::Embedding];
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LoadedModel {
+    pub slot: ModelSlot,
+    pub model_id: String,
+    pub need_bytes: u64,
+}
+
+/// Why a model was not started, and which ones could be stopped to make room.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InsufficientMemoryDetails {
+    pub shortage: MemoryShortage,
+    pub loaded_models: Vec<LoadedModel>,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

@@ -9,6 +9,7 @@ export type ErrorCode =
   | "NETWORK_ERROR"
   | "NOT_FOUND"
   | "KEYCHAIN_ERROR"
+  | "INSUFFICIENT_MEMORY"
   | "INTERNAL_ERROR";
 
 export interface AppError {
