@@ -67,3 +67,8 @@ windows-sys = { version = "0.61", features = [
 [[example]]
 name = "fake-llama-server"
 path = "tests/support/fake_llama_server.rs"
+
+# Stands in for `llama-server` in `tests/runtime.rs` and writes a long log. Never shipped.
+[[example]]
+name = "chatty-llama-server"
+path = "tests/support/chatty_llama_server.rs"
