@@ -35,3 +35,8 @@ tempfile = "3"
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-global-shortcut = "2"
+
+# Stands in for `llama-server` in `tests/runtime.rs` and writes a long log. Never shipped.
+[[example]]
+name = "chatty-llama-server"
+path = "tests/support/chatty_llama_server.rs"

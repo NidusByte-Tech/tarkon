@@ -1,5 +1,6 @@
 //! Local Runtime Supervisor managing the owned `llama-server` subprocess lifecycle and streaming inference.
 
+mod engine_log;
 pub mod installer;
 
 use std::collections::HashMap;
@@ -27,10 +28,13 @@ use crate::domain::{
     InstalledModelManifest, RuntimeConfig, RuntimeState, RuntimeStatusSnapshot,
 };
 
+use engine_log::EngineLog;
+
 const HEALTH_TIMEOUT: Duration = Duration::from_secs(30);
 
 struct ActiveProcess {
     child: Child,
+    log: Option<EngineLog>,
     model_id: String,
     engine_id: RuntimeEngineId,
     engine_name: String,
@@ -242,7 +246,7 @@ impl RuntimeSupervisor {
             const CREATE_NO_WINDOW: u32 = 0x0800_0000;
             cmd.creation_flags(CREATE_NO_WINDOW);
         }
-        let child = cmd.spawn().map_err(|e| {
+        let mut child = cmd.spawn().map_err(|e| {
             let msg = format!("Failed to spawn {engine_name}: {e}");
             self.set_state(RuntimeState::Error);
             self.set_error(&msg);
@@ -260,6 +264,7 @@ impl RuntimeSupervisor {
                 .lock()
                 .map_err(|_| AppError::state_lock_failed())?;
             *active = Some(ActiveProcess {
+                log: child.stderr.take().map(EngineLog::read),
                 child,
                 model_id: manifest.id.clone(),
                 engine_id: launch.engine_id,
@@ -288,6 +293,7 @@ impl RuntimeSupervisor {
 
             match check_backend_health(&self.http, port, launch.health_strategy).await {
                 HealthStatus::Ready => {
+                    self.forget_engine_log();
                     self.set_state(RuntimeState::Running);
                     return Ok(self.status());
                 }
@@ -373,20 +379,25 @@ impl RuntimeSupervisor {
         stream_chat_completion(&self.http, port, messages, options, cancel_flag, on_delta).await
     }
 
+    fn forget_engine_log(&self) {
+        if let Ok(guard) = self.active.lock() {
+            if let Some(log) = guard.as_ref().and_then(|proc| proc.log.as_ref()) {
+                log.forget();
+            }
+        }
+    }
+
     fn check_unexpected_exit(&self) -> Option<String> {
         let mut guard = self.active.lock().ok()?;
         let proc = guard.as_mut()?;
         match proc.child.try_wait() {
             Ok(Some(status)) => {
                 let engine_name = proc.engine_name.clone();
-                let mut stderr_text = String::new();
-                if let Some(mut stderr) = proc.child.stderr.take() {
-                    use std::io::Read;
-                    let mut buf = vec![0u8; 4096];
-                    if let Ok(n) = stderr.read(&mut buf) {
-                        stderr_text = String::from_utf8_lossy(&buf[..n]).trim().to_string();
-                    }
-                }
+                let stderr_text = proc
+                    .log
+                    .as_ref()
+                    .map(EngineLog::last_lines)
+                    .unwrap_or_default();
                 let _ = guard.take();
                 let (oom, hint) = classify_runtime_error(&stderr_text);
                 self.oom_detected.store(oom, Ordering::Relaxed);
