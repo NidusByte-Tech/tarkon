@@ -3,6 +3,9 @@
 //! - Never binds to `0.0.0.0` (LAN exposure is prohibited in MVP/v1).
 //! - Requires `Authorization: Bearer <api_key>`, enforces request size and per-minute rate limits,
 //!   and only emits CORS headers for explicitly allowed origins (never `*`).
+//! - The `model` field of a request chooses between the running models (`routing`).
+
+mod routing;
 
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
@@ -15,10 +18,13 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 use tokio::sync::watch;
 
+use crate::adapters::backends::RuntimeEngineId;
 use crate::adapters::llama_cpp::LOOPBACK_HOST;
-use crate::domain::{AppError, ErrorCode};
+use crate::domain::{AppError, ErrorCode, InstalledModelManifest, RuntimeState};
 use crate::security::{constant_time_eq, csprng_hex_token};
 use crate::services::runtime::RuntimeSupervisor;
+
+use routing::Task;
 
 pub const DEFAULT_API_PORT: u16 = 11435;
 const MAX_REQUEST_BYTES: usize = 1024 * 1024; // 1 MiB
@@ -41,6 +47,9 @@ pub struct ApiServerStartConfig {
     pub allowed_origins: Option<Vec<String>>,
     pub rate_limit_per_min: Option<u32>,
 }
+
+/// Lists the installed models at the time of a request.
+pub type InstalledModels = dyn Fn() -> Vec<InstalledModelManifest> + Send + Sync;
 
 struct GatewayState {
     running: bool,
@@ -121,6 +130,7 @@ impl LocalApiGateway {
         &self,
         config: ApiServerStartConfig,
         runtime: Arc<RuntimeSupervisor>,
+        installed: Arc<InstalledModels>,
     ) -> Result<ApiServerStatus, AppError> {
         self.stop()?;
 
@@ -180,10 +190,11 @@ impl LocalApiGateway {
                         };
                         let st = Arc::clone(&state_arc);
                         let rt = Arc::clone(&runtime);
+                        let models = Arc::clone(&installed);
                         let client = http.clone();
                         let rw = Arc::clone(&rate_window);
                         tokio::spawn(async move {
-                            handle_connection(socket, st, rt, client, rw).await;
+                            handle_connection(socket, st, rt, models, client, rw).await;
                         });
                     }
                 }
@@ -217,6 +228,7 @@ async fn handle_connection(
     mut socket: tokio::net::TcpStream,
     state: Arc<Mutex<GatewayState>>,
     runtime: Arc<RuntimeSupervisor>,
+    installed: Arc<InstalledModels>,
     http: Client,
     rate_window: Arc<Mutex<VecDeque<Instant>>>,
 ) {
@@ -350,16 +362,19 @@ async fn handle_connection(
 
     match (method, path) {
         ("GET", "/v1/models") => {
-            let status = runtime.status();
-            let data = if let Some(model_id) = status.active_model_id {
-                serde_json::json!([{
-                    "id": model_id,
-                    "object": "model",
-                    "owned_by": "local"
-                }])
-            } else {
-                serde_json::json!([])
-            };
+            let data: Vec<_> = runtime
+                .status()
+                .slots
+                .into_iter()
+                .filter(|slot| slot.state == RuntimeState::Running)
+                .map(|slot| {
+                    serde_json::json!({
+                        "id": slot.active_model_id,
+                        "object": "model",
+                        "owned_by": "local"
+                    })
+                })
+                .collect();
             let payload = serde_json::json!({
                 "object": "list",
                 "data": data
@@ -372,10 +387,10 @@ async fn handle_connection(
                 &mut socket,
                 &http,
                 &runtime,
-                "/v1/chat/completions",
+                &installed,
+                ("/v1/chat/completions", Task::Answer),
                 body,
                 cors_origin,
-                true,
             )
             .await;
         }
@@ -384,10 +399,10 @@ async fn handle_connection(
                 &mut socket,
                 &http,
                 &runtime,
-                "/v1/completions",
+                &installed,
+                ("/v1/completions", Task::Answer),
                 body,
                 cors_origin,
-                true,
             )
             .await;
         }
@@ -396,10 +411,10 @@ async fn handle_connection(
                 &mut socket,
                 &http,
                 &runtime,
-                "/v1/embeddings",
+                &installed,
+                ("/v1/embeddings", Task::Embed),
                 body,
                 cors_origin,
-                false,
             )
             .await;
         }
@@ -415,41 +430,59 @@ async fn handle_connection(
     }
 }
 
-fn wants_sse_stream(body: &[u8]) -> bool {
-    serde_json::from_slice::<serde_json::Value>(body)
-        .ok()
-        .and_then(|v| v.get("stream").and_then(|s| s.as_bool()))
-        .unwrap_or(false)
+/// `mlx_lm.server` loads the model that a request names by itself, from the internet if need be.
+/// Without a name it uses the one it was started with. Other engines get the request unchanged.
+fn body_for_engine(
+    engine_id: Option<&str>,
+    body: &[u8],
+    mut request: serde_json::Value,
+) -> Vec<u8> {
+    match request.as_object_mut() {
+        Some(fields) if engine_id == Some(RuntimeEngineId::MlxLm.as_str()) => {
+            fields.remove("model");
+            request.to_string().into_bytes()
+        }
+        _ => body.to_vec(),
+    }
 }
 
 async fn proxy_openai_endpoint(
     socket: &mut tokio::net::TcpStream,
     http: &Client,
     runtime: &RuntimeSupervisor,
-    endpoint: &str,
+    installed: &Arc<InstalledModels>,
+    (endpoint, task): (&str, Task),
     body: &[u8],
     cors_origin: Option<&str>,
-    allow_stream: bool,
 ) {
-    let status = runtime.status();
-    let Some(rt_port) = status.port else {
-        let _ = write_json_response(
-            socket,
-            "503 Service Unavailable",
-            cors_origin,
-            r#"{"error":{"message":"No local model is currently running in Tarkon."}}"#,
-        )
-        .await;
-        return;
-    };
+    // The engine reports a body that is no valid JSON.
+    let request: serde_json::Value = serde_json::from_slice(body).unwrap_or_default();
+    let stream_requested = task == Task::Answer && request["stream"] == true;
+    let installed = Arc::clone(installed);
+    let installed = tokio::task::spawn_blocking(move || installed())
+        .await
+        .unwrap_or_default();
 
-    let upstream_url = format!("http://{LOOPBACK_HOST}:{rt_port}{endpoint}");
-    let stream_requested = allow_stream && wants_sse_stream(body);
+    let slots = runtime.status().slots;
+    let slot = match routing::choose(task, request["model"].as_str(), &slots, &installed) {
+        Ok(slot) => slot,
+        Err(refusal) => {
+            let payload = serde_json::json!({
+                "error": { "message": refusal.message, "code": refusal.code }
+            })
+            .to_string();
+            let _ = write_json_response(socket, refusal.status, cors_origin, &payload).await;
+            return;
+        }
+    };
+    let port = slot.port.unwrap_or_default();
+    let upstream_url = format!("http://{LOOPBACK_HOST}:{port}{endpoint}");
+    let body = body_for_engine(slot.active_engine_id.as_deref(), body, request);
 
     match http
         .post(upstream_url)
         .header("Content-Type", "application/json")
-        .body(body.to_vec())
+        .body(body)
         .send()
         .await
     {
@@ -568,6 +601,7 @@ mod tests {
                     rate_limit_per_min: Some(5),
                 },
                 runtime,
+                Arc::new(Vec::new),
             )
             .await
             .expect("gateway start");
@@ -632,12 +666,19 @@ mod tests {
         assert!(!stopped.running);
     }
 
-    #[tokio::test]
-    async fn supports_sse_stream_detection_and_embeddings_completions_routes() {
-        assert!(wants_sse_stream(br#"{"model":"local","stream":true}"#));
-        assert!(!wants_sse_stream(br#"{"model":"local","stream":false}"#));
-        assert!(!wants_sse_stream(br#"{"model":"local"}"#));
+    #[test]
+    fn the_mlx_server_never_learns_a_model_name_that_it_could_download() {
+        let body = br#"{"prompt": "hi", "model": "org/other"}"#;
+        let sent = |engine| {
+            let request = serde_json::from_slice(body).unwrap();
+            String::from_utf8(body_for_engine(Some(engine), body, request)).unwrap()
+        };
+        assert_eq!(sent("mlx_lm"), r#"{"prompt":"hi"}"#);
+        assert_eq!(sent("llama_cpp").as_bytes(), body);
+    }
 
+    #[tokio::test]
+    async fn every_endpoint_says_that_no_model_is_running() {
         let tmp = tempfile::tempdir().unwrap();
         let runtime = Arc::new(RuntimeSupervisor::new(tmp.path().to_path_buf()));
         let gateway = LocalApiGateway::new();
@@ -649,6 +690,7 @@ mod tests {
                     rate_limit_per_min: Some(20),
                 },
                 runtime,
+                Arc::new(Vec::new),
             )
             .await
             .expect("gateway start");

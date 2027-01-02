@@ -638,11 +638,11 @@
         },
         "second": {
           "title": "Second Model",
-          "body": "Another chat model, loaded next to the main one."
+          "body": "Another chat model. Programs choose it by name in the Local API."
         },
         "embedding": {
           "title": "Embedding Model",
-          "body": "Turns text into vectors."
+          "body": "Turns text into vectors for programs that use the Local API."
         }
       },
       "slotEmpty": "Empty",
@@ -739,6 +739,9 @@
       "hideKey": "Hide",
       "rotateKey": "Rotate Key",
       "exampleTitle": "OpenAI-Compatible Endpoints (/v1/models, /v1/chat/completions SSE, /v1/completions, /v1/embeddings)",
+      "modelsTitle": "Running Models",
+      "modelsBody": "Write one of these names in the \"model\" field of a request. Any name that Tarkon does not know goes to the main model. An installed model that is not running gives status 404.",
+      "noModels": "No model is running. Start one on the AI Engine page.",
       "lanTitle": "Opt-In Local Network (LAN) Web UI",
       "lanNotice": "Disabled by default. When started, binds strictly to your private LAN IPv4 (never 0.0.0.0) and enforces 6-digit PIN + Bearer authentication.",
       "lanStartAction": "Start LAN Broadcast",

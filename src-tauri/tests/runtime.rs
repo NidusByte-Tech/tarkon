@@ -1,4 +1,4 @@
-//! The desktop application's model process, with a stand-in for `llama-server`
+//! The desktop application's model processes and its Local API, with a stand-in for `llama-server`
 //! (`tests/support/chatty_llama_server.rs`). Real models are outside its scope.
 
 use std::path::{Path, PathBuf};
@@ -13,6 +13,7 @@ use tarkon_lib::domain::{
     InstalledModelManifest, InsufficientMemoryDetails, ModelSlot, RuntimeProfile, RuntimeState,
     SlotStatus,
 };
+use tarkon_lib::services::api_server::{ApiServerStartConfig, LocalApiGateway};
 use tarkon_lib::services::runtime::RuntimeSupervisor;
 
 const GIB: u64 = 1024 * 1024 * 1024;
@@ -98,10 +99,21 @@ async fn start_in(
         _ => None,
     };
     std::fs::write(&path, model_file(pooling_type)).unwrap();
-    let manifest: InstalledModelManifest = serde_json::from_value(serde_json::json!({
+    let manifest = manifest(dir, file, size);
+    let on_processor = backend == AccelerationBackend::Cpu;
+    let mut config = build_auto_config(None, RuntimeProfile::Eco, on_processor);
+    config.gpu_layers = if on_processor { 0 } else { 99 };
+    runtime
+        .start_model(slot, &manifest, config, backend, &[])
+        .await
+}
+
+/// An installed model with one file.
+fn manifest(dir: &Path, file: &str, size: u64) -> InstalledModelManifest {
+    serde_json::from_value(serde_json::json!({
         "schemaVersion": 1,
         "id": file,
-        "repoId": "test/model",
+        "repoId": format!("test/{file}"),
         "commitSha": "0",
         "groupId": "test",
         "quantization": null,
@@ -109,7 +121,7 @@ async fn start_in(
         "installDir": dir,
         "files": [{
             "relativePath": file,
-            "localPath": path,
+            "localPath": dir.join(file),
             "sizeBytes": size,
             "sha256": "",
             "sourceHashVerified": false
@@ -118,13 +130,7 @@ async fn start_in(
         "installedAt": "2027-01-02T00:00:00Z",
         "status": "installed"
     }))
-    .unwrap();
-    let on_processor = backend == AccelerationBackend::Cpu;
-    let mut config = build_auto_config(None, RuntimeProfile::Eco, on_processor);
-    config.gpu_layers = if on_processor { 0 } else { 99 };
-    runtime
-        .start_model(slot, &manifest, config, backend, &[])
-        .await
+    .unwrap()
 }
 
 async fn ask(runtime: &RuntimeSupervisor, port: u16) -> Result<String, AppError> {
@@ -468,4 +474,95 @@ async fn a_stop_during_the_memory_check_prevents_the_start() {
     for status in [started.unwrap(), stopped, chat(&runtime)] {
         assert_eq!((status.state, status.port), (RuntimeState::Stopped, None));
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_local_api_asks_the_model_that_a_request_names() {
+    let dir = tempfile::tempdir().unwrap();
+    let runtime = Arc::new(supervisor(dir.path()));
+    for (slot, file) in [
+        (ModelSlot::Chat, "model.gguf"),
+        (ModelSlot::Second, "other.gguf"),
+        (ModelSlot::Embedding, "vectors.gguf"),
+    ] {
+        start_in(&runtime, dir.path(), slot, file, 4, CPU)
+            .await
+            .unwrap();
+    }
+    let folder = dir.path().to_path_buf();
+    let installed = move || {
+        ["model.gguf", "other.gguf", "vectors.gguf", "idle.gguf"]
+            .map(|file| manifest(&folder, file, 4))
+            .to_vec()
+    };
+    let config = ApiServerStartConfig {
+        port: Some(0),
+        ..ApiServerStartConfig::default()
+    };
+    let gateway = LocalApiGateway::new();
+    let api = gateway
+        .start(config, Arc::clone(&runtime), Arc::new(installed))
+        .await
+        .unwrap();
+
+    let http = reqwest::Client::new();
+    let base = format!("http://127.0.0.1:{}/v1", api.port);
+    let post = |endpoint: &str, body: serde_json::Value| {
+        let request = http.post(format!("{base}/{endpoint}"));
+        let request = request.bearer_auth(&api.api_key).json(&body);
+        async {
+            let answer = request.send().await.unwrap();
+            (answer.status().as_u16(), answer.text().await.unwrap())
+        }
+    };
+    let chat = |model: &str| {
+        post(
+            "chat/completions",
+            serde_json::json!({ "model": model, "stream": true }),
+        )
+    };
+    let listed = || async {
+        let request = http.get(format!("{base}/models")).bearer_auth(&api.api_key);
+        let list: serde_json::Value = request.send().await.unwrap().json().await.unwrap();
+        let models = list["data"].as_array().unwrap().iter();
+        models
+            .map(|model| model["id"].as_str().unwrap().to_string())
+            .collect::<Vec<_>>()
+    };
+
+    assert_eq!(listed().await, ["model.gguf", "other.gguf", "vectors.gguf"]);
+    for (name, expected) in [
+        ("model.gguf", "model.gguf"),
+        ("other.gguf", "other.gguf"),
+        ("test/other.gguf", "other.gguf"),
+        ("local-model", "model.gguf"),
+    ] {
+        let (status, text) = chat(name).await;
+        assert_eq!(status, 200, "{text}");
+        assert!(
+            text.contains(&format!("\"model\":\"{expected}\"")),
+            "{text}"
+        );
+        assert!(text.ends_with("data: [DONE]\n\n"), "{text}");
+    }
+    let (status, text) = post("completions", serde_json::json!({ "prompt": "hi" })).await;
+    assert!(status == 200 && text.contains("model.gguf"), "{text}");
+    let question = serde_json::json!({ "model": "text-embedding-3-small", "input": "hi" });
+    let (status, text) = post("embeddings", question.clone()).await;
+    assert!(status == 200 && text.contains("vectors.gguf"), "{text}");
+
+    let (status, text) = chat("idle.gguf").await;
+    assert!(
+        status == 404 && text.contains("model_not_running"),
+        "{text}"
+    );
+    assert!(text.contains("model.gguf, other.gguf"), "{text}");
+    assert_eq!(chat("vectors.gguf").await.0, 400);
+
+    runtime.stop_model(ModelSlot::Second);
+    runtime.stop_model(ModelSlot::Embedding);
+    assert_eq!(chat("other.gguf").await.0, 404);
+    assert_eq!(post("embeddings", question).await.0, 503);
+    assert_eq!(listed().await, ["model.gguf"]);
+    gateway.stop().unwrap();
 }

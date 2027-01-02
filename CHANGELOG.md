@@ -9,9 +9,12 @@ All notable changes to **Tarkon (by NidusByte)** are documented in this file.
 - **Server Package:** Releases include `tarkon-server-linux-x64.tar.gz`: `tarkon-cli` as one static program for Linux x64, with the licence, notices and SBOM of exactly this build. `llama-server` is not part of it.
 - **Build Without the Desktop:** `cargo build --no-default-features --bin tarkon-cli` leaves out Tauri and the TLS library. The desktop application is the default feature and is built as before.
 - **Several Models at Once:** The AI Engine page has a card for each of three models: the main one, a second chat model and an embedding model. A bar shows how they share the graphics and main memory. A further model that does not fit on the graphics card is not started. Tarkon says what is missing and offers to run it on the processor.
+- **Several Models in the Local API:** The `model` field of a request chooses between the running models, by the id from `/v1/models` or by the name of the repository. `/v1/models` lists all of them, and the Local API page shows their names. `/v1/embeddings` now works: it asks the embedding model. Before, it always ended with an error.
 - **Cancel Loading:** A model that is still loading can be stopped in the Playground. Loading may now take 5 minutes instead of 30 seconds, so large models on slow disks no longer fail.
 
 ### Changed
+- **Local API: Status 404 for a Model That Is Not Running:** A request that names an installed model which is not running gets an error with the names of the running ones. Before, the main model answered without saying so. Names that Tarkon does not know, such as `local-model`, still go to the main model.
+- **Local API: Answers Name the Model by Its Id:** Before, they contained the full path of the model file.
 - **Quitting and Deleting With Several Models:** The warning before quitting names every running model, and none of them can be deleted while it runs.
 - **Embedding Models Are No Longer Offered for Chats:** They turn text into vectors and cannot answer.
 - **Memory Check Before a Start:** Tarkon now also compares a model with the free memory of the graphics card, measured at that moment, and warns when it does not fit there and may run slowly. The need is calculated from the model file and the chosen profile. Before, only main memory was compared.

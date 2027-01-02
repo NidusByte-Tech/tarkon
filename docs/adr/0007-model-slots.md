@@ -2,7 +2,7 @@
 
 - **Status:** Proposed — awaiting Project Owner sign-off
 - **Decided by the Project Owner (2027-01-02):** a further model that does not fit on the GPU is not started; the interface offers the processor (section 3)
-- **Still open:** status 404 for an installed model that is not running (section 5)
+- **Decided by the Project Owner (2027-01-02):** a request to the Local API that names an installed model which is not running gets status 404 (section 5)
 - **Date:** 2027-01-02
 - **Deciders:** Project Owner
 
@@ -85,20 +85,25 @@ The rules are in `domain/compatibility/budget.rs`, which only calculates. `Runti
 
 ### 5. Local API
 
-`GET /v1/models` lists every running model. For chat requests the `model` field decides:
+`GET /v1/models` lists every running model. For chat and completion requests the `model` field decides. It holds the id from that list, or the name of the repository:
 
 | `model` | Goes to |
 |---|---|
 | A running chat model | That model |
+| A running embedding model | Status 400, because it cannot answer |
+| A model that is still loading | Status 503 |
 | Missing, or a name Tarkon does not know | The `chat` slot, as today. Tarkon's own samples send `local-model` |
 | An installed model that is not running | Status 404 with the running models. Today another model answers without saying so |
 
-`/v1/embeddings` goes to the `embedding` slot, and gives status 503 with a clear message when it is empty. A request never starts a model. The LAN page and the widget stay on the `chat` slot.
+`/v1/embeddings` follows the same rules for the `embedding` slot, and gives status 503 with a clear message when it is empty. Every such error has a `code` for programs and names the running models. A request never starts a model. The LAN page and the widget stay on the `chat` slot.
+
+`mlx_lm.server` loads the model that a request names by itself, and downloads it if need be. Tarkon therefore removes the name before it passes a request to that engine.
 
 ### 6. Interface
 
 - **AI Engine:** a card per slot with model, state, memory and start/stop, and one bar for the shared budget.
 - **Playground and widget:** unchanged; they use `chat`.
+- **Local API:** the page lists the names of the running models, to copy them into a request.
 - **Comparison:** if both models fit, they stay loaded, so a new question needs no reloading. Questions are still asked in turn, because two models answering at once slow each other down and the times would mean nothing. If they do not fit, they are loaded in turn as today, but a running `chat` model is replaced only after asking.
 - **Embedding models** are recognised by the pooling type in the GGUF header: mean, first token or last token. Such a model is offered only for the `embedding` slot, and no other model starts there. Models that rank texts are not embedding models.
 - **A start refused for lack of memory** is explained in one place for all pages, with the button that starts the model on the processor.
