@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{Manager, WindowEvent};
+use tauri::{Emitter, Manager, WindowEvent};
 
 use crate::domain::{HardwareSnapshot, Settings};
 use crate::services::api_server::LocalApiGateway;
@@ -98,6 +98,19 @@ pub fn apply_widget_shortcut(
     Ok(())
 }
 
+/// Tells every window when a running model has ended by itself.
+fn report_ended_models(app: tauri::AppHandle) {
+    tauri::async_runtime::spawn(async move {
+        loop {
+            tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+            let runtime = Arc::clone(&app.state::<AppState>().runtime);
+            if runtime.take_exit_report() {
+                let _ = app.emit("runtime:state", runtime.status());
+            }
+        }
+    });
+}
+
 pub fn run() {
     tauri::Builder::default()
         .plugin(
@@ -166,6 +179,7 @@ pub fn run() {
             if let Some(window) = app.get_webview_window("main") {
                 adapters::window_chrome::apply_frameless_chrome(&window);
             }
+            report_ended_models(app.handle().clone());
             Ok(())
         })
         .on_window_event(|window, event| {

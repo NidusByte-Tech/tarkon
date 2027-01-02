@@ -93,6 +93,31 @@ describe("PlaygroundPage", () => {
     expect(onStop).toHaveBeenCalled();
   });
 
+  it("can cancel a model that is still loading", async () => {
+    const user = userEvent.setup();
+    const onStop = vi.fn().mockResolvedValue(undefined);
+
+    render(
+      <PlaygroundPage
+        models={[MODEL_FIXTURE]}
+        runtimeStatus={{ ...RUNNING_STATUS, state: "stopped" }}
+        messages={[]}
+        isStarting
+        isGenerating={false}
+        onStartModel={vi.fn().mockResolvedValue(undefined)}
+        onStopModel={onStop}
+        onSendMessage={vi.fn().mockResolvedValue(undefined)}
+        onCancelGeneration={vi.fn().mockResolvedValue(undefined)}
+        onClearChat={vi.fn()}
+        onGoToModels={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByRole("button", { name: "Start Model" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Cancel Loading" }));
+    expect(onStop).toHaveBeenCalledOnce();
+  });
+
   it("offers one-click CPU fallback when OOM is detected", async () => {
     const user = userEvent.setup();
     const onStart = vi.fn().mockResolvedValue(undefined);

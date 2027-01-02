@@ -64,6 +64,30 @@ async fn start(
         .await
 }
 
+async fn ask(runtime: &RuntimeSupervisor, port: u16) -> Result<String, AppError> {
+    let question = [ChatMessage {
+        role: "user".to_string(),
+        content: "hello".to_string(),
+        images: Vec::new(),
+    }];
+    let (options, never) = (InferenceOptions::default(), AtomicBool::new(false));
+    let mut text = String::new();
+    runtime
+        .run_streaming_inference(port, &question, &options, &never, |d| text.push_str(&d))
+        .await?;
+    Ok(text)
+}
+
+async fn until(what: &str, mut happened: impl FnMut() -> bool) {
+    for _ in 0..200 {
+        if happened() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    panic!("{what} did not happen within 5 seconds");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn keeps_answering_while_the_engine_writes_its_log() {
     let dir = tempfile::tempdir().unwrap();
@@ -71,23 +95,9 @@ async fn keeps_answering_while_the_engine_writes_its_log() {
     let status = start(&runtime, dir.path(), "model.gguf").await.unwrap();
     assert_eq!(status.state, RuntimeState::Running);
 
-    let question = [ChatMessage {
-        role: "user".to_string(),
-        content: "hello".to_string(),
-        images: Vec::new(),
-    }];
     for n in 1..=300 {
-        let mut text = String::new();
-        let options = InferenceOptions::default();
-        let never = AtomicBool::new(false);
-        let answer = runtime.run_streaming_inference(
-            status.port.unwrap(),
-            &question,
-            &options,
-            &never,
-            |d| text.push_str(&d),
-        );
-        tokio::time::timeout(Duration::from_secs(5), answer)
+        let answer = ask(&runtime, status.port.unwrap());
+        let text = tokio::time::timeout(Duration::from_secs(5), answer)
             .await
             .unwrap_or_else(|_| panic!("no answer to request {n}"))
             .unwrap();
@@ -110,4 +120,74 @@ async fn explains_a_failed_start_after_a_long_log() {
     let status = runtime.status();
     assert_eq!(status.state, RuntimeState::Error);
     assert!(status.oom_detected);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn notices_that_a_running_model_has_ended() {
+    let dir = tempfile::tempdir().unwrap();
+    let runtime = supervisor(dir.path());
+    let status = start(&runtime, dir.path(), "crashing.gguf").await.unwrap();
+    assert!(!runtime.take_exit_report());
+    let _ = ask(&runtime, status.port.unwrap()).await;
+
+    until("the report", || runtime.take_exit_report()).await;
+    assert!(!runtime.take_exit_report(), "it is reported once");
+    let status = runtime.status();
+    assert_eq!(status.state, RuntimeState::Error);
+    assert_eq!((status.active_model_id, status.port), (None, None));
+    assert!(status.last_error.unwrap().contains("ended while the model"));
+
+    let status = start(&runtime, dir.path(), "model.gguf").await.unwrap();
+    assert_eq!(
+        (status.state, status.last_error),
+        (RuntimeState::Running, None)
+    );
+    runtime.stop_model().unwrap();
+    assert!(!runtime.take_exit_report(), "a stopped model is no crash");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn stops_a_model_that_is_still_loading() {
+    let dir = tempfile::tempdir().unwrap();
+    let runtime = supervisor(dir.path());
+    let loading = start(&runtime, dir.path(), "endless.gguf");
+    let stopping = async {
+        until("loading", || runtime.status().port.is_some()).await;
+        assert_eq!(runtime.status().state, RuntimeState::Loading);
+        runtime.stop_model().unwrap()
+    };
+    let both = async { tokio::join!(loading, stopping) };
+    let (started, stopped) = tokio::time::timeout(Duration::from_secs(10), both)
+        .await
+        .expect("the start ends when the model is stopped");
+    for status in [started.unwrap(), stopped, runtime.status()] {
+        assert_eq!(
+            (status.state, status.last_error),
+            (RuntimeState::Stopped, None)
+        );
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_later_start_replaces_one_that_is_still_loading() {
+    let dir = tempfile::tempdir().unwrap();
+    let runtime = supervisor(dir.path());
+    let first = start(&runtime, dir.path(), "endless.gguf");
+    let second = async {
+        until("loading", || runtime.status().port.is_some()).await;
+        start(&runtime, dir.path(), "model.gguf").await
+    };
+    let both = async { tokio::join!(first, second) };
+    let (first, second) = tokio::time::timeout(Duration::from_secs(15), both)
+        .await
+        .expect("both starts end");
+    assert!(first.is_ok());
+    for status in [second.unwrap(), runtime.status()] {
+        assert_eq!(status.state, RuntimeState::Running);
+        assert_eq!(status.active_model_id.as_deref(), Some("model.gguf"));
+    }
+    assert_eq!(
+        ask(&runtime, runtime.status().port.unwrap()).await.unwrap(),
+        "done"
+    );
 }

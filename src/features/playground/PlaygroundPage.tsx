@@ -336,6 +336,9 @@ export function PlaygroundPage({
     : null;
 
   const isRunning = runtimeStatus.state === "running";
+  const stopLabel = isStarting
+    ? t("pages.playground.cancelStart")
+    : t("pages.playground.stopModel");
 
   function buildOptions(): InferenceOptions {
     return {
@@ -665,11 +668,17 @@ export function PlaygroundPage({
         </div>
 
         <div className="flex shrink-0 items-center">
-          {isRunning ? (
+          {isStarting ? (
+            <RefreshCw
+              className="mr-2 h-3 w-3 animate-spin text-[var(--text-muted)]"
+              aria-hidden="true"
+            />
+          ) : null}
+          {isRunning || isStarting ? (
             <button
               type="button"
-              aria-label={t("pages.playground.stopModel")}
-              title={t("pages.playground.stopModel")}
+              aria-label={stopLabel}
+              title={stopLabel}
               onClick={() => void onStopModel()}
               className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[var(--status-error-fg)] bg-[var(--status-error-bg)] text-[var(--status-error-fg)] transition-opacity hover:opacity-90"
             >
@@ -678,30 +687,15 @@ export function PlaygroundPage({
           ) : (
             <button
               type="button"
-              aria-label={
-                isStarting
-                  ? t("pages.playground.startingModel")
-                  : t("pages.playground.startModel")
-              }
-              title={
-                isStarting
-                  ? t("pages.playground.startingModel")
-                  : t("pages.playground.startModel")
-              }
-              disabled={isStarting || !effectiveModelId}
+              aria-label={t("pages.playground.startModel")}
+              title={t("pages.playground.startModel")}
+              disabled={!effectiveModelId}
               onClick={() =>
                 void onStartModel(effectiveModelId, profile, false)
               }
               className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
             >
-              {isStarting ? (
-                <RefreshCw
-                  className="h-3 w-3 animate-spin"
-                  aria-hidden="true"
-                />
-              ) : (
-                <Play className="h-3 w-3 fill-current" aria-hidden="true" />
-              )}
+              <Play className="h-3 w-3 fill-current" aria-hidden="true" />
             </button>
           )}
         </div>

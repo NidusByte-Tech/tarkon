@@ -99,6 +99,7 @@ export function App() {
     suggestedFallback: null,
   });
   const [isStartingRuntime, setIsStartingRuntime] = useState(false);
+  const latestStartRef = useRef(0);
   const [isInstallingRuntime, setIsInstallingRuntime] = useState(false);
   const [modelPrefs, setModelPrefs] = useState<Record<string, ModelPreferences>>(
     {},
@@ -707,6 +708,7 @@ export function App() {
       forceCpu: boolean,
       loraPath?: string | null,
     ) => {
+      const start = ++latestStartRef.current;
       setIsStartingRuntime(true);
       setIpcError(null);
       try {
@@ -722,7 +724,8 @@ export function App() {
         const status = await ipcClient.runtimeStatus().catch(() => null);
         if (status) setRuntimeStatus(status);
       } finally {
-        setIsStartingRuntime(false);
+        // An earlier start ends when a later one takes its place.
+        if (latestStartRef.current === start) setIsStartingRuntime(false);
       }
     },
     [],
