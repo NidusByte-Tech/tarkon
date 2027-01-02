@@ -64,9 +64,13 @@ export interface AppInfo {
 }
 
 /** Running work that quitting would interrupt (payload of `app:quit-requested`). */
+export interface RunningModel {
+  slot: ModelSlot;
+  modelId: string | null;
+}
+
 export interface QuitBlockers {
-  modelRunning: boolean;
-  activeModelId: string | null;
+  runningModels: RunningModel[];
   apiServerRunning: boolean;
   lanWebRunning: boolean;
   activeDownloads: number;
@@ -395,6 +399,61 @@ export interface RuntimeConfig {
   loraPath?: string | null;
 }
 
+/** One place for a running model. `chat` is the main model. */
+export type ModelSlot = "chat" | "second" | "embedding";
+
+export interface MemoryNeed {
+  gpuBytes: number;
+  ramBytes: number;
+}
+
+export type MemoryPlace = "gpu" | "ram";
+
+/** A memory that all models share, and what is left of it for a further one. */
+export interface MemoryPool {
+  place: MemoryPlace;
+  totalBytes: number;
+  usableBytes: number;
+  estimated: boolean;
+}
+
+export interface MemoryShortage {
+  place: MemoryPlace;
+  needBytes: number;
+  usableBytes: number | null;
+  estimated: boolean;
+  fitsOnProcessor: boolean;
+}
+
+export interface LoadedModel {
+  slot: ModelSlot;
+  modelId: string;
+  needBytes: number;
+}
+
+/** In `AppError.details` as JSON when the code is `INSUFFICIENT_MEMORY`. */
+export interface InsufficientMemoryDetails {
+  shortage: MemoryShortage;
+  loadedModels: LoadedModel[];
+}
+
+export interface SlotStatus {
+  slot: ModelSlot;
+  state: RuntimeState;
+  activeModelId: string | null;
+  activeEngineId: string | null;
+  activeEngineName: string | null;
+  port: number | null;
+  backend: AccelerationBackend;
+  config: RuntimeConfig | null;
+  need: MemoryNeed | null;
+  lastError: string | null;
+  oomDetected: boolean;
+  suggestedFallback: string | null;
+  preflightMemoryWarning: string | null;
+}
+
+/** The engine, and the main model. `slots` describes every model. */
 export interface RuntimeStatusSnapshot {
   state: RuntimeState;
   activeModelId: string | null;
@@ -410,6 +469,7 @@ export interface RuntimeStatusSnapshot {
   oomDetected: boolean;
   suggestedFallback: string | null;
   preflightMemoryWarning?: string | null;
+  slots?: SlotStatus[];
 }
 
 export interface ChatMessage {
@@ -635,6 +695,7 @@ export interface GgufMetadataReport {
   headCountKv: number | null;
   keyLength: number | null;
   valueLength: number | null;
+  poolingType?: number | null;
   quantizationVersion: number | null;
   fileType: number | null;
   chatTemplatePresent: boolean;

@@ -629,6 +629,33 @@
     "aiEngine": {
       "title": "AI Motoru",
       "subtitle": "Yerel llama.cpp çalışma motoru, donanım hızlandırma bağımlılıkları ve kurulum kontrolü.",
+      "modelsTitle": "Bellekteki Modeller",
+      "modelsBody": "Aynı anda en fazla üç model çalışabilir. Hepsi bu bilgisayarın belleğini paylaşır.",
+      "slots": {
+        "chat": {
+          "title": "Ana Model",
+          "body": "Sohbet Alanı, widget, LAN sayfası ve Yerel API'de yanıt verir."
+        },
+        "second": {
+          "title": "İkinci Model",
+          "body": "Ana modelin yanında yüklenen başka bir sohbet modeli."
+        },
+        "embedding": {
+          "title": "Embedding Modeli",
+          "body": "Metni vektörlere çevirir."
+        }
+      },
+      "slotEmpty": "Boş",
+      "noChatModel": "Başka sohbet modeli kurulu değil.",
+      "noEmbeddingModel": "Kurulu embedding modeli yok.",
+      "needGpu": "≈ {{size}} ekran kartı belleği",
+      "needRam": "≈ {{size}} ana bellek",
+      "memoryGpu": "Ekran Kartı Belleği",
+      "memoryRam": "Ana Bellek",
+      "memoryUsable": "Model için boş: {{usable}} / {{total}}",
+      "memoryUsableEstimate": "Model için boş: {{usable}} / {{total}} (tahmin)",
+      "memoryOther": "Diğer programlar ve ayrılan pay",
+      "memoryFree": "Model için boş",
       "coreCardTitle": "Yerel Çıkarım Motoru (llama.cpp)",
       "coreCardBody": "Tarkon, GGUF modellerini tamamen cihazınızda çalıştırmak için yerel llama-server ikilisini kullanır. Tek tıkla otomatik kurabilir veya kendi derlediğiniz ikiliyi taratabilirsiniz.",
       "stateRunning": "Çalışıyor",
@@ -804,7 +831,8 @@
   "quitDialog": {
     "title": "Tarkon kapatılsın mı?",
     "body": "Aşağıdakiler hâlâ çalışıyor. Çıkarsanız hepsi durdurulur ve bağlı istemcilerin bağlantısı kesilir.",
-    "modelRunning": "Yüklü model çalışıyor",
+    "modelRunning_one": "Yüklü model çalışıyor",
+    "modelRunning_other": "{{count}} yüklü model çalışıyor",
     "apiServerRunning": "Yerel API sunucusu açık",
     "lanWebRunning": "LAN Web arayüzü yayında",
     "downloadsActive_one": "{{count}} indirme sürüyor (iptal edilir)",
@@ -843,6 +871,14 @@
   },
   "errors": {
     "ipcTitle": "İşlem Tamamlanamadı",
-    "unknown": "Beklenmeyen bir hata oluştu."
+    "unknown": "Beklenmeyen bir hata oluştu.",
+    "memoryTitle": "Model Başlatılmadı: Bellek Yetersiz",
+    "memoryNeedGpu": "Yaklaşık {{need}} ekran kartı belleği gerekiyor, ancak yalnızca {{usable}} kullanılabilir.",
+    "memoryNeedRam": "Yaklaşık {{need}} ana bellek gerekiyor, ancak yalnızca {{usable}} kullanılabilir.",
+    "memoryUnknown": "Yaklaşık {{need}} bellek gerekiyor; ne kadarının boş olduğu bilinmiyor.",
+    "memoryRunning": "Şu an çalışan: {{models}}. Çalışan bir modeli durdurmak yer açar.",
+    "memoryProcessor": "Ana belleğe sığıyor ve işlemcide çalışabilir, ancak çok daha yavaş olur.",
+    "memorySmaller": "Daha küçük bir model seçin veya diğer programları kapatın.",
+    "runOnProcessor": "İşlemcide Çalıştır"
   }
 }

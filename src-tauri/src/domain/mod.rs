@@ -31,5 +31,5 @@ pub use models::{AppInfo, InstalledModelSummary, Language, Settings, SettingsPat
 pub use runtime::{
     ChatMessage, InferenceDeltaEvent, InferenceDoneEvent, InferenceOptions, InferenceStartResult,
     InsufficientMemoryDetails, LoadedModel, ModelSlot, RuntimeConfig, RuntimeState,
-    RuntimeStatusSnapshot,
+    RuntimeStatusSnapshot, SlotStatus,
 };

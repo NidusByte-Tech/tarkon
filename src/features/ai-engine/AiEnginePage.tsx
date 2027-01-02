@@ -24,9 +24,12 @@ import {
   BUTTON_PRIMARY,
   BUTTON_SECONDARY,
 } from "@/components/controlStyles";
+import { ModelSlots, type StartingModels } from "@/features/ai-engine/ModelSlots";
 import { ipcClient } from "@/lib/ipc/client";
 import type {
   HardwareSnapshot,
+  InstalledModelManifest,
+  ModelSlot,
   RuntimeBackendInfo,
   RuntimeStatusSnapshot,
 } from "@/lib/ipc/types";
@@ -36,6 +39,11 @@ interface AiEnginePageProps {
   backends: RuntimeBackendInfo[];
   hardwareSnapshot: HardwareSnapshot | null;
   offlineMode: boolean;
+  chatModels: InstalledModelManifest[];
+  embeddingModels: InstalledModelManifest[];
+  startingModels: StartingModels;
+  onStartModel: (slot: ModelSlot, modelId: string) => void;
+  onStopModel: (slot: ModelSlot) => void;
   isInstalling: boolean;
   onInstallRuntime: () => Promise<void>;
   onRescanRuntime: () => Promise<void>;
@@ -79,6 +87,11 @@ export function AiEnginePage({
   backends,
   hardwareSnapshot,
   offlineMode,
+  chatModels,
+  embeddingModels,
+  startingModels,
+  onStartModel,
+  onStopModel,
   isInstalling,
   onInstallRuntime,
   onRescanRuntime,
@@ -93,6 +106,7 @@ export function AiEnginePage({
 
   const isInstalled = runtimeStatus.state !== "not_installed";
   const isRunning = runtimeStatus.state === "running";
+  const slots = runtimeStatus.slots ?? [];
 
   useEffect(() => {
     if (!guideBackend) return;
@@ -163,6 +177,17 @@ export function AiEnginePage({
 
   return (
     <div className="space-y-5">
+      {isInstalled && slots.length > 0 ? (
+        <ModelSlots
+          slots={slots}
+          chatModels={chatModels}
+          embeddingModels={embeddingModels}
+          starting={startingModels}
+          onStart={onStartModel}
+          onStop={onStopModel}
+        />
+      ) : null}
+
       {/* Main Engine Status & Automatic Setup Card */}
       <section
         className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5"
@@ -284,7 +309,8 @@ export function AiEnginePage({
           </div>
         ) : null}
 
-        {runtimeStatus.lastError ? (
+        {/* A model's own error is on its card. */}
+        {runtimeStatus.lastError && !isInstalled ? (
           <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-[var(--status-error-fg)] bg-[var(--status-error-bg)] px-3.5 py-2.5 font-mono text-xs text-[var(--status-error-fg)]">
             <XCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span className="break-all">{runtimeStatus.lastError}</span>
@@ -319,8 +345,11 @@ export function AiEnginePage({
         {backends.length > 0 ? (
           <ul className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
             {backends.map((backend) => {
-              const isActiveEngine =
-                isRunning && runtimeStatus.activeEngineId === backend.id;
+              const isActiveEngine = [runtimeStatus, ...slots].some(
+                (model) =>
+                  model.state === "running" &&
+                  model.activeEngineId === backend.id,
+              );
               return (
                 <li
                   key={backend.id}

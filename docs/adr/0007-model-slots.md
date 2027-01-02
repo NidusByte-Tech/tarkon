@@ -49,7 +49,7 @@ Each slot has its own process, port, state, error and recent log lines. The same
 
 `services/runtime/process.rs` starts the process, reads its log, tells when it has ended and ties it to the life of Tarkon. The application and `tarkon-cli serve` both use it.
 
-- The application looks once a second whether a loaded model has ended by itself, and reports it with `runtime:state`. This removes fault 2.
+- The application looks once a second whether a slot has changed, and reports it with `runtime:state`. So every window learns that a model loads, or that one has ended by itself. This removes fault 2.
 - Every start gets a number. A start that is no longer the current one of its slot ends quietly and touches nothing else. This removes fault 3.
 - Loading goes on for up to 5 minutes while the process lives, and can be stopped at any time. This removes fault 5.
 - Log lines are kept only while a model loads, because later lines could describe requests.
@@ -76,7 +76,9 @@ The rules are in `domain/compatibility/budget.rs`, which only calculates. `Runti
 
 ### 4. Commands between the interface and Rust
 
-- `RuntimeStatusSnapshot` keeps its fields, which describe the `chat` slot, and gains `slots` and `memory`. Existing pages keep working and can move one at a time.
+- `RuntimeStatusSnapshot` keeps its fields, which describe the `chat` slot, and gains `slots`. Existing pages keep working and can move one at a time.
+- `runtime_memory` measures the shared memory and returns what a further model could use, with the same rules as the check before a start. It is a command of its own, because measuring runs `nvidia-smi`, and the status is also read for every request to the Local API. The AI Engine page asks every five seconds while it is open.
+- `models_embedding_ids` tells which installed models belong in the `embedding` slot.
 - `runtime_start`, `runtime_stop`, `inference_generate` and `benchmark_run` take an optional `slot`; without it they mean `chat`.
 - New error code `INSUFFICIENT_MEMORY`. Its details hold `InsufficientMemoryDetails` as JSON: the shortage, and the loaded models that could be stopped. The interface can then show a translated text and the offer to use the processor.
 - `QuitBlockers` lists every running model. Quitting stops all slots. A model cannot be deleted while it runs in any slot.
@@ -98,7 +100,8 @@ The rules are in `domain/compatibility/budget.rs`, which only calculates. `Runti
 - **AI Engine:** a card per slot with model, state, memory and start/stop, and one bar for the shared budget.
 - **Playground and widget:** unchanged; they use `chat`.
 - **Comparison:** if both models fit, they stay loaded, so a new question needs no reloading. Questions are still asked in turn, because two models answering at once slow each other down and the times would mean nothing. If they do not fit, they are loaded in turn as today, but a running `chat` model is replaced only after asking.
-- **Embedding models** are recognised by the pooling type in the GGUF header. Such a model is offered only for the `embedding` slot.
+- **Embedding models** are recognised by the pooling type in the GGUF header: mean, first token or last token. Such a model is offered only for the `embedding` slot, and no other model starts there. Models that rank texts are not embedding models.
+- **A start refused for lack of memory** is explained in one place for all pages, with the button that starts the model on the processor.
 
 ## Delivery
 

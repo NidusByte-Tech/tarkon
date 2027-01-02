@@ -1,6 +1,7 @@
 //! Application metadata, update checks, external links, and main-window helpers.
 
 use super::*;
+use crate::domain::ModelSlot;
 
 /// Returns basic runtime application metadata.
 #[tauri::command(async)]
@@ -144,12 +145,19 @@ pub fn system_open_url(url: String) -> Result<bool, AppError> {
     Ok(true)
 }
 
+/// A model that runs or is about to. `model_id` is not known before its check has passed.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RunningModel {
+    pub slot: ModelSlot,
+    pub model_id: Option<String>,
+}
+
 /// Local work that is still active and would be interrupted by quitting the application.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct QuitBlockers {
-    pub model_running: bool,
-    pub active_model_id: Option<String>,
+    pub running_models: Vec<RunningModel>,
     pub api_server_running: bool,
     pub lan_web_running: bool,
     pub active_downloads: u32,
@@ -158,7 +166,7 @@ pub struct QuitBlockers {
 impl QuitBlockers {
     /// True when quitting would interrupt at least one running model, server or download.
     pub fn any(&self) -> bool {
-        self.model_running
+        !self.running_models.is_empty()
             || self.api_server_running
             || self.lan_web_running
             || self.active_downloads > 0
@@ -170,11 +178,22 @@ pub fn collect_quit_blockers(state: &AppState) -> QuitBlockers {
     use crate::domain::runtime::RuntimeState;
     use crate::domain::DownloadState;
 
-    let runtime = state.runtime.status();
-    let model_running = matches!(
-        runtime.state,
-        RuntimeState::Starting | RuntimeState::Loading | RuntimeState::Running
-    );
+    let running_models = state
+        .runtime
+        .status()
+        .slots
+        .into_iter()
+        .filter(|slot| {
+            matches!(
+                slot.state,
+                RuntimeState::Starting | RuntimeState::Loading | RuntimeState::Running
+            )
+        })
+        .map(|slot| RunningModel {
+            slot: slot.slot,
+            model_id: slot.active_model_id,
+        })
+        .collect();
     let active_downloads = state
         .downloads
         .list_jobs()
@@ -191,12 +210,7 @@ pub fn collect_quit_blockers(state: &AppState) -> QuitBlockers {
         })
         .count();
     QuitBlockers {
-        model_running,
-        active_model_id: if model_running {
-            runtime.active_model_id
-        } else {
-            None
-        },
+        running_models,
         api_server_running: state.api_gateway.status().running,
         lan_web_running: state.lan_web.status().running,
         active_downloads: u32::try_from(active_downloads).unwrap_or(u32::MAX),
@@ -208,7 +222,7 @@ pub fn shutdown_services(state: &AppState) {
     state.downloads.cancel_paused_on_exit();
     let _ = state.lan_web.stop();
     let _ = state.api_gateway.stop();
-    for slot in crate::domain::ModelSlot::ALL {
+    for slot in ModelSlot::ALL {
         state.runtime.stop_model(slot);
     }
 }
@@ -260,14 +274,17 @@ pub fn app_quit(app: AppHandle, state: State<'_, AppState>) -> Result<bool, AppE
 
 #[cfg(test)]
 mod tests {
-    use super::QuitBlockers;
+    use super::{ModelSlot, QuitBlockers, RunningModel};
 
     #[test]
     fn quit_blockers_report_any_running_work() {
         assert!(!QuitBlockers::default().any());
         for blockers in [
             QuitBlockers {
-                model_running: true,
+                running_models: vec![RunningModel {
+                    slot: ModelSlot::Embedding,
+                    model_id: None,
+                }],
                 ..Default::default()
             },
             QuitBlockers {

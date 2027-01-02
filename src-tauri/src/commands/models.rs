@@ -28,6 +28,17 @@ pub fn models_list(state: State<'_, AppState>) -> Result<Vec<InstalledModelManif
     list_installed_models(&models_dir)
 }
 
+/// Ids of the installed models that turn text into vectors, for the `embedding` slot.
+#[tauri::command(async)]
+pub fn models_embedding_ids(state: State<'_, AppState>) -> Result<Vec<String>, AppError> {
+    let models = models_list(state)?;
+    Ok(models
+        .into_iter()
+        .filter(crate::services::gguf_inspect::is_embedding_model)
+        .map(|model| model.id)
+        .collect())
+}
+
 /// Imports a local model file into the library with `provenance: local` (external file is never deleted).
 #[tauri::command]
 pub async fn models_import_local(
@@ -60,9 +71,13 @@ pub fn models_delete(
     model_id: String,
     confirm: bool,
 ) -> Result<bool, AppError> {
-    if state.runtime.status().active_model_id.as_deref() == Some(model_id.as_str()) {
+    let slots = state.runtime.status().slots;
+    if slots
+        .iter()
+        .any(|slot| slot.active_model_id.as_deref() == Some(model_id.as_str()))
+    {
         return Err(AppError::invalid_input(
-            "Stop the currently running model in Playground before deleting it.",
+            "This model is running. Stop it on the AI Engine page before deleting it.",
         ));
     }
 

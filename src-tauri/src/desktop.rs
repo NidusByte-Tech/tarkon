@@ -98,13 +98,17 @@ pub fn apply_widget_shortcut(
     Ok(())
 }
 
-/// Tells every window when a running model has ended by itself.
-fn report_ended_models(app: tauri::AppHandle) {
+/// Tells every window what the commands cannot: that a model has begun to load, or that a running
+/// one has ended by itself.
+fn report_slot_changes(app: tauri::AppHandle) {
     tauri::async_runtime::spawn(async move {
+        let mut reported = app.state::<AppState>().runtime.slot_states();
         loop {
             tokio::time::sleep(std::time::Duration::from_secs(1)).await;
             let runtime = Arc::clone(&app.state::<AppState>().runtime);
-            if runtime.take_exit_report() {
+            let now = runtime.slot_states();
+            if now != reported {
+                reported = now;
                 let _ = app.emit("runtime:state", runtime.status());
             }
         }
@@ -179,7 +183,7 @@ pub fn run() {
             if let Some(window) = app.get_webview_window("main") {
                 adapters::window_chrome::apply_frameless_chrome(&window);
             }
-            report_ended_models(app.handle().clone());
+            report_slot_changes(app.handle().clone());
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -227,6 +231,7 @@ pub fn run() {
             commands::hf_token_set,
             commands::hf_token_remove,
             commands::models_list,
+            commands::models_embedding_ids,
             commands::models_import_local,
             commands::models_inspect_gguf,
             commands::models_delete,
@@ -237,6 +242,7 @@ pub fn run() {
             commands::offline_export,
             commands::offline_import,
             commands::runtime_status,
+            commands::runtime_memory,
             commands::runtime_backends,
             commands::runtime_rescan,
             commands::runtime_install_llama_cpp,

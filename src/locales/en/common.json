@@ -629,6 +629,33 @@
     "aiEngine": {
       "title": "AI Engine",
       "subtitle": "Local llama.cpp runtime, hardware acceleration dependencies, and setup verification.",
+      "modelsTitle": "Models in Memory",
+      "modelsBody": "Up to three models can run at the same time. They share the memory of this computer.",
+      "slots": {
+        "chat": {
+          "title": "Main Model",
+          "body": "Answers in the Playground, the widget, the LAN page and the Local API."
+        },
+        "second": {
+          "title": "Second Model",
+          "body": "Another chat model, loaded next to the main one."
+        },
+        "embedding": {
+          "title": "Embedding Model",
+          "body": "Turns text into vectors."
+        }
+      },
+      "slotEmpty": "Empty",
+      "noChatModel": "No other chat model is installed.",
+      "noEmbeddingModel": "No embedding model is installed.",
+      "needGpu": "≈ {{size}} graphics memory",
+      "needRam": "≈ {{size}} main memory",
+      "memoryGpu": "Graphics Memory",
+      "memoryRam": "Main Memory",
+      "memoryUsable": "{{usable}} of {{total}} free for a model",
+      "memoryUsableEstimate": "{{usable}} of {{total}} free for a model (estimate)",
+      "memoryOther": "Other programs and reserve",
+      "memoryFree": "Free for a model",
       "coreCardTitle": "Local Inference Engine (llama.cpp)",
       "coreCardBody": "Tarkon uses a local llama-server binary to run GGUF models privately on your device. Install automatically in one click or scan for a manually installed binary.",
       "stateRunning": "Running",
@@ -804,7 +831,8 @@
   "quitDialog": {
     "title": "Quit Tarkon?",
     "body": "The following are still running. Quitting stops all of them and disconnects any connected clients.",
-    "modelRunning": "A loaded model is running",
+    "modelRunning_one": "A loaded model is running",
+    "modelRunning_other": "{{count}} loaded models are running",
     "apiServerRunning": "Local API server is on",
     "lanWebRunning": "LAN Web interface is being served",
     "downloadsActive_one": "{{count}} download in progress (will be cancelled)",
@@ -843,6 +871,14 @@
   },
   "errors": {
     "ipcTitle": "Operation Could Not Complete",
-    "unknown": "An unexpected error occurred."
+    "unknown": "An unexpected error occurred.",
+    "memoryTitle": "The Model Was Not Started: Not Enough Memory",
+    "memoryNeedGpu": "It needs about {{need}} of graphics memory, but only {{usable}} can be used.",
+    "memoryNeedRam": "It needs about {{need}} of main memory, but only {{usable}} can be used.",
+    "memoryUnknown": "It needs about {{need}} of memory, and how much is free is not known.",
+    "memoryRunning": "Running now: {{models}}. Stopping a running model makes room.",
+    "memoryProcessor": "It fits into main memory and can run on the processor, which is much slower.",
+    "memorySmaller": "Choose a smaller model or close other programs.",
+    "runOnProcessor": "Run on the Processor"
   }
 }

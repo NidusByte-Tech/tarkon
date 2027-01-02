@@ -7,12 +7,21 @@ import i18n from "@/lib/i18n";
 import type { QuitBlockers } from "@/lib/ipc/types";
 
 const NOTHING: QuitBlockers = {
-  modelRunning: false,
-  activeModelId: null,
+  runningModels: [],
   apiServerRunning: false,
   lanWebRunning: false,
   activeDownloads: 0,
 };
+
+const MODEL: QuitBlockers["runningModels"][number] = {
+  slot: "chat",
+  modelId: "a",
+};
+const NAMES: Record<string, string> = {
+  a: "org/model-GGUF",
+  b: "org/embedding-GGUF",
+};
+const modelName = (id: string) => NAMES[id] ?? id;
 
 describe("QuitConfirmDialog", () => {
   beforeEach(async () => {
@@ -22,8 +31,8 @@ describe("QuitConfirmDialog", () => {
   it("lists only the work that is actually running", () => {
     render(
       <QuitConfirmDialog
-        blockers={{ ...NOTHING, modelRunning: true, lanWebRunning: true }}
-        activeModelLabel="org/model-GGUF"
+        blockers={{ ...NOTHING, runningModels: [MODEL], lanWebRunning: true }}
+        modelName={modelName}
         busy={false}
         onCancel={vi.fn()}
         onConfirm={vi.fn()}
@@ -40,13 +49,36 @@ describe("QuitConfirmDialog", () => {
     expect(screen.queryByText(/download/i)).toBeNull();
   });
 
+  it("names every model that would be stopped", () => {
+    render(
+      <QuitConfirmDialog
+        blockers={{
+          ...NOTHING,
+          runningModels: [
+            MODEL,
+            { slot: "second", modelId: null },
+            { slot: "embedding", modelId: "b" },
+          ],
+        }}
+        modelName={modelName}
+        busy={false}
+        onCancel={vi.fn()}
+        onConfirm={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("3 loaded models are running")).toBeInTheDocument();
+    expect(screen.getByText("org/model-GGUF")).toBeInTheDocument();
+    expect(screen.getByText("org/embedding-GGUF")).toBeInTheDocument();
+  });
+
   it("confirms, cancels, and closes on Escape", async () => {
     const onCancel = vi.fn();
     const onConfirm = vi.fn();
     render(
       <QuitConfirmDialog
         blockers={{ ...NOTHING, apiServerRunning: true, activeDownloads: 2 }}
-        activeModelLabel={null}
+        modelName={modelName}
         busy={false}
         onCancel={onCancel}
         onConfirm={onConfirm}
@@ -66,8 +98,8 @@ describe("QuitConfirmDialog", () => {
   it("disables both buttons while services are being stopped", () => {
     render(
       <QuitConfirmDialog
-        blockers={{ ...NOTHING, modelRunning: true }}
-        activeModelLabel={null}
+        blockers={{ ...NOTHING, runningModels: [MODEL] }}
+        modelName={modelName}
         busy
         onCancel={vi.fn()}
         onConfirm={vi.fn()}

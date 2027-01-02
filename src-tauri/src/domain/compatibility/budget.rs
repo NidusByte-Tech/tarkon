@@ -24,7 +24,8 @@ impl MemoryNeed {
         }
     }
 
-    fn in_ram(self) -> Self {
+    /// The same need when GPU and processor share main memory.
+    pub fn in_ram(self) -> Self {
         Self {
             gpu_bytes: 0,
             ram_bytes: self.total(),
@@ -219,6 +220,56 @@ fn check_memory(start: &PlannedStart, asked_for_gpu: bool) -> StartCheck {
     }
 }
 
+/// A memory that all models share, and what is left of it for a further one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MemoryPool {
+    pub place: MemoryPlace,
+    pub total_bytes: u64,
+    pub usable_bytes: u64,
+    /// See [`MemoryShortage::estimated`].
+    pub estimated: bool,
+}
+
+/// The same numbers that [`check_start`] would use now. A memory of unknown size is left out.
+pub fn memory_pools(
+    reading: &MemoryReading,
+    running: MemoryNeed,
+    loading: MemoryNeed,
+) -> Vec<MemoryPool> {
+    let now = PlannedStart {
+        need: MemoryNeed::default(),
+        reading,
+        replaced: MemoryNeed::default(),
+        loading,
+        running,
+        only_model: false,
+    };
+    let gpu_total = reading
+        .gpus
+        .iter()
+        .try_fold(0u64, |sum, gpu| Some(sum.saturating_add(gpu.total_bytes?)))
+        .filter(|total| *total > 0);
+    let gpu = gpu_total
+        .zip(now.usable_gpu())
+        .map(|(total_bytes, (usable_bytes, estimated))| MemoryPool {
+            place: MemoryPlace::Gpu,
+            total_bytes,
+            usable_bytes,
+            estimated,
+        });
+    let ram = reading
+        .ram_total_bytes
+        .zip(now.free_ram())
+        .map(|(total_bytes, free)| MemoryPool {
+            place: MemoryPlace::Ram,
+            total_bytes,
+            usable_bytes: free.saturating_sub(ram_reserve_bytes(reading.ram_total_bytes)),
+            estimated: reading.ram_free_bytes.is_none(),
+        });
+    gpu.into_iter().chain(ram).collect()
+}
+
 impl PlannedStart<'_> {
     /// GPU memory the new model can use, and whether that is an estimate.
     fn usable_gpu(&self) -> Option<(u64, bool)> {
@@ -402,6 +453,45 @@ mod tests {
             ..start(gpu(MODEL), &reading)
         };
         assert_eq!(check_start(&after), StartCheck::Fits);
+    }
+
+    #[test]
+    fn pools_show_what_a_further_model_could_use() {
+        let pool = |place, total, usable_bytes, estimated| MemoryPool {
+            place,
+            total_bytes: total,
+            usable_bytes,
+            estimated,
+        };
+        let main = pool(MemoryPlace::Ram, 32 * GIB, 24 * GIB - 32 * GIB / 7, false);
+        let none = MemoryNeed::default();
+        // A loaded model is already part of the reading, one that loads is not.
+        assert_eq!(
+            memory_pools(&reading(24 * GIB, Some(6 * GIB)), gpu(GIB), gpu(2 * GIB)),
+            [
+                pool(
+                    MemoryPlace::Gpu,
+                    8 * GIB,
+                    4 * GIB - GPU_RESERVE_BYTES,
+                    false
+                ),
+                main
+            ]
+        );
+        // Free GPU memory is not reported: what Tarkon's own models leave over.
+        assert_eq!(
+            memory_pools(&reading(24 * GIB, None), gpu(3 * GIB), none),
+            [
+                pool(MemoryPlace::Gpu, 8 * GIB, 5 * GIB - GPU_RESERVE_BYTES, true),
+                main
+            ]
+        );
+        let unknown_gpu = MemoryReading {
+            gpus: Vec::new(),
+            ..reading(24 * GIB, None)
+        };
+        assert_eq!(memory_pools(&unknown_gpu, none, none), [main]);
+        assert_eq!(memory_pools(&MemoryReading::default(), none, none), []);
     }
 
     #[test]

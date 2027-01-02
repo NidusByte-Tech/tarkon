@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::domain::compatibility::MemoryShortage;
+use crate::domain::compatibility::{MemoryNeed, MemoryShortage};
 use crate::domain::{AccelerationBackend, HardwareSnapshot, RuntimeProfile};
 
 /// One place for a running model (ADR-0007). Each slot has its own process, state and error.
@@ -35,6 +35,26 @@ pub struct InsufficientMemoryDetails {
     pub loaded_models: Vec<LoadedModel>,
 }
 
+/// What happens in one slot.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SlotStatus {
+    pub slot: ModelSlot,
+    pub state: RuntimeState,
+    pub active_model_id: Option<String>,
+    pub active_engine_id: Option<String>,
+    pub active_engine_name: Option<String>,
+    pub port: Option<u16>,
+    pub backend: AccelerationBackend,
+    pub config: Option<RuntimeConfig>,
+    /// Estimated when the model was started.
+    pub need: Option<MemoryNeed>,
+    pub last_error: Option<String>,
+    pub oom_detected: bool,
+    pub suggested_fallback: Option<String>,
+    pub preflight_memory_warning: Option<String>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RuntimeState {
@@ -62,6 +82,7 @@ pub struct RuntimeConfig {
     pub lora_path: Option<String>,
 }
 
+/// The engine, and the main model in the `chat` slot. `slots` describes all of them.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RuntimeStatusSnapshot {
@@ -84,6 +105,9 @@ pub struct RuntimeStatusSnapshot {
     pub suggested_fallback: Option<String>,
     #[serde(default)]
     pub preflight_memory_warning: Option<String>,
+    /// In the order of [`ModelSlot::ALL`].
+    #[serde(default)]
+    pub slots: Vec<SlotStatus>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
