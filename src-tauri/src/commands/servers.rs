@@ -11,12 +11,18 @@ pub fn api_server_status(state: State<'_, AppState>) -> Result<ApiServerStatus, 
 /// Starts the loopback-only (127.0.0.1) Local API gateway with Bearer auth and rate limiting.
 #[tauri::command]
 pub async fn api_server_start(
+    app: AppHandle,
     state: State<'_, AppState>,
     config: Option<ApiServerStartConfig>,
 ) -> Result<ApiServerStatus, AppError> {
+    let installed = Arc::new(move || models_list(app.state()).unwrap_or_default());
     state
         .api_gateway
-        .start(config.unwrap_or_default(), Arc::clone(&state.runtime))
+        .start(
+            config.unwrap_or_default(),
+            Arc::clone(&state.runtime),
+            installed,
+        )
         .await
 }
 

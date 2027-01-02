@@ -638,11 +638,11 @@
         },
         "second": {
           "title": "İkinci Model",
-          "body": "Ana modelin yanında yüklenen başka bir sohbet modeli."
+          "body": "Başka bir sohbet modeli. Programlar onu Yerel API'de adıyla seçer."
         },
         "embedding": {
           "title": "Embedding Modeli",
-          "body": "Metni vektörlere çevirir."
+          "body": "Yerel API'yi kullanan programlar için metni vektörlere çevirir."
         }
       },
       "slotEmpty": "Boş",
@@ -739,6 +739,9 @@
       "hideKey": "Gizle",
       "rotateKey": "Anahtarı Yenile",
       "exampleTitle": "OpenAI Uyumlu Uç Noktalar (/v1/models, /v1/chat/completions SSE, /v1/completions, /v1/embeddings)",
+      "modelsTitle": "Çalışan Modeller",
+      "modelsBody": "İsteğin \"model\" alanına bu adlardan birini yazın. Tarkon'un tanımadığı bir ad ana modele gider. Kurulu ama çalışmayan bir model 404 hatası verir.",
+      "noModels": "Çalışan model yok. AI Motoru sayfasından bir model başlatın.",
       "lanTitle": "İsteğe Bağlı Yerel Ağ (LAN) Web Arayüzü",
       "lanNotice": "Varsayılan kapalıdır. Açıldığında yalnızca özel yerel ağ IP'sine bağlanır (0.0.0.0 kullanılmaz) ve 6 haneli PIN + Bearer anahtarı zorunlu kılar.",
       "lanStartAction": "LAN Yayınını Başlat",

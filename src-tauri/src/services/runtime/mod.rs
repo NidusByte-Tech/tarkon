@@ -426,6 +426,12 @@ impl RuntimeSupervisor {
             port,
             &mut config,
         )?;
+        if launch.engine_id == RuntimeEngineId::LlamaCpp {
+            // Its answers name the model. Without an alias that would be the path of the file.
+            launch
+                .args
+                .extend(["--alias".to_string(), manifest.id.clone()]);
+        }
         if slot == ModelSlot::Embedding {
             launch.args.push("--embeddings".to_string());
         }

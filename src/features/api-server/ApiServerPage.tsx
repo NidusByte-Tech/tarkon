@@ -22,6 +22,7 @@ import type {
   ApiServerStartConfig,
   ApiServerStatus,
   LanWebStatus,
+  SlotStatus,
 } from "@/lib/ipc/types";
 
 type IntegrationTemplate = "curl" | "vscode" | "python" | "node";
@@ -39,6 +40,7 @@ const TEMPLATE_OPTIONS: readonly {
 interface ApiServerPageProps {
   section?: "all" | "api" | "lan";
   status: ApiServerStatus;
+  slots?: SlotStatus[];
   lanWebStatus?: LanWebStatus;
   onStart: (config: ApiServerStartConfig) => Promise<void>;
   onStop: () => Promise<void>;
@@ -51,6 +53,7 @@ interface ApiServerPageProps {
 export function ApiServerPage({
   section = "all",
   status,
+  slots = [],
   lanWebStatus,
   onStart,
   onStop,
@@ -70,6 +73,11 @@ export function ApiServerPage({
   const [copiedTemplate, setCopiedTemplate] = useState(false);
   const [lanPort, setLanPort] = useState(lanWebStatus?.port ?? 11436);
   const [copiedLanUrl, setCopiedLanUrl] = useState(false);
+  const [copiedModelId, setCopiedModelId] = useState<string | null>(null);
+
+  const runningModels = slots.flatMap(({ slot, state, activeModelId }) =>
+    state === "running" && activeModelId ? [{ slot, id: activeModelId }] : [],
+  );
 
   const parsedOrigins = originsInput
     .split(",")
@@ -478,6 +486,61 @@ export function ApiServerPage({
           <pre className="mt-2 overflow-x-auto rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 font-mono text-xs leading-relaxed text-[var(--text-secondary)]">
             {activeSnippet}
           </pre>
+        </div>
+
+        <div className="mt-5 border-t border-[var(--border-subtle)] pt-4">
+          <p className="text-xs font-medium text-[var(--text-muted)]">
+            {t("pages.apiServer.modelsTitle")}
+          </p>
+          <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
+            {runningModels.length > 0
+              ? t("pages.apiServer.modelsBody")
+              : t("pages.apiServer.noModels")}
+          </p>
+          {runningModels.length > 0 ? (
+            <ul className="mt-2 space-y-1.5">
+              {runningModels.map(({ slot, id }) => (
+                <li
+                  key={slot}
+                  className="flex items-center gap-3 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-xs"
+                >
+                  <span className="w-28 shrink-0 text-[var(--text-muted)]">
+                    {t(`pages.aiEngine.slots.${slot}.title`)}
+                  </span>
+                  <code
+                    title={id}
+                    className="min-w-0 flex-1 truncate font-mono text-[var(--text-primary)]"
+                  >
+                    {id}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(id);
+                      setCopiedModelId(id);
+                      window.setTimeout(() => setCopiedModelId(null), 1600);
+                    }}
+                    aria-label={`${t("actions.copy")}: ${id}`}
+                    className={`${BUTTON_SECONDARY_XS} shrink-0`}
+                  >
+                    {copiedModelId === id ? (
+                      <Check
+                        className="h-3 w-3 text-[var(--accent-primary)]"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <Copy className="h-3 w-3" aria-hidden="true" />
+                    )}
+                    <span>
+                      {copiedModelId === id
+                        ? t("actions.copied")
+                        : t("actions.copy")}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
         </div>
       </section>
       ) : null}

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiServerPage } from "@/features/api-server/ApiServerPage";
 import i18n from "@/lib/i18n";
-import type { ApiServerStatus } from "@/lib/ipc/types";
+import type { ApiServerStatus, SlotStatus } from "@/lib/ipc/types";
 
 const STOPPED_STATUS: ApiServerStatus = {
   running: false,
@@ -48,5 +48,53 @@ describe("ApiServerPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Rotate Key" }));
     expect(onRotate).toHaveBeenCalled();
+  });
+
+  it("lists the names of the running models for the model field", async () => {
+    const user = userEvent.setup();
+    const slot = (
+      name: SlotStatus["slot"],
+      state: SlotStatus["state"],
+      activeModelId: string | null,
+    ): SlotStatus => ({
+      slot: name,
+      state,
+      activeModelId,
+      activeEngineId: null,
+      activeEngineName: null,
+      port: null,
+      backend: "cpu",
+      config: null,
+      need: null,
+      lastError: null,
+      oomDetected: false,
+      suggestedFallback: null,
+      preflightMemoryWarning: null,
+    });
+    const page = (slots: SlotStatus[]) => (
+      <ApiServerPage
+        section="api"
+        status={STOPPED_STATUS}
+        slots={slots}
+        onStart={vi.fn()}
+        onStop={vi.fn()}
+        onRotateKey={vi.fn()}
+      />
+    );
+
+    const { rerender } = render(
+      page([
+        slot("chat", "running", "hf-main"),
+        slot("second", "loading", "hf-loading"),
+        slot("embedding", "running", "hf-vectors"),
+      ]),
+    );
+    expect(screen.getByText("Embedding Model")).toBeInTheDocument();
+    expect(screen.queryByText("hf-loading")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Copy: hf-vectors" }));
+    expect(await navigator.clipboard.readText()).toBe("hf-vectors");
+
+    rerender(page([slot("chat", "stopped", null)]));
+    expect(screen.getByText(/No model is running/)).toBeInTheDocument();
   });
 });

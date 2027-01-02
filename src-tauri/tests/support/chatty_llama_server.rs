@@ -2,6 +2,7 @@
 //! It writes before it answers, so it stops answering when nobody reads the log.
 //! The name of the model file decides how else it behaves: `broken` fails to load, `endless`
 //! never finishes loading, `crashing` ends at the first question, `vectors` needs `--embeddings`.
+//! An answer names the model by its alias.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
@@ -54,13 +55,18 @@ fn main() {
             continue;
         }
         let body = if first.starts_with("GET /health ") {
-            "{}"
+            "{}".to_string()
         } else {
             if model.contains("crashing") {
                 std::process::exit(4);
             }
             write_log(40);
-            "data: {\"choices\":[{\"delta\":{\"content\":\"done\"}}]}\n\ndata: [DONE]\n\n"
+            let name = format!("\"model\":\"{}\"", value("--alias"));
+            if first.starts_with("POST /v1/embeddings ") {
+                format!("{{{name},\"data\":[]}}")
+            } else {
+                format!("data: {{{name},\"choices\":[{{\"delta\":{{\"content\":\"done\"}}}}]}}\n\ndata: [DONE]\n\n")
+            }
         };
         let _ = write!(
             socket,

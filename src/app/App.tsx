@@ -1189,6 +1189,7 @@ export function App() {
           <ApiServerPage
             section="api"
             status={apiServerStatus}
+            slots={runtimeStatus.slots}
             lanWebStatus={lanWebStatus}
             onStart={handleStartApiServer}
             onStop={handleStopApiServer}
