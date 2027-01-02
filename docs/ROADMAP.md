@@ -78,7 +78,7 @@
   - `tarkon-cli models` — list, inspect, verify, or remove local models
   - `tarkon-cli pull <repo>` — resumable SHA-256-verified Hugging Face download
   - `tarkon-cli run <model>` — interactive terminal chat
-  - `tarkon-cli serve` — headless loopback (or opt-in LAN) OpenAI-compatible server *(not built; planned for `v1.3.2`)*
+  - `tarkon-cli serve` — headless loopback (or opt-in LAN) OpenAI-compatible server *(not part of this version; planned for `v1.4.0`)*
   - `tarkon-cli backup` — export/import workspace archives
 
 ---
@@ -98,9 +98,9 @@
 | **`v1.1.0`** | *(Released — `v1.1.3`)* **Hardware Intelligence** — quant-aware & exact GGUF KV-cache modeling, multi-GPU tensor-split VRAM aggregation, exact `--n-gpu-layers` offload estimation, max safe context calculation, snapshot freshness TTL, and Memory Compatibility breakdown tooltips |
 | **`v1.2.0`** | **Multi-Backend Inference** *(Released — `v1.2.5`)* — unified `RuntimeSupervisor` adapters for `ONNX Runtime GenAI` and Apple Silicon `MLX` alongside `llama.cpp`, per-engine setup guides, and opt-in floating Spotlight chat widget |
 | **`v1.3.0`** | **Documents, Local Tools & Model Comparison** *(Released)* — keyword-based knowledge sources, local tools with per-call approval, side-by-side comparison, chat history management, global widget shortcut, download queue |
-| **`v1.3.1`** | **Fixes** *(Current)* — backup and widget gaps found after `v1.3.0`, manual QA of features that shipped untested in the real app |
-| **`v1.3.2`** | **Server Engine** — `tarkon-cli serve`: one model as a service on a Linux server, installable by OTAVYA |
-| **`v1.4.0`** | **Foundation** — several model processes at once, SQLite storage, structured messages, end-to-end tests |
+| **`v1.3.1`** | **Fixes** *(Released)* — backup and widget gaps found after `v1.3.0`, manual QA of features that shipped untested in the real app |
+| **`v1.3.2`** | **Fix** *(Current)* — a running model no longer stops answering after many messages |
+| **`v1.4.0`** | **Server Engine & Foundation** — `tarkon-cli serve`: one model as a service on a Linux server, installable by OTAVYA; several model processes at once, SQLite storage, structured messages, end-to-end tests |
 | **`v1.5.0`** | **Local Knowledge** — PDF/DOCX, embeddings, hybrid retrieval, collections, openable citations |
 | **`v1.6.0`** | **Tools & MCP** — native tool calls, permission-gated MCP servers |
 | **`v1.7.0`** | **Auto Optimization** — measured tuning of GPU layers, context and batch size |
@@ -125,8 +125,7 @@ Three limits in the current code block most of the later work:
 
 ### Dependencies
 
-- `v1.3.1` depends on nothing and can start now.
-- `v1.3.2` depends on nothing and can swap order with `v1.3.1`. OTAVYA's install engine, planned for June 2027, needs it by the end of March 2027.
+- OTAVYA's install engine, planned for June 2027, needs the server engine, so `v1.4.0` has to be released before then.
 - `v1.5` and `v1.6` both need `v1.4`, but not each other; their order can be swapped.
 - `v1.7` needs only the process slots and memory budget from `v1.4`.
 - `v1.8` depends on the result of its own spike.
@@ -143,7 +142,7 @@ Three limits in the current code block most of the later work:
 
 **Done when:** a backup restores knowledge sources, the widget shows no marker text, and each item above has a recorded result in `docs/support-matrix.md` or a fix.
 
-### `v1.3.2` — Server Engine
+### `v1.4.0` — Server Engine
 
 Runs one local model as a service, with no desktop session. OTAVYA installs it on customer servers, so it follows the [OTAVYA component contract](https://github.com/NidusByte-Tech/otavya/blob/main/docs/COMPONENT_CONTRACT.md) (draft).
 
@@ -223,7 +222,7 @@ These belong to the Project Owner. The recommendations are proposals.
 | **OpenRouter** ([ADR-0005](adr/0005-opt-in-openrouter-integration.md), Proposed): conflicts with the "no cloud inference" rule in `AGENTS.md` | Any work on it | Drop it and reject the ADR; fully local is the clearest difference to other apps |
 | **SQLite**: ADR-0006 is still Proposed | `v1.4.0` | Accept ADR-0006 for `v1.3`, then approve a new ADR for the move |
 | **Code signing**: Windows needs a certificate; the macOS pipeline is wired but needs Apple credentials | Ideally `v1.4.0` | Settle it early; unsigned installers show warnings to new users |
-| **Linux and macOS testing**: inference is `unverified` on real hardware | Linux: `v1.3.2`; macOS: `v1.4.0` | Find one test machine each, or label these platforms beta |
+| **Linux and macOS testing**: inference is `unverified` on real hardware | `v1.4.0` | Find one test machine each, or label these platforms beta |
 
 ---
 

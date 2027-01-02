@@ -4,6 +4,8 @@ All notable changes to **Tarkon (by NidusByte)** are documented in this file.
 
 ## [Unreleased]
 
+## [1.3.2] — Models Keep Answering (2027-01-02)
+
 ### Fixed
 - **Model Stopped Answering After Many Messages:** A running model could stop answering until it was stopped and started again, in the Playground, the widget, the Local API and the LAN page. Tarkon did not read the log of the engine, which waits once its log is full.
 - **Reason of a Failed Start:** When an engine wrote a long log before it failed, Tarkon reported a timeout after 30 seconds. It now shows the last message of the engine at once.
