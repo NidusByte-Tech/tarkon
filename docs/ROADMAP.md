@@ -98,7 +98,8 @@
 | **`v1.1.0`** | *(Released — `v1.1.3`)* **Hardware Intelligence** — quant-aware & exact GGUF KV-cache modeling, multi-GPU tensor-split VRAM aggregation, exact `--n-gpu-layers` offload estimation, max safe context calculation, snapshot freshness TTL, and Memory Compatibility breakdown tooltips |
 | **`v1.2.0`** | **Multi-Backend Inference** *(Released — `v1.2.5`)* — unified `RuntimeSupervisor` adapters for `ONNX Runtime GenAI` and Apple Silicon `MLX` alongside `llama.cpp`, per-engine setup guides, and opt-in floating Spotlight chat widget |
 | **`v1.3.0`** | **Documents, Local Tools & Model Comparison** *(Released)* — keyword-based knowledge sources, local tools with per-call approval, side-by-side comparison, chat history management, global widget shortcut, download queue |
-| **`v1.3.1`** | **Fixes** *(Current)* — backup and widget gaps found after `v1.3.0`, manual QA of features that shipped untested in the real app |
+| **`v1.3.1`** | **Fixes** *(Released)* — backup and widget gaps found after `v1.3.0`, manual QA of features that shipped untested in the real app |
+| **`v1.3.2`** | **Fix** *(Current)* — a running model no longer stops answering after many messages |
 | **`v1.4.0`** | **Server Engine & Foundation** — `tarkon-cli serve` (built): one model as a service on a Linux server, installable by OTAVYA; several model processes at once, SQLite storage, structured messages, end-to-end tests |
 | **`v1.5.0`** | **Local Knowledge** — PDF/DOCX, embeddings, hybrid retrieval, collections, openable citations |
 | **`v1.6.0`** | **Tools & MCP** — native tool calls, permission-gated MCP servers |
@@ -110,7 +111,7 @@
 
 ## Development Plan After `v1.3.0`
 
-*Written 2026-12-22. Updated 2027-01-01: `v1.3.1` is released. The server engine, first planned as `v1.3.2`, is built and ships in `v1.4.0`; everything else is planned.*
+*Written 2026-12-22. Updated 2027-01-02: `v1.3.1` and `v1.3.2` are released. The server engine, first planned as `v1.3.2`, is built and ships in `v1.4.0`; everything else is planned.*
 
 ### Why a foundation release comes first
 

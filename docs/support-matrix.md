@@ -1,6 +1,6 @@
 # Tarkon Platform & Backend Support Matrix
 
-> Last updated: 2027-01-01 (`v1.3.1` released; Server Engine on `main`, planned for `v1.4.0`)
+> Last updated: 2027-01-02 (`v1.3.2` — Models Keep Answering; Server Engine on `main`, planned for `v1.4.0`)
 
 Untested platform, hardware, or GPU backend combinations are explicitly marked **`unverified`**. CI build success alone does not verify real-hardware GPU inference performance. Unsigned bundles are never advertised as signed.
 
@@ -41,6 +41,7 @@ Run on 2026-12-22 on one Windows 11 x64 machine (RTX 5060) with a development bu
 | Tool call display in the widget | `unverified` in the app; the question shown for tool results is unit-tested |
 | Download queue, priority and speed limit | Tested in code against a loopback server; `unverified` with real downloads |
 | Published Windows installer, in-app update from `v1.2.5` | `unverified` |
+| 300 answers in a row from one running model | Works with `llama-server` build 13171 on 2027-01-02, run through the runtime code, not in the application window. Before the fix, an engine started the same way stopped after 123 |
 
 ## Server Engine
 
