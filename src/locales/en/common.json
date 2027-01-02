@@ -388,7 +388,7 @@
       "selectModel": "Select Model",
       "profileLabel": "Execution Profile",
       "startModel": "Start Model",
-      "startingModel": "Starting...",
+      "cancelStart": "Cancel Loading",
       "stopModel": "Stop Model",
       "clearChat": "Clear Chat",
       "oomTitle": "Out of Memory (OOM) Detected",

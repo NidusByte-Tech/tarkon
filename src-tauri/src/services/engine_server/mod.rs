@@ -154,7 +154,7 @@ pub async fn serve(
         }
     }
     connections.shutdown().await;
-    runtime.stop().await;
+    drop(runtime);
     if result.is_ok() {
         log(format_args!("stopped"));
     }

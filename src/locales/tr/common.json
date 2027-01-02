@@ -388,7 +388,7 @@
       "selectModel": "Model Seç",
       "profileLabel": "Çalıştırma Profili",
       "startModel": "Modeli Başlat",
-      "startingModel": "Başlatılıyor...",
+      "cancelStart": "Yüklemeyi İptal Et",
       "stopModel": "Modeli Durdur",
       "clearChat": "Sohbeti Temizle",
       "oomTitle": "Bellek Yetersizliği (OOM) Algılandı",

@@ -1,33 +1,24 @@
 //! The `llama-server` process owned by `tarkon-cli serve`.
 
-use std::collections::VecDeque;
 use std::ffi::OsString;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
-use std::sync::{Arc, Mutex};
+use std::process::Command;
 use std::time::Duration;
-
-use tokio::io::{AsyncBufReadExt, BufReader};
-use tokio::process::{Child, Command};
 
 use super::options::ServeOptions;
 use crate::adapters::llama_cpp::{pick_loopback_port, LOOPBACK_HOST};
 use crate::security::csprng_hex_token;
-
-const KEPT_LOG_LINES: usize = 15;
+use crate::services::runtime::process::EngineProcess;
 
 pub(super) struct RuntimeProcess {
-    child: Child,
+    process: EngineProcess,
     pub port: u16,
     /// Known only to this process and `llama-server`, so that other local users cannot go
     /// around the public port, its key and its limits.
     pub key: String,
     key_file: PathBuf,
-    /// Last lines of `llama-server` while it loads, to explain a failed start. Emptied and
-    /// closed once it is ready, because later lines could describe requests.
-    log: Arc<Mutex<Option<VecDeque<String>>>>,
 }
 
 impl RuntimeProcess {
@@ -53,83 +44,46 @@ impl RuntimeProcess {
                 port,
                 &key_file,
             ))
-            .current_dir(&state_dir)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::piped())
-            .kill_on_drop(true);
+            .current_dir(&state_dir);
         // Settings come from the arguments above only.
         for (name, _) in std::env::vars_os() {
             if name.to_string_lossy().starts_with("LLAMA_") {
                 command.env_remove(name);
             }
         }
-        #[cfg(windows)]
-        command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
 
-        let mut child = command.spawn().map_err(|e| {
+        let process = EngineProcess::spawn(&mut command).map_err(|e| {
             let _ = fs::remove_file(&key_file);
             format!("llama-server cannot be started: {e}")
         })?;
-        #[cfg(windows)]
-        if let Some(handle) = child.raw_handle() {
-            crate::adapters::child_lifetime::end_with_this_process(handle);
-        }
-
-        let log = Arc::new(Mutex::new(Some(VecDeque::new())));
-        if let Some(stderr) = child.stderr.take() {
-            let log = Arc::clone(&log);
-            tokio::spawn(async move {
-                let mut reader = BufReader::new(stderr);
-                let mut line = Vec::new();
-                // Reads until the end even when nothing is kept: a full pipe would block the child.
-                while matches!(reader.read_until(b'\n', &mut line).await, Ok(n) if n > 0) {
-                    if let Some(lines) = log.lock().ok().as_mut().and_then(|l| l.as_mut()) {
-                        if lines.len() == KEPT_LOG_LINES {
-                            lines.pop_front();
-                        }
-                        lines.push_back(String::from_utf8_lossy(&line).trim_end().to_string());
-                    }
-                    line.clear();
-                }
-            });
-        }
 
         Ok(Self {
-            child,
+            process,
             port,
             key,
             key_file,
-            log,
         })
     }
 
     /// Resolves when `llama-server` ends by itself, with a message that explains it.
     pub async fn ended(&mut self) -> String {
-        let status = match self.child.wait().await {
-            Ok(status) => status.to_string(),
-            Err(e) => e.to_string(),
-        };
-        // Lets the reader task take the last lines out of the pipe.
-        tokio::time::sleep(Duration::from_millis(100)).await;
-        let mut message = format!("llama-server ended ({status}).");
-        if let Ok(Some(lines)) = self.log.lock().as_deref() {
-            for line in lines {
-                message.push_str("\n  llama-server: ");
-                message.push_str(line);
+        let status = loop {
+            match self.process.exit() {
+                Some(status) => break status,
+                None => tokio::time::sleep(Duration::from_millis(50)).await,
             }
+        };
+        let mut message = format!("llama-server ended ({status}).");
+        for line in self.process.log().last_lines().lines() {
+            message.push_str("\n  llama-server: ");
+            message.push_str(line);
         }
         message
     }
 
+    /// Later lines of the log could describe requests.
     pub fn forget_log(&self) {
-        if let Ok(mut log) = self.log.lock() {
-            *log = None;
-        }
-    }
-
-    pub async fn stop(mut self) {
-        let _ = self.child.kill().await;
+        self.process.log().forget();
     }
 }
 

@@ -41,7 +41,7 @@ reqwest = { version = "0.12", default-features = false, features = ["json", "str
 hyper = { version = "1", features = ["http1", "server"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
 http-body-util = "0.1"
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "fs", "io-util", "net", "process", "signal", "sync"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "fs", "io-util", "net", "signal", "sync"] }
 url = "2"
 keyring = "3"
 sha2 = "0.10"
@@ -68,7 +68,7 @@ windows-sys = { version = "0.61", features = [
 name = "fake-llama-server"
 path = "tests/support/fake_llama_server.rs"
 
-# Stands in for `llama-server` in `tests/runtime.rs` and writes a long log. Never shipped.
+# Stands in for `llama-server` in `tests/runtime.rs`. Never shipped.
 [[example]]
 name = "chatty-llama-server"
 path = "tests/support/chatty_llama_server.rs"

@@ -1,5 +1,7 @@
 //! A stand-in for `llama-server` that writes a long log, as the real one does over time.
 //! It writes before it answers, so it stops answering when nobody reads the log.
+//! The name of the model file decides how else it behaves: `broken` fails to load, `endless`
+//! never finishes loading, `crashing` ends at the first question.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
@@ -20,7 +22,8 @@ fn main() {
         std::process::exit(9);
     });
     let value = |name: &str| args[args.iter().position(|a| a == name).unwrap() + 1].clone();
-    if value("-m").contains("broken") {
+    let model = value("-m");
+    if model.contains("broken") {
         write_log(LONG_LOG_LINES);
         eprintln!("chatty: failed to allocate the model");
         std::process::exit(3);
@@ -41,9 +44,16 @@ fn main() {
             }
         }
         let _ = reader.read_exact(&mut vec![0; length]);
+        if model.contains("endless") {
+            let _ = write!(socket, "HTTP/1.1 503 Loading\r\nContent-Length: 0\r\n\r\n");
+            continue;
+        }
         let body = if first.starts_with("GET /health ") {
             "{}"
         } else {
+            if model.contains("crashing") {
+                std::process::exit(4);
+            }
             write_log(40);
             "data: {\"choices\":[{\"delta\":{\"content\":\"done\"}}]}\n\ndata: [DONE]\n\n"
         };

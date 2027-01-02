@@ -11,7 +11,7 @@ const LONGEST_LINE: u64 = 8 * 1024;
 
 /// An engine waits when the pipe of its log is full, and then answers no more requests. The log
 /// is therefore read until the process ends, even when nothing of it is kept.
-pub(super) struct EngineLog {
+pub(crate) struct EngineLog {
     /// Last lines while the model loads, to explain a failed start. `None` once it is ready,
     /// because later lines could describe requests.
     kept: Arc<Mutex<Option<VecDeque<String>>>>,
