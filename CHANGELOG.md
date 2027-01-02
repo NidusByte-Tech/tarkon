@@ -16,6 +16,7 @@ All notable changes to **Tarkon (by NidusByte)** are documented in this file.
 ### Fixed
 - **Failed Start Ended the Running Model:** Tarkon now checks the file, the engine and the memory first. The running model is stopped only when the new one can start.
 - **Crash of a Running Model:** When a model ends by itself, Tarkon now says so and offers to start it again. Before, it was still shown as running.
+- **Logo in the Taskbar:** The logo was drawn too flat and blurred in the taskbar and the tray. It now has its right shape, in the simple form that stays readable at small sizes.
 - **Starting a Model While Another One Loads:** The first start ends at once. Before, it could stop the second model half a minute later.
 - **Model Left Running After Tarkon Closed (Windows):** `llama-server` could stay in memory after Tarkon had ended. Windows now ends it together with Tarkon, also after a crash or when Tarkon is ended from Task Manager.
 - **`tarkon-cli --version`** printed the help text. It now prints the version alone on the first line.

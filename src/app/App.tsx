@@ -309,7 +309,8 @@ export function App() {
 
     if (!isTauriRuntime()) return;
     let cancelled = false;
-    const size = 64;
+    // Windows shrinks it to 24 pixels for the taskbar and 16 for the tray, at 100 % scaling.
+    const size = Math.round(48 * window.devicePixelRatio);
     const img = new Image();
     img.onload = () => {
       if (cancelled) return;
@@ -318,37 +319,14 @@ export function App() {
       canvas.height = size;
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
-
-      // Crisp rounded badge matching active Ink/Paper theme with inverted goat mark
-      const r = 14;
-      ctx.beginPath();
-      ctx.moveTo(r, 0);
-      ctx.lineTo(size - r, 0);
-      ctx.quadraticCurveTo(size, 0, size, r);
-      ctx.lineTo(size, size - r);
-      ctx.quadraticCurveTo(size, size, size - r, size);
-      ctx.lineTo(r, size);
-      ctx.quadraticCurveTo(0, size, 0, size - r);
-      ctx.lineTo(0, r);
-      ctx.quadraticCurveTo(0, 0, r, 0);
-      ctx.closePath();
-      ctx.fillStyle = resolved === "dark" ? "#1F2426" : "#EAE8E3";
-      ctx.fill();
-
-      // Draw aspect-preserved SVG mark (1000x700 -> 52x36.4 centered)
-      const drawW = 52;
-      const drawH = Math.round(drawW * 0.7);
-      const dx = Math.round((size - drawW) / 2);
-      const dy = Math.round((size - drawH) / 2);
-      ctx.drawImage(img, dx, dy, drawW, drawH);
+      ctx.drawImage(img, 0, 0, size, size);
 
       const pixels = ctx.getImageData(0, 0, size, size).data;
       void ipcClient
         .windowSetIconRgba(Array.from(pixels), size, size)
         .catch(() => {});
     };
-    img.src =
-      resolved === "dark" ? "/brand/mark-dark.svg" : "/brand/mark-light.svg";
+    img.src = `/brand/icon-${resolved}.svg`;
 
     return () => {
       cancelled = true;
