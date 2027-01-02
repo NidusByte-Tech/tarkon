@@ -1,6 +1,7 @@
 //! Runtime supervision, inference streaming, and benchmark commands.
 
 use super::*;
+use crate::domain::ModelSlot;
 
 /// Returns current local runtime supervisor status.
 #[tauri::command(async)]
@@ -58,7 +59,11 @@ pub async fn runtime_start(
             .unwrap_or(AccelerationBackend::Cpu)
     };
 
-    let result = state.runtime.start_model(&manifest, config, backend).await;
+    let gpus = snapshot.map(|s| s.gpus).unwrap_or_default();
+    let result = state
+        .runtime
+        .start_model(ModelSlot::Chat, &manifest, config, backend, &gpus)
+        .await;
     let status = state.runtime.status();
     let _ = app.emit("runtime:state", &status);
     result
@@ -70,7 +75,7 @@ pub fn runtime_stop(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<RuntimeStatusSnapshot, AppError> {
-    let status = state.runtime.stop_model()?;
+    let status = state.runtime.stop_model(ModelSlot::Chat);
     let _ = app.emit("runtime:state", &status);
     Ok(status)
 }

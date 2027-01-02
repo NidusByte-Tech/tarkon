@@ -5,6 +5,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde::Deserialize;
 use sysinfo::{DiskKind, Disks, System};
 
+use crate::domain::compatibility::{GpuMemory, MemoryReading};
 use crate::domain::hardware::{classify_gpu_vendor, derive_capabilities};
 use crate::domain::{
     AccelerationBackend, Confidence, CpuInfo, DiskInfo, GpuInfo, GpuVendor, HardwareSnapshot,
@@ -206,7 +207,8 @@ pub fn parse_nvidia_smi_csv(stdout: &str) -> Vec<GpuInfo> {
             Some(parts[1].to_string())
         };
         let total_vram_bytes = parse_optional_mib_to_bytes(parts[2]);
-        let available_vram_bytes = parse_optional_mib_to_bytes(parts[3]);
+        // A full card has 0 MiB free. That is a reading, not a missing one.
+        let available_vram_bytes = parts[3].parse::<u64>().ok().map(|mib| mib * MIB_TO_BYTES);
 
         gpus.push(GpuInfo {
             name,
@@ -412,6 +414,55 @@ fn probe_nvidia_smi() -> Vec<GpuInfo> {
         return Vec::new();
     };
     parse_nvidia_smi_csv(&stdout)
+}
+
+/// Main memory and GPU memory at this moment, without the rest of a hardware scan.
+/// `known_gpus` are those of the last scan. They give the total where nothing reports what is free.
+pub fn read_memory(known_gpus: &[GpuInfo]) -> MemoryReading {
+    let mut sys = System::new();
+    sys.refresh_memory();
+    let (total, free) = (sys.total_memory(), sys.available_memory());
+    let (swap_total, swap_used) = (sys.total_swap(), sys.used_swap());
+    let (ram_total_bytes, ram_free_bytes) =
+        normalize_memory_readings(total, free, sys.used_memory());
+    let pressure = probe_memory_pressure(total, free, swap_total, swap_used)
+        .filter(|level| matches!(level.as_str(), "warn" | "critical"))
+        .map(|level| {
+            let gib = |bytes: u64| bytes as f64 / (1024 * MIB_TO_BYTES) as f64;
+            format!(
+                "System memory pressure is {level} (swap {:.1}/{:.1} GiB).",
+                gib(swap_used),
+                gib(swap_total)
+            )
+        });
+
+    let unified = has_unified_memory(known_gpus);
+    let mut gpus = if unified {
+        Vec::new()
+    } else {
+        probe_nvidia_smi()
+    };
+    if gpus.is_empty() && !unified {
+        gpus = known_gpus.to_vec();
+    }
+    MemoryReading {
+        ram_total_bytes,
+        ram_free_bytes,
+        unified,
+        gpus: gpus
+            .iter()
+            .map(|gpu| GpuMemory {
+                total_bytes: gpu.total_vram_bytes,
+                free_bytes: gpu.available_vram_bytes,
+            })
+            .collect(),
+        pressure,
+    }
+}
+
+fn has_unified_memory(gpus: &[GpuInfo]) -> bool {
+    (std::env::consts::OS == "macos" && std::env::consts::ARCH == "aarch64")
+        || gpus.iter().any(|gpu| gpu.unified_memory)
 }
 
 fn probe_gpus() -> Vec<GpuInfo> {
@@ -854,9 +905,7 @@ pub fn scan_system_hardware(target_path: Option<&Path>) -> HardwareSnapshot {
     let mem_details = probe_memory_details();
 
     let gpus = probe_gpus();
-    let is_unified_memory = (std::env::consts::OS == "macos"
-        && std::env::consts::ARCH == "aarch64")
-        || gpus.iter().any(|g| g.unified_memory);
+    let is_unified_memory = has_unified_memory(&gpus);
 
     let resolved_path = resolve_target_path(target_path);
     let target_disk = probe_target_disk(&resolved_path);
@@ -947,9 +996,11 @@ mod tests {
         let fixture = "\
 NVIDIA GeForce RTX 4070, 566.36, 12282, 10840
 NVIDIA RTX A2000, 566.36, [N/A], [N/A]
+NVIDIA GeForce RTX 5060, 595.79, 8151, 0
 ";
         let gpus = parse_nvidia_smi_csv(fixture);
-        assert_eq!(gpus.len(), 2);
+        assert_eq!(gpus.len(), 3);
+        assert_eq!(gpus[2].available_vram_bytes, Some(0));
 
         assert_eq!(gpus[0].name.as_deref(), Some("NVIDIA GeForce RTX 4070"));
         assert_eq!(gpus[0].vendor, GpuVendor::Nvidia);

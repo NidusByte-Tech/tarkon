@@ -1,6 +1,8 @@
 # ADR-0007: Model Slots and One Memory Budget
 
 - **Status:** Proposed — awaiting Project Owner sign-off
+- **Decided by the Project Owner (2027-01-02):** a further model that does not fit on the GPU is not started; the interface offers the processor (section 3)
+- **Still open:** status 404 for an installed model that is not running (section 5)
 - **Date:** 2027-01-02
 - **Deciders:** Project Owner
 
@@ -56,8 +58,8 @@ Each slot has its own process, port, state, error and recent log lines. The same
 
 Only one start is checked at a time, and the check comes before anything is stopped:
 
-1. **Need:** weights, conversation memory, compute buffer and overhead, as `evaluate_installed_gguf_plan` calculates them, for the settings that will really be used. Image and LoRA files are added.
-2. **Free:** measured at that moment, not taken from the hardware scan, which can be 30 seconds old. The need of models that are still loading is subtracted. If the start replaces a model in the same slot, that model's need is added back.
+1. **Need:** weights, conversation memory, compute buffer and overhead, as `evaluate_installed_gguf_plan` calculates them, for the settings that will really be used. Image and LoRA files are added. If only some layers go to the GPU, the rest counts as main memory.
+2. **Free:** measured at that moment, not taken from the hardware scan, which can be 30 seconds old. The need of models that are still loading is subtracted. If the start replaces a model in the same slot, that model's need is added back, but never more than the total minus what the other slots need.
 3. **Reserve:** the values used today: 512 MiB per GPU, and a seventh of main memory but at least 2 GiB.
 
 | Result | `chat` with no other model running | Every other start |
@@ -68,13 +70,15 @@ Only one start is checked at a time, and the check comes before anything is stop
 
 Tarkon never moves a model to the processor by itself, since that was about 16 times slower. A refused start leaves the running models untouched.
 
-**When free GPU memory is unknown.** Only `nvidia-smi` reports it. On other graphics cards the budget is the total minus what Tarkon's own models need, and the interface says that it is an estimate. If the total is unknown too, a further model can run only on the processor. On Apple Silicon there is one budget, main memory.
+The rules are in `domain/compatibility/budget.rs`, which only calculates. `RuntimeSupervisor` measures and keeps the slots.
+
+**When free GPU memory is unknown.** Only `nvidia-smi` reports it. On other graphics cards the budget is the total minus what Tarkon's own models need, and the interface says that it is an estimate. If the total is unknown too, a further model can run only on the processor, and the `chat` model alone is compared with main memory, as today. On Apple Silicon there is one budget, main memory.
 
 ### 4. Commands between the interface and Rust
 
 - `RuntimeStatusSnapshot` keeps its fields, which describe the `chat` slot, and gains `slots` and `memory`. Existing pages keep working and can move one at a time.
 - `runtime_start`, `runtime_stop`, `inference_generate` and `benchmark_run` take an optional `slot`; without it they mean `chat`.
-- New error code `INSUFFICIENT_MEMORY`, with the numbers as details, so that the text can be translated.
+- New error code `INSUFFICIENT_MEMORY`. Its details hold `InsufficientMemoryDetails` as JSON: the shortage, and the loaded models that could be stopped. The interface can then show a translated text and the offer to use the processor.
 - `QuitBlockers` lists every running model. Quitting stops all slots. A model cannot be deleted while it runs in any slot.
 
 ### 5. Local API
@@ -103,7 +107,7 @@ One pull request per step; each leaves a working application.
 | Step | Content | Shown by |
 |---|---|---|
 | 1 | Shared process layer; faults 2, 3 and 5; cancel button while a model loads | Tests: a crash is reported once; stopping while loading; a start that was replaced |
-| 2 | Slots and budget in Rust | Tests for every row of the table in section 3, two starts at once, a replaced model, unknown GPU memory |
+| 2 | Slots, budget and the new error code in Rust. The application still uses only `chat` | Tests for every row of the table in section 3, two starts at once, a replaced model, unknown GPU memory |
 | 3 | Commands, AI Engine page, quit and delete | Contract check, interface tests in both languages |
 | 4 | Local API routing and embeddings | Tests for every row of the table in section 5 |
 | 5 | Comparison with two loaded models | Interface tests, run in the real application |
@@ -115,7 +119,7 @@ Automated tests use the stand-in for `llama-server` from `tests/serve.rs`. Step 
 
 ## Consequences
 
-- The estimate decides whether a model may start. If it is too high, models are refused that would fit. Step 6 compares it with measured use before the release.
+- The estimate decides whether a model may start. If it is too high, models are refused that would fit. Step 6 compares it with measured use before the release. On the computer above, the 4B model was estimated at 5.0 GiB and used 4.3 GiB of GPU memory. A second copy was refused in under a second while the first kept its 78 tokens/s, also when the copy then ran on the processor.
 - Other programs can take memory after the check. Tarkon cannot prevent that.
 - Clients of the Local API that name an installed model which is not running get an error instead of another model's answer. This goes into the changelog.
 - `tarkon-cli serve` keeps one model and its behaviour; it only shares the process layer.

@@ -13,6 +13,8 @@ use crate::domain::{
 const GIB: u64 = 1024 * 1024 * 1024;
 const MIB: u64 = 1024 * 1024;
 const MIN_OS_RESERVE_BYTES: u64 = 2 * GIB;
+/// Left free on every GPU.
+const GPU_RESERVE_BYTES: u64 = 512 * MIB;
 const RUNTIME_OVERHEAD_BYTES: u64 = 384 * MIB;
 const DISK_STAGING_OVERHEAD_MIN: u64 = 512 * MIB;
 
@@ -424,12 +426,7 @@ pub fn evaluate_compatibility(
 
     let total_ram = snapshot.memory.total_bytes;
     let avail_ram = snapshot.memory.available_bytes.or(total_ram);
-    let mut ram_budget = avail_ram.map(|avail| {
-        let reserve = total_ram
-            .map(|t| (t / 7).max(MIN_OS_RESERVE_BYTES))
-            .unwrap_or(MIN_OS_RESERVE_BYTES);
-        avail.saturating_sub(reserve)
-    });
+    let mut ram_budget = avail_ram.map(|avail| avail.saturating_sub(ram_reserve_bytes(total_ram)));
 
     // Apply macOS Memory Pressure & Swap pressure scaling
     if let Some(level) = snapshot.memory.pressure_level.as_deref() {
@@ -501,7 +498,7 @@ pub fn evaluate_compatibility(
             .gpus
             .iter()
             .filter_map(|g| g.available_vram_bytes.or(g.total_vram_bytes))
-            .map(|v| v.saturating_sub(512 * MIB))
+            .map(|v| v.saturating_sub(GPU_RESERVE_BYTES))
             .filter(|&v| v > 0)
             .collect()
     };
@@ -1118,6 +1115,13 @@ fn evaluate_single_group(
     }
 }
 
+/// Main memory left to the system and other programs.
+fn ram_reserve_bytes(total_ram: Option<u64>) -> u64 {
+    total_ram.map_or(MIN_OS_RESERVE_BYTES, |total| {
+        (total / 7).max(MIN_OS_RESERVE_BYTES)
+    })
+}
+
 fn pct(used: u64, budget: u64) -> u64 {
     if budget == 0 {
         return u64::MAX;
@@ -1178,8 +1182,10 @@ pub fn build_installation_plan(
     }
 }
 
+mod budget;
 mod installed;
 
+pub use budget::*;
 pub use installed::*;
 
 #[cfg(test)]

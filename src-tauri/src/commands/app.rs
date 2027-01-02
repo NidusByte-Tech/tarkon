@@ -208,7 +208,9 @@ pub fn shutdown_services(state: &AppState) {
     state.downloads.cancel_paused_on_exit();
     let _ = state.lan_web.stop();
     let _ = state.api_gateway.stop();
-    let _ = state.runtime.stop_model();
+    for slot in crate::domain::ModelSlot::ALL {
+        state.runtime.stop_model(slot);
+    }
 }
 
 /// Brings the main window back from the tray or the taskbar and focuses it.
