@@ -89,6 +89,21 @@ pub fn estimate_exact_kv_cache_bytes(
     Some(per_token.saturating_mul(u64::from(context_tokens)))
 }
 
+/// Conversation memory and compute buffer, exact where the dimensions allow it.
+pub(super) fn kv_and_compute_bytes(
+    weight_bytes: u64,
+    quantization: Option<&str>,
+    dims: Option<&GgufArchitectureDims>,
+    context_tokens: u32,
+    kv_bytes_per_elem: u64,
+) -> (u64, u64) {
+    let (rough_kv, compute) =
+        estimate_kv_and_compute_bytes(Some(weight_bytes), quantization, context_tokens);
+    let exact_kv = dims
+        .and_then(|dims| estimate_exact_kv_cache_bytes(dims, context_tokens, kv_bytes_per_elem));
+    (exact_kv.unwrap_or(rough_kv), compute)
+}
+
 /// Evaluates an installed GGUF model with real header dimensions against live hardware,
 /// computing exact KV cache bytes, exact recommended `--n-gpu-layers`, and max safe context.
 pub fn evaluate_installed_gguf_plan(
@@ -101,11 +116,13 @@ pub fn evaluate_installed_gguf_plan(
     kv_cache_q8: bool,
 ) -> InstalledModelHardwarePlan {
     let kv_elem_bytes = if kv_cache_q8 { 1 } else { 2 };
-    let exact_kv = estimate_exact_kv_cache_bytes(dims, requested_context, kv_elem_bytes)
-        .unwrap_or_else(|| {
-            estimate_kv_and_compute_bytes(Some(weight_bytes), quantization, requested_context).0
-        });
-    let compute_buf = (256 + ((weight_bytes / GIB).min(32) * 16)) * MIB;
+    let (exact_kv, compute_buf) = kv_and_compute_bytes(
+        weight_bytes,
+        quantization,
+        Some(dims),
+        requested_context,
+        kv_elem_bytes,
+    );
     let working_set = weight_bytes
         .saturating_add(exact_kv)
         .saturating_add(compute_buf)
@@ -113,12 +130,7 @@ pub fn evaluate_installed_gguf_plan(
 
     let total_ram = snapshot.memory.total_bytes;
     let avail_ram = snapshot.memory.available_bytes.or(total_ram);
-    let ram_budget = avail_ram.map(|avail| {
-        let reserve = total_ram
-            .map(|t| (t / 7).max(MIN_OS_RESERVE_BYTES))
-            .unwrap_or(MIN_OS_RESERVE_BYTES);
-        avail.saturating_sub(reserve)
-    });
+    let ram_budget = avail_ram.map(|avail| avail.saturating_sub(ram_reserve_bytes(total_ram)));
 
     let discrete_vrams: Vec<u64> = if snapshot.memory.is_unified_memory {
         Vec::new()
@@ -127,7 +139,7 @@ pub fn evaluate_installed_gguf_plan(
             .gpus
             .iter()
             .filter_map(|g| g.available_vram_bytes.or(g.total_vram_bytes))
-            .map(|v| v.saturating_sub(512 * MIB))
+            .map(|v| v.saturating_sub(GPU_RESERVE_BYTES))
             .filter(|&v| v > 0)
             .collect()
     };
