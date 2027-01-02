@@ -34,7 +34,9 @@ import type {
   InstalledModelManifest,
   LanWebStatus,
   LicenseAcceptanceRecord,
+  MemoryPool,
   ModelPreferences,
+  ModelSlot,
   ModelUpdateCheckResult,
   OfflineExportResult,
   RecordLicenseAcceptanceInput,
@@ -339,6 +341,13 @@ export const ipcClient = {
     return invokeTyped<InstalledModelManifest[]>("models_list");
   },
 
+  async modelsEmbeddingIds(): Promise<string[]> {
+    if (!isTauriRuntime()) {
+      return [];
+    }
+    return invokeTyped<string[]>("models_embedding_ids");
+  },
+
   async modelsImportLocal(sourcePath: string): Promise<InstalledModelManifest> {
     if (!isTauriRuntime()) {
       throw desktopRuntimeRequiredError("Local GGUF import");
@@ -403,11 +412,19 @@ export const ipcClient = {
     return invokeTyped<RuntimeStatusSnapshot>("runtime_status");
   },
 
+  async runtimeMemory(): Promise<MemoryPool[]> {
+    if (!isTauriRuntime()) {
+      return [];
+    }
+    return invokeTyped<MemoryPool[]>("runtime_memory");
+  },
+
   async runtimeStart(
     modelId: string,
     profile: RuntimeProfile = "balanced",
     forceCpu = false,
     loraPath?: string | null,
+    slot: ModelSlot = "chat",
   ): Promise<RuntimeStatusSnapshot> {
     if (!isTauriRuntime()) {
       throw desktopRuntimeRequiredError("Local llama.cpp runtime execution");
@@ -417,14 +434,15 @@ export const ipcClient = {
       profile,
       forceCpu,
       loraPath: loraPath ?? null,
+      slot,
     });
   },
 
-  async runtimeStop(): Promise<RuntimeStatusSnapshot> {
+  async runtimeStop(slot: ModelSlot = "chat"): Promise<RuntimeStatusSnapshot> {
     if (!isTauriRuntime()) {
       throw desktopRuntimeRequiredError("Local llama.cpp runtime control");
     }
-    return invokeTyped<RuntimeStatusSnapshot>("runtime_stop");
+    return invokeTyped<RuntimeStatusSnapshot>("runtime_stop", { slot });
   },
 
   async runtimeRescan(): Promise<RuntimeStatusSnapshot> {

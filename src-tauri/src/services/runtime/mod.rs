@@ -23,16 +23,16 @@ use crate::adapters::llama_cpp::{
 };
 use crate::adapters::platform::read_memory;
 use crate::domain::compatibility::{
-    check_start, estimate_memory_need, MemoryNeed, MemoryPlace, MemoryReading, MemoryShortage,
-    ModelLoad, PlannedStart, StartCheck,
+    check_start, estimate_memory_need, memory_pools, MemoryNeed, MemoryPlace, MemoryPool,
+    MemoryReading, MemoryShortage, ModelLoad, PlannedStart, StartCheck,
 };
 use crate::domain::runtime::classify_runtime_error;
 use crate::domain::{
     AccelerationBackend, AppError, ArtifactFormat, ChatMessage, ErrorCode, GpuInfo,
     InferenceOptions, InstalledModelManifest, InsufficientMemoryDetails, LoadedModel, ModelSlot,
-    RuntimeConfig, RuntimeState, RuntimeStatusSnapshot,
+    RuntimeConfig, RuntimeState, RuntimeStatusSnapshot, SlotStatus,
 };
-use crate::services::gguf_inspect::inspect_gguf_file;
+use crate::services::gguf_inspect::{inspect_gguf_file, is_embedding_model};
 
 use process::EngineProcess;
 
@@ -64,8 +64,6 @@ struct Slot {
     oom_detected: bool,
     suggested_fallback: Option<String>,
     memory_warning: Option<String>,
-    /// The running model ended by itself and nobody was told yet.
-    exit_unreported: bool,
 }
 
 impl Slot {
@@ -78,7 +76,6 @@ impl Slot {
             oom_detected: false,
             suggested_fallback: None,
             memory_warning: None,
-            exit_unreported: false,
         }
     }
 
@@ -102,7 +99,6 @@ impl Slot {
         ));
         self.active = None;
         self.state = RuntimeState::Error;
-        self.exit_unreported = true;
     }
 
     /// Ends the process and keeps the reason.
@@ -218,12 +214,8 @@ impl RuntimeSupervisor {
         self.status()
     }
 
-    /// The state of the main model, in the `chat` slot.
+    /// The engine, the main model in the `chat` slot, and every slot.
     pub fn status(&self) -> RuntimeStatusSnapshot {
-        self.slot_status(ModelSlot::Chat)
-    }
-
-    pub fn slot_status(&self, slot: ModelSlot) -> RuntimeStatusSnapshot {
         let binary_path = locate_llama_server_binary(&self.runtimes_dir);
         let binary_version = binary_path.as_ref().and_then(|path| {
             if let Ok(mut guard) = self.cached_version.lock() {
@@ -240,38 +232,100 @@ impl RuntimeSupervisor {
             }
         });
 
-        self.with_slot(slot, |slot| {
+        let slots = ModelSlot::ALL.map(|slot| self.describe(slot, binary_path.is_some()));
+        let chat = slots[ModelSlot::Chat as usize].clone();
+        RuntimeStatusSnapshot {
+            state: chat.state,
+            active_model_id: chat.active_model_id,
+            active_engine_id: chat.active_engine_id,
+            active_engine_name: chat.active_engine_name,
+            port: chat.port,
+            backend: chat.backend,
+            binary_path: binary_path.map(|path| path.to_string_lossy().to_string()),
+            binary_version,
+            managed_runtime_dir: Some(
+                self.runtimes_dir
+                    .join("llama_cpp")
+                    .to_string_lossy()
+                    .to_string(),
+            ),
+            config: chat.config,
+            last_error: chat.last_error,
+            oom_detected: chat.oom_detected,
+            suggested_fallback: chat.suggested_fallback,
+            preflight_memory_warning: chat.preflight_memory_warning,
+            slots: slots.to_vec(),
+        }
+    }
+
+    pub fn slot_status(&self, slot: ModelSlot) -> SlotStatus {
+        self.describe(
+            slot,
+            locate_llama_server_binary(&self.runtimes_dir).is_some(),
+        )
+    }
+
+    fn describe(&self, name: ModelSlot, engine_found: bool) -> SlotStatus {
+        self.with_slot(name, |slot| {
             slot.notice_exit();
             let active = slot.active.as_ref();
             let state = match slot.state {
-                _ if binary_path.is_none() && active.is_none() => RuntimeState::NotInstalled,
+                _ if !engine_found && active.is_none() => RuntimeState::NotInstalled,
                 RuntimeState::NotInstalled => RuntimeState::Ready,
                 state => state,
             };
-            RuntimeStatusSnapshot {
+            SlotStatus {
+                slot: name,
                 state,
                 active_model_id: active.map(|proc| proc.model_id.clone()),
                 active_engine_id: active.map(|proc| proc.engine_id.as_str().to_string()),
                 active_engine_name: active.map(|proc| proc.engine_name.clone()),
                 port: active.map(|proc| proc.port),
                 backend: active.map_or(AccelerationBackend::Cpu, |proc| proc.backend),
-                binary_path: binary_path
-                    .as_ref()
-                    .map(|path| path.to_string_lossy().to_string()),
-                binary_version,
-                managed_runtime_dir: Some(
-                    self.runtimes_dir
-                        .join("llama_cpp")
-                        .to_string_lossy()
-                        .to_string(),
-                ),
                 config: active.map(|proc| proc.config.clone()),
+                need: active.map(|proc| proc.need),
                 last_error: slot.last_error.clone(),
                 oom_detected: slot.oom_detected,
                 suggested_fallback: slot.suggested_fallback.clone(),
                 preflight_memory_warning: slot.memory_warning.clone(),
             }
         })
+    }
+
+    /// The memory of this computer, measured now, as a further model would find it.
+    /// `gpus` are those of the last hardware scan.
+    pub fn memory(&self, gpus: &[GpuInfo]) -> Vec<MemoryPool> {
+        let reading = (self.read_memory)(gpus);
+        let (mut running, mut loading) = (MemoryNeed::default(), MemoryNeed::default());
+        for slot in ModelSlot::ALL {
+            self.with_slot(slot, |slot| {
+                if let Some(proc) = &slot.active {
+                    let sum = if proc.ready {
+                        &mut running
+                    } else {
+                        &mut loading
+                    };
+                    *sum = sum.plus(proc.need);
+                }
+            });
+        }
+        memory_pools(&reading, running, loading)
+    }
+
+    /// The running model of a slot that can answer messages.
+    pub fn chat_model(&self, slot: ModelSlot) -> Result<SlotStatus, AppError> {
+        if slot == ModelSlot::Embedding {
+            return Err(AppError::invalid_input(
+                "An embedding model turns text into vectors and cannot answer messages.",
+            ));
+        }
+        let status = self.slot_status(slot);
+        if status.state != RuntimeState::Running {
+            return Err(AppError::invalid_input(
+                "No local model is currently running. Start a model first.",
+            ));
+        }
+        Ok(status)
     }
 
     /// Starts the engine for an installed model on loopback `127.0.0.1` and waits until the model
@@ -287,7 +341,7 @@ impl RuntimeSupervisor {
         config: RuntimeConfig,
         backend: AccelerationBackend,
         gpus: &[GpuInfo],
-    ) -> Result<RuntimeStatusSnapshot, AppError> {
+    ) -> Result<SlotStatus, AppError> {
         let start = self.with_slot(slot, |slot| {
             slot.latest += 1;
             slot.notice_exit();
@@ -317,7 +371,7 @@ impl RuntimeSupervisor {
     }
 
     /// Ends the slot's model, whether it runs or still loads.
-    pub fn stop_model(&self, slot: ModelSlot) -> RuntimeStatusSnapshot {
+    pub fn stop_model(&self, slot: ModelSlot) -> SlotStatus {
         self.with_slot(slot, |slot| {
             slot.latest += 1;
             // Dropping the process ends it and waits for its end.
@@ -327,12 +381,15 @@ impl RuntimeSupervisor {
         self.slot_status(slot)
     }
 
-    /// True once after a running model has ended by itself. Its slot's status then describes it.
-    pub fn take_exit_report(&self) -> bool {
-        let mut slots = self.slots.lock().unwrap_or_else(|e| e.into_inner());
-        slots.iter_mut().fold(false, |any, slot| {
-            slot.notice_exit();
-            std::mem::take(&mut slot.exit_unreported) || any
+    /// State and model of every slot, cheap enough to look for changes all the time. Also notices
+    /// a model that has ended by itself.
+    pub fn slot_states(&self) -> [(RuntimeState, Option<String>); 3] {
+        ModelSlot::ALL.map(|slot| {
+            self.with_slot(slot, |slot| {
+                slot.notice_exit();
+                let model_id = slot.active.as_ref().map(|proc| proc.model_id.clone());
+                (slot.state, model_id)
+            })
         })
     }
 
@@ -354,9 +411,9 @@ impl RuntimeSupervisor {
                 "Model file no longer exists on disk.",
             ));
         }
-        if slot == ModelSlot::Embedding && manifest.format != ArtifactFormat::Gguf {
+        if slot == ModelSlot::Embedding && !is_embedding_model(manifest) {
             return Err(AppError::invalid_input(
-                "Only GGUF models can be used for embeddings.",
+                "This model cannot turn text into vectors. Choose an embedding model in GGUF format.",
             ));
         }
 
@@ -393,7 +450,7 @@ impl RuntimeSupervisor {
             launch,
             port,
             config,
-            need,
+            need: if reading.unified { need.in_ram() } else { need },
             warning,
         })
     }
@@ -466,6 +523,7 @@ impl RuntimeSupervisor {
     }
 
     /// Ends a start that did not pass its check. A model that runs in the slot stays untouched.
+    /// Missing memory is no fault of the slot: only the caller gets to know, with the details.
     fn refuse(
         &self,
         slot: ModelSlot,
@@ -478,13 +536,16 @@ impl RuntimeSupervisor {
                 return StartEnd::Overtaken;
             }
             if slot.active.is_none() {
-                let no_engine = error.code == ErrorCode::NotFound && format == ArtifactFormat::Gguf;
-                slot.state = if no_engine {
-                    RuntimeState::NotInstalled
-                } else {
-                    RuntimeState::Error
+                slot.state = match error.code {
+                    ErrorCode::InsufficientMemory => RuntimeState::Stopped,
+                    ErrorCode::NotFound if format == ArtifactFormat::Gguf => {
+                        RuntimeState::NotInstalled
+                    }
+                    _ => RuntimeState::Error,
                 };
-                slot.last_error = Some(error.message.clone());
+                if slot.state != RuntimeState::Stopped {
+                    slot.last_error = Some(error.message.clone());
+                }
             }
             StartEnd::Failed(error)
         })
@@ -595,16 +656,13 @@ impl RuntimeSupervisor {
     }
 
     /// Registers a cancellation token for an in-flight inference request.
-    pub fn register_inference_request(&self) -> (String, Arc<AtomicBool>, u16) {
+    pub fn register_inference_request(&self) -> (String, Arc<AtomicBool>) {
         let req_id = format!("inf-{}", self.next_seq());
         let flag = Arc::new(AtomicBool::new(false));
         if let Ok(mut guard) = self.cancel_flags.lock() {
             guard.insert(req_id.clone(), Arc::clone(&flag));
         }
-        let port = self.with_slot(ModelSlot::Chat, |slot| {
-            slot.active.as_ref().map_or(0, |proc| proc.port)
-        });
-        (req_id, flag, port)
+        (req_id, flag)
     }
 
     pub fn cancel_inference(&self, request_id: &str) -> bool {
@@ -634,11 +692,6 @@ impl RuntimeSupervisor {
     where
         F: FnMut(String),
     {
-        if port == 0 {
-            return Err(AppError::invalid_input(
-                "No local model is currently running. Start a model first.",
-            ));
-        }
         stream_chat_completion(&self.http, port, messages, options, cancel_flag, on_delta).await
     }
 }

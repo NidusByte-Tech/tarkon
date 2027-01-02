@@ -7,11 +7,13 @@ import { useTranslation } from "react-i18next";
 import { AppSidebar } from "@/app/AppSidebar";
 import { NAV_ITEMS, type NavRouteId } from "@/app/navigation";
 import { CommandPalette } from "@/components/CommandPalette";
+import { ErrorBanner } from "@/components/ErrorBanner";
 import { QuitConfirmDialog } from "@/components/QuitConfirmDialog";
 import { WindowControls } from "@/components/WindowControls";
 import { useChat } from "@/app/useChat";
 import { AboutPage } from "@/features/about/AboutPage";
 import { AiEnginePage } from "@/features/ai-engine/AiEnginePage";
+import type { StartingModels } from "@/features/ai-engine/ModelSlots";
 import { ApiServerPage } from "@/features/api-server/ApiServerPage";
 import { BenchmarkPage } from "@/features/benchmark/BenchmarkPage";
 import { DiscoverPage } from "@/features/discover/DiscoverPage";
@@ -40,6 +42,7 @@ import type {
   InstalledModelManifest,
   LanWebStatus,
   ModelPreferences,
+  ModelSlot,
   ModelUpdateCheckResult,
   OfflineExportResult,
   RuntimeBackendInfo,
@@ -86,6 +89,7 @@ export function App() {
   const [installedModels, setInstalledModels] = useState<
     InstalledModelManifest[]
   >([]);
+  const [embeddingModelIds, setEmbeddingModelIds] = useState<string[]>([]);
   const [downloadJobs, setDownloadJobs] = useState<DownloadJob[]>([]);
   const [runtimeStatus, setRuntimeStatus] = useState<RuntimeStatusSnapshot>({
     state: "not_installed",
@@ -98,8 +102,16 @@ export function App() {
     oomDetected: false,
     suggestedFallback: null,
   });
-  const [isStartingRuntime, setIsStartingRuntime] = useState(false);
-  const latestStartRef = useRef(0);
+  const [startingModels, setStartingModels] = useState<StartingModels>({});
+  const isStartingRuntime = startingModels.chat !== undefined;
+  const startCountRef = useRef(0);
+  const latestStartRef = useRef<Partial<Record<ModelSlot, number>>>({});
+  const failedStartRef = useRef<{
+    modelId: string;
+    profile: RuntimeProfile;
+    loraPath?: string | null;
+    slot: ModelSlot;
+  } | null>(null);
   const [isInstallingRuntime, setIsInstallingRuntime] = useState(false);
   const [modelPrefs, setModelPrefs] = useState<Record<string, ModelPreferences>>(
     {},
@@ -193,6 +205,19 @@ export function App() {
     launchAtLogin: false,
   }));
   const userModifiedSettingsRef = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+    void ipcClient
+      .modelsEmbeddingIds()
+      .then((ids) => {
+        if (active) setEmbeddingModelIds(ids);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [installedModels]);
 
   useEffect(() => {
     let active = true;
@@ -685,9 +710,11 @@ export function App() {
       profile: RuntimeProfile,
       forceCpu: boolean,
       loraPath?: string | null,
+      slot: ModelSlot = "chat",
     ) => {
-      const start = ++latestStartRef.current;
-      setIsStartingRuntime(true);
+      const start = ++startCountRef.current;
+      latestStartRef.current[slot] = start;
+      setStartingModels((prev) => ({ ...prev, [slot]: modelId }));
       setIpcError(null);
       try {
         const status = await ipcClient.runtimeStart(
@@ -695,15 +722,19 @@ export function App() {
           profile,
           forceCpu,
           loraPath,
+          slot,
         );
         setRuntimeStatus(status);
       } catch (err) {
+        failedStartRef.current = { modelId, profile, loraPath, slot };
         setIpcError(normalizeIpcError(err));
         const status = await ipcClient.runtimeStatus().catch(() => null);
         if (status) setRuntimeStatus(status);
       } finally {
         // An earlier start ends when a later one takes its place.
-        if (latestStartRef.current === start) setIsStartingRuntime(false);
+        if (latestStartRef.current[slot] === start) {
+          setStartingModels((prev) => ({ ...prev, [slot]: undefined }));
+        }
       }
     },
     [],
@@ -762,16 +793,26 @@ export function App() {
     [handleStartModel, setActiveSystemPrompt],
   );
 
-  const handleStopModel = useCallback(async () => {
-    setIpcError(null);
-    try {
-      const status = await ipcClient.runtimeStop();
-      setRuntimeStatus(status);
-      resetActiveRequest();
-    } catch (err) {
-      setIpcError(normalizeIpcError(err));
-    }
-  }, [resetActiveRequest]);
+  const handleStopModel = useCallback(
+    async (slot: ModelSlot = "chat") => {
+      setIpcError(null);
+      try {
+        const status = await ipcClient.runtimeStop(slot);
+        setRuntimeStatus(status);
+        if (slot === "chat") resetActiveRequest();
+      } catch (err) {
+        setIpcError(normalizeIpcError(err));
+      }
+    },
+    [resetActiveRequest],
+  );
+
+  const handleRunOnProcessor = useCallback(() => {
+    const failed = failedStartRef.current;
+    if (!failed) return;
+    const { modelId, profile, loraPath, slot } = failed;
+    void handleStartModel(modelId, profile, true, loraPath, slot);
+  }, [handleStartModel]);
 
   const handleInstallRuntime = useCallback(async () => {
     setIpcError(null);
@@ -961,9 +1002,11 @@ export function App() {
     };
   })();
 
-  const activeModelManifest = installedModels.find(
-    (m) => m.id === runtimeStatus.activeModelId,
-  );
+  const modelName = (modelId: string) =>
+    installedModels.find((m) => m.id === modelId)?.repoId ?? modelId;
+  const isEmbeddingModel = (model: InstalledModelManifest) =>
+    embeddingModelIds.includes(model.id);
+  const chatModels = installedModels.filter((m) => !isEmbeddingModel(m));
 
   const renderPage = () => {
     switch (activeRoute) {
@@ -1028,7 +1071,7 @@ export function App() {
       case "playground":
         return (
           <PlaygroundPage
-            models={installedModels}
+            models={chatModels}
             backends={runtimeBackends}
             runtimeStatus={runtimeStatus}
             messages={chatMessages}
@@ -1041,7 +1084,7 @@ export function App() {
             offlineMode={settings.offlineMode}
             isGenerating={activeRequestId !== null}
             onStartModel={handleStartModel}
-            onStopModel={handleStopModel}
+            onStopModel={() => handleStopModel()}
             onInstallRuntime={handleInstallRuntime}
             onRescanRuntime={handleRescanRuntime}
             onSendMessage={handleSendMessage}
@@ -1109,7 +1152,7 @@ export function App() {
             results={benchmarks}
             isRunning={isRunningBenchmark}
             onRunBenchmark={handleRunBenchmark}
-            models={installedModels}
+            models={chatModels}
             runtimeBusy={Boolean(activeRequestId) || isStartingRuntime}
             onRuntimeChanged={setRuntimeStatus}
             onGoToPlayground={() => setActiveRoute("playground")}
@@ -1122,6 +1165,19 @@ export function App() {
             backends={runtimeBackends}
             hardwareSnapshot={hardwareSnapshot}
             offlineMode={settings.offlineMode}
+            chatModels={chatModels}
+            embeddingModels={installedModels.filter(isEmbeddingModel)}
+            startingModels={startingModels}
+            onStartModel={(slot, modelId) =>
+              void handleStartModel(
+                modelId,
+                modelPrefs[modelId]?.profile ?? "balanced",
+                false,
+                null,
+                slot,
+              )
+            }
+            onStopModel={(slot) => void handleStopModel(slot)}
             isInstalling={isInstallingRuntime}
             onInstallRuntime={handleInstallRuntime}
             onRescanRuntime={handleRescanRuntime}
@@ -1271,9 +1327,9 @@ export function App() {
                   aria-hidden="true"
                 />
                 <span className="max-w-[200px] truncate">
-                  {activeModelManifest?.repoId ??
-                    runtimeStatus.activeModelId ??
-                    t("sidebar.runtimeEngine")}
+                  {runtimeStatus.activeModelId
+                    ? modelName(runtimeStatus.activeModelId)
+                    : t("sidebar.runtimeEngine")}
                 </span>
               </button>
             ) : null}
@@ -1322,24 +1378,12 @@ export function App() {
             </div>
 
             {ipcError ? (
-              <div
-                role="alert"
-                className="flex items-start justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--status-error-fg)] bg-[var(--status-error-bg)] px-4 py-3 text-sm text-[var(--status-error-fg)]"
-              >
-                <div>
-                  <p className="font-semibold">{t("errors.ipcTitle")}</p>
-                  <p className="mt-0.5 font-mono text-xs">
-                    [{ipcError.code}] {ipcError.message}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIpcError(null)}
-                  className="shrink-0 rounded border border-current px-2 py-0.5 text-xs"
-                >
-                  {t("actions.dismiss")}
-                </button>
-              </div>
+              <ErrorBanner
+                error={ipcError}
+                modelName={modelName}
+                onRunOnProcessor={handleRunOnProcessor}
+                onDismiss={() => setIpcError(null)}
+              />
             ) : null}
 
             <div key={activeRoute} className="nb-page-enter">
@@ -1359,9 +1403,7 @@ export function App() {
       {quitBlockers ? (
         <QuitConfirmDialog
           blockers={quitBlockers}
-          activeModelLabel={
-            activeModelManifest?.repoId ?? quitBlockers.activeModelId
-          }
+          modelName={modelName}
           busy={isQuitting}
           onCancel={() => setQuitBlockers(null)}
           onConfirm={() => {

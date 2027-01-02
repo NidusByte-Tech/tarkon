@@ -8,7 +8,7 @@ import type { QuitBlockers } from "@/lib/ipc/types";
 
 interface QuitConfirmDialogProps {
   blockers: QuitBlockers;
-  activeModelLabel: string | null;
+  modelName: (modelId: string) => string;
   busy: boolean;
   onCancel: () => void;
   onConfirm: () => void;
@@ -17,7 +17,7 @@ interface QuitConfirmDialogProps {
 /** Warns that quitting will stop running models, servers and downloads, and asks to confirm. */
 export function QuitConfirmDialog({
   blockers,
-  activeModelLabel,
+  modelName,
   busy,
   onCancel,
   onConfirm,
@@ -33,12 +33,16 @@ export function QuitConfirmDialog({
   }, [busy, onCancel]);
 
   const rows = [
-    blockers.modelRunning
+    blockers.runningModels.length > 0
       ? {
           key: "model",
           Icon: Bot,
-          label: t("quitDialog.modelRunning"),
-          detail: activeModelLabel,
+          label: t("quitDialog.modelRunning", {
+            count: blockers.runningModels.length,
+          }),
+          details: blockers.runningModels.flatMap(({ modelId }) =>
+            modelId ? [modelName(modelId)] : [],
+          ),
         }
       : null,
     blockers.apiServerRunning
@@ -46,7 +50,7 @@ export function QuitConfirmDialog({
           key: "api",
           Icon: Server,
           label: t("quitDialog.apiServerRunning"),
-          detail: null,
+          details: [],
         }
       : null,
     blockers.lanWebRunning
@@ -54,7 +58,7 @@ export function QuitConfirmDialog({
           key: "lan",
           Icon: Globe,
           label: t("quitDialog.lanWebRunning"),
-          detail: null,
+          details: [],
         }
       : null,
     blockers.activeDownloads > 0
@@ -64,7 +68,7 @@ export function QuitConfirmDialog({
           label: t("quitDialog.downloadsActive", {
             count: blockers.activeDownloads,
           }),
-          detail: null,
+          details: [],
         }
       : null,
   ].filter((row) => row !== null);
@@ -103,7 +107,7 @@ export function QuitConfirmDialog({
           </div>
 
           <ul className="mt-4 space-y-2">
-            {rows.map(({ key, Icon, label, detail }) => (
+            {rows.map(({ key, Icon, label, details }) => (
               <li
                 key={key}
                 className="flex items-center gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-3.5 py-2.5"
@@ -116,11 +120,14 @@ export function QuitConfirmDialog({
                   <p className="text-xs font-semibold text-[var(--text-primary)]">
                     {label}
                   </p>
-                  {detail ? (
-                    <p className="truncate font-mono text-[11px] text-[var(--text-muted)]">
+                  {details.map((detail) => (
+                    <p
+                      key={detail}
+                      className="truncate font-mono text-[11px] text-[var(--text-muted)]"
+                    >
                       {detail}
                     </p>
-                  ) : null}
+                  ))}
                 </div>
               </li>
             ))}

@@ -1,14 +1,14 @@
 //! Real GGUF v2/v3 binary header & metadata inspector (pure Rust, streaming, bounded RAM).
 
 use std::fs::File;
-use std::io::{BufReader, Read, Seek, SeekFrom};
+use std::io::{BufReader, Read, Seek};
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
 use crate::domain::compatibility::GgufArchitectureDims;
 use crate::domain::downloads::GGUF_MAGIC_BYTES;
-use crate::domain::{AppError, ErrorCode};
+use crate::domain::{AppError, ArtifactFormat, ErrorCode, InstalledModelManifest};
 
 const MAX_STRING_LEN: u64 = 128 * 1024;
 const MAX_DISPLAY_ENTRIES: usize = 48;
@@ -41,6 +41,9 @@ pub struct GgufMetadataReport {
     pub key_length: Option<u64>,
     #[serde(default)]
     pub value_length: Option<u64>,
+    /// How the model makes one vector of a text: 1 mean, 2 first token, 3 last token, 4 rank.
+    #[serde(default)]
+    pub pooling_type: Option<u64>,
     pub quantization_version: Option<u64>,
     pub file_type: Option<u64>,
     pub chat_template_present: bool,
@@ -62,6 +65,17 @@ impl GgufMetadataReport {
     }
 }
 
+/// Only embedding models name a pooling type. Number 4 is for models that rank texts.
+pub fn is_embedding_model(manifest: &InstalledModelManifest) -> bool {
+    manifest.format == ArtifactFormat::Gguf
+        && manifest
+            .files
+            .first()
+            .and_then(|file| inspect_gguf_file(Path::new(&file.local_path)).ok())
+            .and_then(|report| report.pooling_type)
+            .is_some_and(|kind| (1..=3).contains(&kind))
+}
+
 fn io_err(context: &str, e: std::io::Error) -> AppError {
     AppError {
         code: ErrorCode::InvalidInput,
@@ -69,6 +83,13 @@ fn io_err(context: &str, e: std::io::Error) -> AppError {
         retryable: false,
         details: None,
     }
+}
+
+/// Seeking inside the buffer is much faster for the long token lists than reading it again.
+fn skip<R: Read + Seek>(r: &mut BufReader<R>, bytes: u64, what: &str) -> Result<(), AppError> {
+    i64::try_from(bytes)
+        .map_err(|_| AppError::invalid_input(format!("{what}: impossible length.")))
+        .and_then(|bytes| r.seek_relative(bytes).map_err(|e| io_err(what, e)))
 }
 
 fn read_u32_le<R: Read>(r: &mut R) -> Result<u32, AppError> {
@@ -85,11 +106,10 @@ fn read_u64_le<R: Read>(r: &mut R) -> Result<u64, AppError> {
     Ok(u64::from_le_bytes(b))
 }
 
-fn read_gguf_string<R: Read + Seek>(r: &mut R) -> Result<String, AppError> {
+fn read_gguf_string<R: Read + Seek>(r: &mut BufReader<R>) -> Result<String, AppError> {
     let len = read_u64_le(r)?;
     if len > MAX_STRING_LEN {
-        r.seek(SeekFrom::Current(len as i64))
-            .map_err(|e| io_err("Failed skipping oversized GGUF string", e))?;
+        skip(r, len, "Failed skipping oversized GGUF string")?;
         return Ok(format!("<string {len} bytes>"));
     }
     let mut buf = vec![0u8; len as usize];
@@ -109,7 +129,7 @@ fn scalar_size(val_type: u32) -> Option<u64> {
 }
 
 fn read_gguf_value<R: Read + Seek>(
-    r: &mut R,
+    r: &mut BufReader<R>,
     val_type: u32,
 ) -> Result<(String, Option<u64>), AppError> {
     match val_type {
@@ -168,14 +188,12 @@ fn read_gguf_value<R: Read + Seek>(
             let elem_type = read_u32_le(r)?;
             let count = read_u64_le(r)?;
             if let Some(sz) = scalar_size(elem_type) {
-                let skip = count.saturating_mul(sz);
-                r.seek(SeekFrom::Current(skip as i64))
-                    .map_err(|e| io_err("Failed skipping GGUF scalar array", e))?;
+                let bytes = count.saturating_mul(sz);
+                skip(r, bytes, "Failed skipping GGUF scalar array")?;
             } else if elem_type == 8 {
                 for _ in 0..count {
                     let slen = read_u64_le(r)?;
-                    r.seek(SeekFrom::Current(slen as i64))
-                        .map_err(|e| io_err("Failed skipping GGUF string array element", e))?;
+                    skip(r, slen, "Failed skipping GGUF string array element")?;
                 }
             } else {
                 return Err(AppError::invalid_input(format!(
@@ -240,6 +258,7 @@ pub fn inspect_gguf_file(path: &Path) -> Result<GgufMetadataReport, AppError> {
     let mut head_count_kv = None;
     let mut key_length = None;
     let mut value_length = None;
+    let mut pooling_type = None;
     let mut quantization_version = None;
     let mut file_type = None;
     let mut chat_template_present = false;
@@ -275,6 +294,8 @@ pub fn inspect_gguf_file(path: &Path) -> Result<GgufMetadataReport, AppError> {
             key_length = num_val;
         } else if key.ends_with(".attention.value_length") && value_length.is_none() {
             value_length = num_val;
+        } else if key.ends_with(".pooling_type") && pooling_type.is_none() {
+            pooling_type = num_val;
         }
 
         if entries.len() < MAX_DISPLAY_ENTRIES && !key.starts_with("tokenizer.ggml.tokens") {
@@ -300,6 +321,7 @@ pub fn inspect_gguf_file(path: &Path) -> Result<GgufMetadataReport, AppError> {
         head_count_kv,
         key_length,
         value_length,
+        pooling_type,
         quantization_version,
         file_type,
         chat_template_present,
@@ -322,7 +344,7 @@ mod tests {
         bytes.extend_from_slice(b"GGUF");
         bytes.extend_from_slice(&3u32.to_le_bytes()); // version 3
         bytes.extend_from_slice(&128u64.to_le_bytes()); // tensor_count
-        bytes.extend_from_slice(&4u64.to_le_bytes()); // kv_count
+        bytes.extend_from_slice(&6u64.to_le_bytes()); // kv_count
 
         // 1: general.architecture = "qwen2"
         push_str(&mut bytes, "general.architecture");
@@ -338,6 +360,18 @@ mod tests {
         push_str(&mut bytes, "qwen2.context_length");
         bytes.extend_from_slice(&4u32.to_le_bytes());
         bytes.extend_from_slice(&32768u32.to_le_bytes());
+
+        // A list that is longer than the read buffer, and a value behind it.
+        push_str(&mut bytes, "tokenizer.ggml.tokens");
+        bytes.extend_from_slice(&9u32.to_le_bytes());
+        bytes.extend_from_slice(&8u32.to_le_bytes());
+        bytes.extend_from_slice(&5000u64.to_le_bytes());
+        for n in 0..5000 {
+            push_str(&mut bytes, &format!("token {n}"));
+        }
+        push_str(&mut bytes, "qwen2.pooling_type");
+        bytes.extend_from_slice(&4u32.to_le_bytes());
+        bytes.extend_from_slice(&3u32.to_le_bytes());
 
         // 4: tokenizer.chat_template = "{% for m in messages %}..."
         push_str(&mut bytes, "tokenizer.chat_template");
@@ -355,11 +389,12 @@ mod tests {
 
         assert_eq!(report.version, 3);
         assert_eq!(report.tensor_count, 128);
-        assert_eq!(report.kv_count, 4);
+        assert_eq!(report.kv_count, 6);
+        assert_eq!(report.pooling_type, Some(3));
         assert_eq!(report.architecture.as_deref(), Some("qwen2"));
         assert_eq!(report.model_name.as_deref(), Some("Qwen2.5-7B-Instruct"));
         assert_eq!(report.context_length, Some(32768));
         assert!(report.chat_template_present);
-        assert_eq!(report.entries.len(), 4);
+        assert_eq!(report.entries.len(), 5);
     }
 }

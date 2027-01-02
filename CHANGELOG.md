@@ -8,15 +8,19 @@ All notable changes to **Tarkon (by NidusByte)** are documented in this file.
 - **Server Engine:** `tarkon-cli serve` runs one local GGUF model as a service on `127.0.0.1` with an OpenAI-compatible API, for servers with no desktop. The model, the `llama-server` program, the API key file and every limit are arguments; it reads no Tarkon settings and keeps no data. `GET /health` needs no key and turns to 200 when the model is ready. On `SIGTERM` it finishes running answers, ends `llama-server` and exits with code 0. See `docs/server-engine.md`.
 - **Server Package:** Releases include `tarkon-server-linux-x64.tar.gz`: `tarkon-cli` as one static program for Linux x64, with the licence, notices and SBOM of exactly this build. `llama-server` is not part of it.
 - **Build Without the Desktop:** `cargo build --no-default-features --bin tarkon-cli` leaves out Tauri and the TLS library. The desktop application is the default feature and is built as before.
+- **Several Models at Once:** The AI Engine page has a card for each of three models: the main one, a second chat model and an embedding model. A bar shows how they share the graphics and main memory. A further model that does not fit on the graphics card is not started. Tarkon says what is missing and offers to run it on the processor.
 - **Cancel Loading:** A model that is still loading can be stopped in the Playground. Loading may now take 5 minutes instead of 30 seconds, so large models on slow disks no longer fail.
 
 ### Changed
+- **Quitting and Deleting With Several Models:** The warning before quitting names every running model, and none of them can be deleted while it runs.
+- **Embedding Models Are No Longer Offered for Chats:** They turn text into vectors and cannot answer.
 - **Memory Check Before a Start:** Tarkon now also compares a model with the free memory of the graphics card, measured at that moment, and warns when it does not fit there and may run slowly. The need is calculated from the model file and the chosen profile. Before, only main memory was compared.
 
 ### Fixed
 - **Failed Start Ended the Running Model:** Tarkon now checks the file, the engine and the memory first. The running model is stopped only when the new one can start.
 - **Crash of a Running Model:** When a model ends by itself, Tarkon now says so and offers to start it again. Before, it was still shown as running.
 - **Logo in the Taskbar:** The logo was drawn too flat and blurred in the taskbar and the tray. It now has its right shape, in the simple form that stays readable at small sizes.
+- **Loading Was Shown as Ready:** The Playground now says that a model is loading.
 - **Starting a Model While Another One Loads:** The first start ends at once. Before, it could stop the second model half a minute later.
 - **Model Left Running After Tarkon Closed (Windows):** `llama-server` could stay in memory after Tarkon had ended. Windows now ends it together with Tarkon, also after a crash or when Tarkon is ended from Task Manager.
 - **`tarkon-cli --version`** printed the help text. It now prints the version alone on the first line.

@@ -1,7 +1,16 @@
 //! Runtime supervision, inference streaming, and benchmark commands.
 
 use super::*;
-use crate::domain::ModelSlot;
+use crate::domain::compatibility::MemoryPool;
+use crate::domain::{GpuInfo, ModelSlot};
+
+/// The graphics cards of the last hardware scan.
+fn scanned_gpus(state: &AppState) -> Vec<GpuInfo> {
+    let snapshot = state.last_hardware_snapshot.lock().ok();
+    snapshot
+        .and_then(|guard| guard.as_ref().map(|scan| scan.gpus.clone()))
+        .unwrap_or_default()
+}
 
 /// Returns current local runtime supervisor status.
 #[tauri::command(async)]
@@ -9,7 +18,14 @@ pub fn runtime_status(state: State<'_, AppState>) -> Result<RuntimeStatusSnapsho
     Ok(state.runtime.status())
 }
 
+/// Measures the memory that the models share, and what a further one could use.
+#[tauri::command(async)]
+pub fn runtime_memory(state: State<'_, AppState>) -> Result<Vec<MemoryPool>, AppError> {
+    Ok(state.runtime.memory(&scanned_gpus(&state)))
+}
+
 /// Starts the local loopback `llama-server` for an installed model with auto-configured profile settings.
+/// Without a `slot` this is the main model.
 #[tauri::command]
 pub async fn runtime_start(
     app: AppHandle,
@@ -18,6 +34,7 @@ pub async fn runtime_start(
     profile: Option<RuntimeProfile>,
     force_cpu: Option<bool>,
     lora_path: Option<String>,
+    slot: Option<ModelSlot>,
 ) -> Result<RuntimeStatusSnapshot, AppError> {
     let models_dir = {
         let settings = state
@@ -59,23 +76,26 @@ pub async fn runtime_start(
             .unwrap_or(AccelerationBackend::Cpu)
     };
 
-    let gpus = snapshot.map(|s| s.gpus).unwrap_or_default();
+    let gpus = scanned_gpus(&state);
+    let slot = slot.unwrap_or(ModelSlot::Chat);
     let result = state
         .runtime
-        .start_model(ModelSlot::Chat, &manifest, config, backend, &gpus)
+        .start_model(slot, &manifest, config, backend, &gpus)
         .await;
     let status = state.runtime.status();
     let _ = app.emit("runtime:state", &status);
-    result
+    result.map(|_| status)
 }
 
-/// Stops the currently running local `llama-server` subprocess.
+/// Stops the model in a slot, without one the main model.
 #[tauri::command(async)]
 pub fn runtime_stop(
     app: AppHandle,
     state: State<'_, AppState>,
+    slot: Option<ModelSlot>,
 ) -> Result<RuntimeStatusSnapshot, AppError> {
-    let status = state.runtime.stop_model(ModelSlot::Chat);
+    state.runtime.stop_model(slot.unwrap_or(ModelSlot::Chat));
+    let status = state.runtime.status();
     let _ = app.emit("runtime:state", &status);
     Ok(status)
 }
@@ -127,7 +147,7 @@ pub async fn runtime_install_llama_cpp(
     Ok(status)
 }
 
-/// Starts streaming local inference on the active `llama-server` instance.
+/// Starts streaming local inference on the model in a slot, without one on the main model.
 /// Emits `inference.delta` and `inference.done` events with monotonic sequence numbers.
 #[tauri::command(async)]
 pub fn inference_generate(
@@ -135,6 +155,7 @@ pub fn inference_generate(
     state: State<'_, AppState>,
     messages: Vec<ChatMessage>,
     options: Option<InferenceOptions>,
+    slot: Option<ModelSlot>,
 ) -> Result<InferenceStartResult, AppError> {
     if messages.is_empty() {
         return Err(AppError::invalid_input(
@@ -142,14 +163,9 @@ pub fn inference_generate(
         ));
     }
 
-    let (request_id, cancel_flag, port) = state.runtime.register_inference_request();
-    if port == 0 {
-        state.runtime.finish_inference_request(&request_id);
-        return Err(AppError::invalid_input(
-            "No local model is currently running. Start a model in Playground first.",
-        ));
-    }
-
+    let model = state.runtime.chat_model(slot.unwrap_or(ModelSlot::Chat))?;
+    let port = model.port.unwrap_or_default();
+    let (request_id, cancel_flag) = state.runtime.register_inference_request();
     let supervisor = Arc::clone(&state.runtime);
     let req_id_clone = request_id.clone();
     let opts = options.unwrap_or_default();
@@ -206,7 +222,8 @@ pub fn inference_cancel(state: State<'_, AppState>, request_id: String) -> Resul
     Ok(state.runtime.cancel_inference(&request_id))
 }
 
-/// Runs a local standardized benchmark (warmup + measured runs) against the active model.
+/// Runs a local standardized benchmark (warmup + measured runs) against the model in a slot,
+/// without one against the main model.
 #[tauri::command]
 pub async fn benchmark_run(
     app: AppHandle,
@@ -214,13 +231,13 @@ pub async fn benchmark_run(
     warmup_runs: Option<u32>,
     measured_runs: Option<u32>,
     max_tokens: Option<u32>,
+    slot: Option<ModelSlot>,
 ) -> Result<BenchmarkResult, AppError> {
-    let rt = state.runtime.status();
-    let (Some(port), Some(model_id), Some(config)) = (rt.port, rt.active_model_id, rt.config)
+    let model = state.runtime.chat_model(slot.unwrap_or(ModelSlot::Chat))?;
+    let (Some(port), Some(model_id), Some(config)) =
+        (model.port, model.active_model_id, model.config)
     else {
-        return Err(AppError::invalid_input(
-            "Start a model in Playground before running a local benchmark.",
-        ));
+        return Err(AppError::invalid_input("The model has just been stopped."));
     };
 
     let snapshot_id = state
@@ -232,7 +249,7 @@ pub async fn benchmark_run(
     let params = BenchmarkRunParams {
         port,
         model_id,
-        backend: rt.backend,
+        backend: model.backend,
         context_size: config.context_size,
         gpu_layers: config.gpu_layers,
         hardware_snapshot_id: snapshot_id,

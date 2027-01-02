@@ -40,8 +40,7 @@ describe("backend events in the app shell", () => {
 
     await act(async () => {
       await emit("app:quit-requested", {
-        modelRunning: true,
-        activeModelId: "org/model",
+        runningModels: [{ slot: "chat", modelId: "org/model" }],
         apiServerRunning: false,
         lanWebRunning: false,
         activeDownloads: 0,
